@@ -33,9 +33,17 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 | Stromplaner | `integrations/stromplaner.patch` | `stromplaner` | In `config/config.php` ergänzen: `define('PORTAL_SSO_CONFIG', '/privater/pfad/stromplaner-sso.php');` |
 | Production Cloud | `integrations/production-cloud.patch` | `production-cloud` | In das Array in `config.local.php` eintragen: `'portal_sso_config' => '/privater/pfad/production-cloud-sso.php',` |
 
-## 3. Benutzer freischalten
+## 3. Portal als Administrator verwalten
 
-Lege die Benutzer nach der Anmeldung als Administrator unter **Portalkonten** an und wähle ihre Apps. Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. Für Änderungen an App-Freigaben oder ein neues Passwort kannst du das Portalkonto erneut öffnen.
+- **System → Corporate Design** verwaltet Firmenname, Logo, Hauptfarbe, Headerfarbe und die Standarddarstellung. Die Vorschau zeigt Änderungen vor dem Speichern. Angemeldete Benutzer können im Header eine eigene Darstellung für ihren Browser wählen.
+- **System → Dienste** zeigt die konfigurierten SSO-Anwendungen an. Ihre SSO-Adressen stammen aus der privaten `config.local.php`. Hier lassen sich auch zusätzliche HTTPS-Dienste als Kacheln für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
+- **System → Portalkonten** verwaltet die Benutzer und ihre SSO-Freigaben.
+
+Beim Update einer bestehenden Installation genügen die aktualisierten Portaldateien. Beim nächsten Aufruf legt das Portal die Tabellen für Design, Logo und Dienste in der vorhandenen `portal.sqlite` an. Bootstrap wird lokal ausgeliefert.
+
+## 4. Benutzer freischalten
+
+Lege die Benutzer nach der Anmeldung als Administrator unter **System → Portalkonten** an und wähle ihre Apps. Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. Für Änderungen an App-Freigaben oder ein neues Passwort kannst du das Portalkonto erneut öffnen.
 
 Teste in einem privaten Browserfenster den Login am Portal und beide freigegebenen Apps. Die zweite App sollte ohne erneute Passworteingabe öffnen. Prüfe mit einem Konto mit nur einer Freigabe den direkten SSO-Einstieg zur anderen App und teste den Fall einer fehlenden oder inaktiven lokalen Kontozuordnung. Der Passwort-Login der Apps bleibt verfügbar. Die Abmeldung am Portal beendet seine Sitzung. Bereits bestehende App-Sitzungen werden in den Apps separat beendet.
 

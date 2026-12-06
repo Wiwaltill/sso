@@ -1,14 +1,16 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, brandInk};
 
 require dirname(__DIR__) . '/src/local.php';
+require dirname(__DIR__) . '/src/settings.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+$styleNonce = base64_encode(random_bytes(18));
+header("Content-Security-Policy: style-src 'self' 'nonce-$styleNonce'; img-src 'self' blob: data:; default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 
 $file = dirname(__DIR__) . '/config.local.php';
 if (!file_exists($file) && !is_link($file)) {
@@ -30,13 +32,17 @@ function e(string $text): string
 }
 
 $apps = [
-    'stromplaner' => ['Stromplaner', 'Stromverteilung und Lasten für Veranstaltungen planen.', '↯'],
-    'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.', '☁'],
+    'stromplaner' => ['Stromplaner', 'Stromverteilung und Lasten für Veranstaltungen planen.'],
+    'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.'],
 ];
 $error = null;
 $links = [];
 $user = null;
 $accounts = [];
+$design = defaultDesign();
+$services = [];
+$hasLogo = false;
+$page = ($_GET['page'] ?? '') === 'system' ? 'system' : 'home';
 $_SESSION['csrf'] ??= token();
 
 try {
@@ -52,6 +58,10 @@ try {
             $user = null;
         }
     }
+    $settings = portalSettings($db);
+    $design = $settings['design'];
+    $hasLogo = $settings['has_logo'];
+    $services = $settings['services'];
     if (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
         $app = $_GET['app'];
         if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])
@@ -60,12 +70,20 @@ try {
         }
         $_SESSION['request'] = [$app, $_GET['state'], $_GET['challenge'], time() + 600];
     }
+    if ($page === 'system' && empty($user['admin'])) {
+        throw new DomainException('Die Systemeinstellungen sind Administratoren vorbehalten.', 403);
+    }
+    if ($page === 'system') {
+        $accounts = $db->query('SELECT id, username, admin, active, stromplaner, "production-cloud"
+            FROM users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    }
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $csrf = $_POST['csrf'] ?? null;
         if (!validToken($csrf) || !hash_equals($_SESSION['csrf'], $csrf)) {
             throw new DomainException('Bitte lade das Portal neu und versuche es erneut.', 403);
         }
         $action = $_POST['action'] ?? '';
+        $destination = 'index.php';
         if ($action === 'logout') {
             $_SESSION = [];
             session_regenerate_id(true);
@@ -95,7 +113,16 @@ try {
             $_SESSION['expires'] = time() + 1800;
             $_SESSION['credential'] = hash('sha256', $account['password']);
             $_SESSION['csrf'] = token();
+        } elseif ($action === 'design' && !empty($user['admin'])) {
+            saveDesign($db, $_POST, $_FILES['logo'] ?? []);
+            $_SESSION['notice'] = 'Design gespeichert.';
+            $destination .= '?page=system#design';
+        } elseif (in_array($action, ['service', 'service_delete'], true) && !empty($user['admin'])) {
+            saveService($db, $_POST, $action === 'service_delete');
+            $_SESSION['notice'] = $action === 'service_delete' ? 'Dienst entfernt.' : 'Dienst gespeichert.';
+            $destination .= '?page=system#services';
         } elseif ($action === 'account' && !empty($user['admin'])) {
+            $destination .= '?page=system#accounts';
             $name = username(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
             $hash = $password === '' ? null : passwordHash($password);
@@ -121,10 +148,11 @@ try {
                     throw new InvalidArgumentException('Der Benutzername ist bereits vergeben.');
                 }
             }
+            $_SESSION['notice'] = 'Konto gespeichert.';
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
-        header('Location: index.php', true, 303);
+        header('Location: ' . $destination, true, 303);
         exit;
     }
 
@@ -153,10 +181,6 @@ try {
             $links[$key] = httpsUrl($config['apps'][$key]['url']);
         }
     }
-    if (!empty($user['admin'])) {
-        $accounts = $db->query('SELECT id, username, admin, active, stromplaner, "production-cloud"
-            FROM users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
-    }
 } catch (InvalidArgumentException $exception) {
     http_response_code(422);
     $error = $exception->getMessage();
@@ -168,76 +192,105 @@ try {
     $error = 'Das Portal ist derzeit nicht verfügbar.';
     error_log('Production Portal: ' . get_class($exception));
 }
+$showSystem = $page === 'system' && !empty($user['admin']);
+$notice = $_SESSION['notice'] ?? null;
+unset($_SESSION['notice']);
+$title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
 ?>
 <!doctype html>
-<html lang="de">
+<html lang="de" data-default-theme="<?= e($design['theme']) ?>" data-bs-theme="<?= $design['theme'] === 'dark' ? 'dark' : 'light' ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Produktionsportal</title>
+<title><?= e($showSystem ? 'System · ' . $title : $title) ?></title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="portal.css">
+<style nonce="<?= e($styleNonce) ?>">
+:root {
+    --portal-primary: <?= e($design['primary_color']) ?>;
+    --portal-primary-ink: <?= brandInk($design['primary_color']) ?>;
+    --portal-header: <?= e($design['header_color']) ?>;
+    --portal-header-ink: <?= brandInk($design['header_color']) ?>;
+}
+</style>
 </head>
 <body>
-<header class="shell">
-    <a class="brand" href="index.php"><span aria-hidden="true">▦</span> Produktionsportal</a>
-    <?php if ($user): ?>
-        <form method="post" action="index.php">
-            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-            <button name="action" value="logout" type="submit">Vom Portal abmelden</button>
-        </form>
-    <?php endif ?>
-</header>
-<main class="shell">
-    <h1><?= $user ? 'Deine Anwendungen' : 'Anmelden' ?></h1>
-    <?php if ($error): ?><p role="alert" class="notice"><?= e($error) ?></p><?php endif ?>
+<nav class="navbar navbar-expand sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
+    <div class="container portal-container flex-wrap column-gap-3">
+        <a class="navbar-brand d-flex align-items-center gap-2 me-0" href="index.php">
+            <?php if ($hasLogo): ?><img class="portal-logo" src="brand-logo.php" alt=""><?php endif ?>
+            <span class="text-truncate"><?= e($title) ?></span>
+        </a>
+        <?php if ($user): ?>
+            <div class="navbar-nav me-auto">
+                <a class="nav-link <?= $page === 'home' ? 'active' : '' ?>" href="index.php" <?= $page === 'home' ? 'aria-current="page"' : '' ?>>Übersicht</a>
+                <?php if (!empty($user['admin'])): ?>
+                    <a class="nav-link <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>System</a>
+                <?php endif ?>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <label class="visually-hidden" for="personal-theme">Darstellung wählen</label>
+                <select class="form-select form-select-sm w-auto" id="personal-theme">
+                    <option value="">Portalstandard</option>
+                    <option value="system">System</option>
+                    <option value="light">Hell</option>
+                    <option value="dark">Dunkel</option>
+                </select>
+                <form method="post" action="index.php">
+                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                    <button class="nav-link px-2" name="action" value="logout" type="submit">Abmelden</button>
+                </form>
+            </div>
+        <?php endif ?>
+    </div>
+</nav>
+<main class="container portal-container py-4">
+    <?php if ($error): ?><div role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
+    <?php if ($notice): ?><div role="status" class="alert alert-success"><?= e($notice) ?></div><?php endif ?>
     <?php if (!$user): ?>
-        <p>Öffne Stromplaner und Production Cloud mit deinem zentralen Konto.</p>
-        <form method="post" action="index.php" class="setup-form">
-            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-            <label>Benutzername<input name="username" autocomplete="username" maxlength="64" required></label>
-            <label>Passwort<input type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
-            <button class="primary" type="submit" name="action" value="login">Anmelden</button>
-        </form>
+        <section class="card shadow-sm mx-auto portal-login">
+            <div class="card-body p-4">
+                <h1 class="h4 mb-3">Anmelden</h1>
+                <form method="post" action="index.php" class="vstack gap-3">
+                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                    <label class="form-label mb-0">Benutzername<input class="form-control" name="username" autocomplete="username" maxlength="64" required></label>
+                    <label class="form-label mb-0">Passwort<input class="form-control" type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
+                    <button class="btn btn-primary align-self-start" type="submit" name="action" value="login">Anmelden</button>
+                </form>
+            </div>
+        </section>
+    <?php elseif ($showSystem): ?>
+        <?php require dirname(__DIR__) . '/src/system-view.php'; ?>
     <?php else: ?>
-        <p>Angemeldet als <?= e($user['username']) ?></p>
-        <?php if (!$links): ?><p class="notice">Für dein Konto ist noch keine Anwendung freigeschaltet.</p><?php endif ?>
-        <div class="apps">
-            <?php foreach ($links as $key => $link): ?>
-                <?php [$name, $description, $symbol] = $apps[$key]; ?>
-                <a class="app <?= e($key) ?>" href="<?= e($link) ?>">
-                    <span class="icon" aria-hidden="true"><?= e($symbol) ?></span>
-                    <h2><?= e($name) ?></h2>
-                    <p><?= e($description) ?></p>
-                    <span class="open">Öffnen <span aria-hidden="true">→</span></span>
-                </a>
+        <h1 class="h3">Deine Anwendungen</h1>
+        <p class="text-body-secondary mb-4">Angemeldet als <?= e($user['username']) ?></p>
+        <?php
+        $cards = [];
+        foreach ($links as $key => $link) {
+            [$name, $description] = $apps[$key];
+            $cards[] = ['name' => $name, 'description' => $description, 'url' => $link, 'sso' => true];
+        }
+        foreach ($services as $service) {
+            $cards[] = $service + ['sso' => false];
+        }
+        ?>
+        <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+            <?php foreach ($cards as $card): ?>
+                <div class="col">
+                    <article class="card shadow-sm h-100 portal-service">
+                        <div class="card-body d-flex flex-column align-items-start">
+                            <h2 class="h5 text-break"><?= e($card['name']) ?></h2>
+                            <?php if ($card['description'] !== ''): ?><p class="text-body-secondary text-break"><?= e($card['description']) ?></p><?php endif ?>
+                            <a class="btn btn-sm <?= $card['sso'] ? 'btn-primary' : 'btn-outline-secondary' ?> mt-auto"
+                               href="<?= e($card['url']) ?>" aria-label="<?= e($card['name']) ?> öffnen">Öffnen <span aria-hidden="true">→</span></a>
+                        </div>
+                    </article>
+                </div>
             <?php endforeach ?>
         </div>
     <?php endif ?>
-<?php if ($accounts): ?>
-    <section class="setup-panel">
-        <h2>Portalkonten</h2>
-        <?php foreach (array_merge($accounts, [null]) as $account): ?>
-            <?php if (!empty($account['admin'])): ?>
-                <p><?= e($account['username']) ?> · ID <?= (int) $account['id'] ?> · Administrator</p>
-                <?php continue ?>
-            <?php endif ?>
-            <details>
-                <summary><?= $account ? e($account['username']) . ' · ID ' . (int) $account['id'] : 'Konto anlegen' ?></summary>
-                <form method="post" action="index.php" class="setup-form">
-                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                    <?php if ($account): ?><input type="hidden" name="id" value="<?= (int) $account['id'] ?>"><?php endif ?>
-                    <label>Benutzername<input name="username" value="<?= e($account['username'] ?? '') ?>" maxlength="64" required <?= $account ? 'readonly' : '' ?>></label>
-                    <label><?= $account ? 'Neues Passwort (optional)' : 'Passwort' ?><input type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" <?= $account ? '' : 'required' ?>></label>
-                    <label><input type="checkbox" name="active" <?= ($account['active'] ?? !$account) ? 'checked' : '' ?>> Aktiv</label>
-                    <?php foreach ($apps as $key => [$name]): ?>
-                        <label><input type="checkbox" name="<?= e($key) ?>" <?= !empty($account[$key]) ? 'checked' : '' ?>> <?= e($name) ?></label>
-                    <?php endforeach ?>
-                    <button class="primary" type="submit" name="action" value="account">Konto speichern</button>
-                </form>
-            </details>
-        <?php endforeach ?>
-    </section>
-<?php endif ?>
 </main>
 </body>
 </html>

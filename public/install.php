@@ -7,7 +7,7 @@ ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
-header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data:");
 
 $root = dirname(__DIR__);
 $configFile = $root . '/config.local.php';
@@ -102,40 +102,42 @@ $fields = [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Produktionsportal einrichten</title>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="portal.css">
 </head>
 <body>
-<header class="shell"><span class="brand"><span aria-hidden="true">▦</span> Produktionsportal</span></header>
-<main class="shell">
-    <h1>Portal einrichten</h1>
-    <div class="setup-grid">
-        <section class="setup-panel" aria-labelledby="check-title">
-            <h2 id="check-title">Serverprüfung</h2>
-            <ul class="setup-checks">
+<header class="navbar sticky-top shadow-sm portal-navbar"><div class="container portal-container"><span class="navbar-brand">Produktionsportal</span></div></header>
+<main class="container portal-container py-4">
+    <h1 class="h3 mb-4">Portal einrichten</h1>
+    <div class="row g-3 align-items-start">
+        <section class="col-md-5" aria-labelledby="check-title"><div class="card shadow-sm"><div class="card-body">
+            <h2 class="h5" id="check-title">Serverprüfung</h2>
+            <ul class="list-unstyled vstack gap-2 mb-0">
                 <?php foreach ($checks as $label => $ok): ?>
-                    <li><span class="<?= $ok ? 'check-ok' : 'check-open' ?>"><?= $ok ? 'Bereit' : 'Fehlt' ?></span> <?= e($label) ?></li>
+                    <li><span class="<?= $ok ? 'badge text-bg-success' : 'badge text-bg-warning' ?>"><?= $ok ? 'Bereit' : 'Fehlt' ?></span> <?= e($label) ?></li>
                 <?php endforeach ?>
             </ul>
-        </section>
-        <section class="setup-panel" aria-labelledby="auth-title">
-            <h2 id="auth-title">Anmeldung und Anwendungen</h2>
+        </div></div></section>
+        <section class="col-md-7" aria-labelledby="auth-title"><div class="card shadow-sm"><div class="card-body">
+            <h2 class="h5" id="auth-title">Anmeldung und Anwendungen</h2>
             <p>Lege das erste Administratorkonto an und trage die SSO-Adressen der beiden Apps ein.</p>
-            <?php if ($error): ?><p role="alert" class="notice"><?= e($error) ?></p><?php endif ?>
+            <?php if ($error): ?><p role="alert" class="alert alert-danger"><?= e($error) ?></p><?php endif ?>
             <?php if (!$ready): ?><p>Die Eingabe wird verfügbar, sobald die Serverprüfung abgeschlossen ist.</p><?php endif ?>
-            <form method="post" action="install.php" class="setup-form">
+            <form method="post" action="install.php">
                 <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                <fieldset <?= $ready ? '' : 'disabled' ?>>
+                <fieldset class="vstack gap-3" <?=  $ready ? '' : 'disabled' ?>>
                     <?php foreach ($fields as $name => [$label, $type, $default, $placeholder]): ?>
                         <?php $value = $isPost && is_string($_POST[$name] ?? null) ? substr($_POST[$name], 0, 2048) : $default; ?>
-                        <label><?= e($label) ?>
-                            <input name="<?= e($name) ?>" type="<?= e($type) ?>" value="<?= e($value) ?>" placeholder="<?= e($placeholder) ?>" required maxlength="2048" spellcheck="false">
+                        <label class="form-label mb-0"><?= e($label) ?>
+                            <input class="form-control" name="<?= e($name) ?>" type="<?= e($type) ?>" value="<?= e($value) ?>" placeholder="<?= e($placeholder) ?>" required maxlength="2048" spellcheck="false">
                         </label>
                     <?php endforeach ?>
-                    <label>Administrator-Passwort<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="72"></label>
-                    <button class="primary" type="submit">Portal speichern und öffnen</button>
+                    <label class="form-label mb-0">Administrator-Passwort<input class="form-control" type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="72"></label>
+                    <button class="btn btn-primary align-self-start" type="submit">Portal speichern und öffnen</button>
                 </fieldset>
             </form>
-        </section>
+        </div></div></section>
     </div>
 </main>
 </body>
