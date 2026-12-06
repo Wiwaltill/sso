@@ -12,6 +12,7 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             fields.password.required = !account;
             for (const name of ['first_name', 'last_name', 'username']) fields[name].value = account?.[name] ?? '';
             for (const name of ['active', 'stromplaner', 'production-cloud']) {
+                if (!fields[name]) continue;
                 fields[name].checked = account ? Boolean(Number(account[name])) : name === 'active';
             }
             dialog.querySelector('h2').textContent = account ? 'Teamkonto bearbeiten' : 'Konto anlegen';

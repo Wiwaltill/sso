@@ -90,20 +90,22 @@
     <div class="card-body p-4">
         <h2 class="h5">Dienste</h2>
         <p class="text-body-secondary">Zusätzliche Dienste erscheinen als Links für alle angemeldeten Benutzer.</p>
+        <?php $listedSsoApps = array_diff_key(array_intersect_key($apps, $config['apps'] ?? []), array_fill_keys($disabledSso, true)); ?>
+        <?php if ($listedSsoApps): ?>
         <h3 class="h6">SSO-Anwendungen</h3>
         <div class="vstack gap-2 mb-3">
-            <?php foreach ($apps as $key => [$name, $description]): ?>
+            <?php foreach ($listedSsoApps as $key => [$name, $description]): ?>
                 <?php
                 $callback = $config['apps'][$key]['url'] ?? null;
-                if (!$callback) continue;
                 $service = $ssoServices[$key] ?? ['name' => $name, 'description' => $description, 'url' => ''];
-                $disabled = in_array($key, $disabledSso, true);
+                $service['icon'] = $serviceIcons[$key] ?? '';
+                $defaultIcon = $key === 'stromplaner' ? 'bolt' : 'cloud';
                 $newKey = $key === 'stromplaner' ? ($_SESSION['new_stromplaner_key'] ?? null) : null;
                 if ($newKey !== null) unset($_SESSION['new_stromplaner_key']);
                 $editing = $newKey !== null || ($error && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key);
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
-                    <summary class="fw-semibold text-break"><?= e($service['name']) ?><?php if ($disabled): ?> <span class="badge text-bg-secondary">Entfernt</span><?php endif ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
+                    <summary class="fw-semibold text-break"><?= e($service['name']) ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
                     <form method="post" action="?page=system#services" class="vstack gap-3 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="app" value="<?= e($key) ?>">
@@ -118,11 +120,7 @@
                         <?php endif ?>
                         <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-primary" name="action" value="sso_service">Dienst speichern</button>
-                            <?php if ($disabled): ?>
-                                <button class="btn btn-outline-secondary" name="action" value="sso_restore" formnovalidate>Wieder aktivieren</button>
-                            <?php else: ?>
-                                <button class="btn btn-outline-danger" name="action" value="sso_remove" formnovalidate data-remove-service>Dienst entfernen</button>
-                            <?php endif ?>
+                            <button class="btn btn-outline-danger" name="action" value="sso_remove" formnovalidate data-remove-service>Dienst entfernen</button>
                         </div>
                     </form>
                     <?php if ($key === 'stromplaner'): ?>
@@ -139,11 +137,14 @@
                 </details>
             <?php endforeach ?>
         </div>
+        <?php endif ?>
         <h3 class="h6">Weitere Dienste</h3>
         <div class="vstack gap-2">
             <?php foreach (array_merge($services, [null]) as $service): ?>
                 <?php
                 $callback = null;
+                $defaultIcon = 'globe';
+                if ($service) $service['icon'] = $serviceIcons[$service['id']] ?? '';
                 $editing = $error && ($_POST['action'] ?? '') === 'service'
                     && ($_POST['id'] ?? '') === ($service ? (string) $service['id'] : '');
                 ?>

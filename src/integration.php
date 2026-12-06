@@ -8,9 +8,13 @@ use PDO;
 function createStromplanerKey(PDO $db): string
 {
     $key = token();
-    $stmt = $db->prepare("INSERT INTO portal_integration_keys (app, secret_hash) VALUES ('stromplaner', ?)
+    $stmt = $db->prepare("INSERT INTO portal_integration_keys (app, secret_hash) SELECT 'stromplaner', ?
+        WHERE NOT EXISTS (SELECT 1 FROM portal_disabled_sso WHERE app = 'stromplaner')
         ON CONFLICT(app) DO UPDATE SET secret_hash = excluded.secret_hash");
     $stmt->execute([hash('sha256', $key)]);
+    if ($stmt->rowCount() !== 1) {
+        throw new \InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+    }
     return $key;
 }
 

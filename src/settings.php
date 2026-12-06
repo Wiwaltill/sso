@@ -23,12 +23,14 @@ function portalSettings(PDO $db): array
         app TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, url TEXT NOT NULL
     )");
     $db->exec('CREATE TABLE IF NOT EXISTS portal_disabled_sso (app TEXT PRIMARY KEY NOT NULL)');
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_service_icons (service TEXT PRIMARY KEY NOT NULL, icon TEXT NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_sso_callbacks (app TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_integration_keys (app TEXT PRIMARY KEY NOT NULL, secret_hash TEXT NOT NULL)');
     $row = $db->query('SELECT design, logo_type FROM portal_design WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
     return [
         'design' => ($row ? json_decode($row['design'], true, flags: JSON_THROW_ON_ERROR) : []) + defaultDesign(),
         'has_logo' => !empty($row['logo_type']),
+        'service_icons' => $db->query('SELECT service, icon FROM portal_service_icons')->fetchAll(PDO::FETCH_KEY_PAIR),
         'sso_callbacks' => $db->query('SELECT app, url FROM portal_sso_callbacks')->fetchAll(PDO::FETCH_KEY_PAIR),
         'disabled_sso' => $db->query('SELECT app FROM portal_disabled_sso')->fetchAll(PDO::FETCH_COLUMN),
         'sso_services' => $db->query('SELECT app, name, description, url FROM portal_sso_services')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC),
@@ -106,18 +108,26 @@ function saveService(PDO $db, array $input, bool $delete): void
     if (!$id && ($delete || isset($input['id']))) {
         throw new InvalidArgumentException('Ungültiger Dienst.');
     }
+    $db->beginTransaction();
     if ($delete) {
         $db->prepare('DELETE FROM portal_services WHERE id = ?')->execute([$id]);
-        return;
-    }
-    [$name, $description, $url] = serviceFields($input);
-    if ($id) {
-        $db->prepare('UPDATE portal_services SET name = ?, description = ?, url = ? WHERE id = ?')
-            ->execute([$name, $description, $url, $id]);
+        $db->prepare('DELETE FROM portal_service_icons WHERE service = ?')->execute([(string) $id]);
     } else {
-        $db->prepare('INSERT INTO portal_services (name, description, url) VALUES (?, ?, ?)')
-            ->execute([$name, $description, $url]);
+        [$name, $description, $url] = serviceFields($input);
+        if ($id) {
+            $stmt = $db->prepare('UPDATE portal_services SET name = ?, description = ?, url = ? WHERE id = ?');
+            $stmt->execute([$name, $description, $url, $id]);
+            if ($stmt->rowCount() !== 1) {
+                throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+            }
+        } else {
+            $db->prepare('INSERT INTO portal_services (name, description, url) VALUES (?, ?, ?)')
+                ->execute([$name, $description, $url]);
+            $id = $db->lastInsertId();
+        }
+        saveServiceIcon($db, (string) $id, $input);
     }
+    $db->commit();
 }
 
 function serviceFields(array $input, bool $optionalUrl = false): array
@@ -141,9 +151,14 @@ function serviceFields(array $input, bool $optionalUrl = false): array
 function saveSsoService(PDO $db, string $app, array $input): void
 {
     [$name, $description, $url] = serviceFields($input, true);
-    $stmt = $db->prepare('INSERT INTO portal_sso_services (app, name, description, url) VALUES (?, ?, ?, ?)
+    $stmt = $db->prepare('INSERT INTO portal_sso_services (app, name, description, url)
+        SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM portal_disabled_sso WHERE app = ?)
         ON CONFLICT(app) DO UPDATE SET name = excluded.name, description = excluded.description, url = excluded.url');
-    $stmt->execute([$app, $name, $description, $url]);
+    $stmt->execute([$app, $name, $description, $url, $app]);
+    if ($stmt->rowCount() !== 1) {
+        throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+    }
+    saveServiceIcon($db, $app, $input);
 }
 
 function saveSsoCallback(PDO $db, string $app, mixed $value): void
@@ -164,16 +179,53 @@ function saveSsoCallback(PDO $db, string $app, mixed $value): void
     $stmt->execute([$app, $url]);
 }
 
-function setSsoServiceAvailability(PDO $db, string $app, bool $enabled): void
+function removeSsoService(PDO $db, string $app): void
 {
-    if ($enabled) {
-        $db->prepare('DELETE FROM portal_disabled_sso WHERE app = ?')->execute([$app]);
-        return;
-    }
     $db->beginTransaction();
     $db->prepare('INSERT INTO portal_disabled_sso (app) VALUES (?) ON CONFLICT(app) DO NOTHING')->execute([$app]);
+    $db->prepare('DELETE FROM portal_sso_services WHERE app = ?')->execute([$app]);
+    $db->prepare('DELETE FROM portal_sso_callbacks WHERE app = ?')->execute([$app]);
+    $db->prepare('DELETE FROM portal_integration_keys WHERE app = ?')->execute([$app]);
+    $db->prepare('DELETE FROM portal_service_icons WHERE service = ?')->execute([$app]);
     $db->prepare('DELETE FROM grants WHERE app = ?')->execute([$app]);
     $db->commit();
+}
+
+function serviceIconOptions(): array
+{
+    return [
+        'globe' => ['Webseite', 0xf0ac],
+        'bolt' => ['Blitz', 0xf0e7],
+        'cloud' => ['Cloud', 0xf0c2],
+        'users' => ['Team', 0xf0c0],
+        'calendar' => ['Kalender', 0xf133],
+        'folder' => ['Ordner', 0xf07b],
+        'film' => ['Film', 0xf008],
+        'music' => ['Musik', 0xf001],
+        'lightbulb' => ['Licht', 0xf0eb],
+        'microphone' => ['Mikrofon', 0xf130],
+        'plug' => ['Stecker', 0xf1e6],
+        'server' => ['Server', 0xf233],
+        'toolbox' => ['Werkzeugkoffer', 0xf552],
+        'tv' => ['Bildschirm', 0xf26c],
+        'school' => ['Gebäude', 0xf549],
+        'exclamation-triangle' => ['Hinweis', 0xf071],
+        'box' => ['Paket', 0xf466],
+    ];
+}
+
+function saveServiceIcon(PDO $db, string $service, array $input): void
+{
+    $icon = $input['icon'] ?? '';
+    if (!is_string($icon) || ($icon !== '' && !isset(serviceIconOptions()[$icon]))) {
+        throw new InvalidArgumentException('Bitte ein verfügbares Dienstsymbol auswählen.');
+    }
+    if ($icon === '') {
+        $db->prepare('DELETE FROM portal_service_icons WHERE service = ?')->execute([$service]);
+    } else {
+        $db->prepare('INSERT INTO portal_service_icons (service, icon) VALUES (?, ?)
+            ON CONFLICT(service) DO UPDATE SET icon = excluded.icon')->execute([$service, $icon]);
+    }
 }
 
 function brandInk(string $color): string

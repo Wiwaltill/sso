@@ -49,8 +49,8 @@
         </label>
         <fieldset>
             <legend class="h6">SSO-Freigaben</legend>
-            <?php foreach ($apps as $key => [$name]): ?>
-                <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($name) ?></label>
+            <?php foreach (array_diff_key($apps, array_fill_keys($disabledSso, true)) as $key => [$name]): ?>
+                <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($ssoServices[$key]['name'] ?? $name) ?></label>
             <?php endforeach ?>
         </fieldset>
         <button class="btn btn-primary align-self-start" data-account-save>Konto anlegen</button>

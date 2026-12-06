@@ -17,3 +17,20 @@ $serviceValue = static function (string $field) use ($service, $editing): string
            placeholder="<?= e($callback ?? 'https://…') ?>" value="<?= e($serviceValue('url')) ?>">
     <?php if ($callback): ?><small class="text-body-secondary">Bei leerem Feld öffnet die Kachel die SSO-Rücksprungadresse.</small><?php endif ?>
 </label>
+<?php
+$icons = ProductionPortal\serviceIconOptions();
+$selected = $serviceValue('icon');
+?>
+<label class="form-label mb-0">Font-Awesome-Symbol
+    <span class="input-group mt-1">
+        <span class="input-group-text">
+            <span class="service-font-icon" aria-hidden="true">&#<?= $icons[$selected][1] ?? $icons[$defaultIcon][1] ?>;</span>
+        </span>
+        <select class="form-select" name="icon" data-service-icon>
+            <option value="" data-glyph="<?= $icons[$defaultIcon][1] ?>">Standard</option>
+            <?php foreach ($icons as $key => [$label, $glyph]): ?>
+                <option value="<?= e($key) ?>" data-glyph="<?= $glyph ?>" <?= $selected === $key ? 'selected' : '' ?>><?= e($label) ?> (fa-<?= e($key) ?>)</option>
+            <?php endforeach ?>
+        </select>
+    </span>
+</label>
