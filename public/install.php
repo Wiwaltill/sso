@@ -37,10 +37,7 @@ function e(string $text): string
     return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-// Only trust authentication results supplied by the webserver after a password check.
-$serverProtected = ($_SERVER['AUTH_TYPE'] ?? '') === 'Basic' && !empty($_SERVER['REMOTE_USER']);
 $checks = installationPrerequisites($root);
-$checks['Geschützter Einrichtungszugang'] = $serverProtected;
 $ready = !in_array(false, $checks, true);
 $error = null;
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
@@ -101,11 +98,6 @@ $fields = [
                     <li><span class="<?= $ok ? 'check-ok' : 'check-open' ?>"><?= $ok ? 'Bereit' : 'Fehlt' ?></span> <?= e($label) ?></li>
                 <?php endforeach ?>
             </ul>
-            <?php if (!$checks['Geschützter Einrichtungszugang']): ?>
-                <p>Aktiviere für <code>public/</code> den Verzeichnisschutz in konsoleH und öffne das Portal erneut.</p>
-            <?php elseif ($serverProtected): ?>
-                <p>Der Verzeichnisschutz ist aktiv. Nach dem Speichern kannst du ihn in konsoleH wieder entfernen.</p>
-            <?php endif ?>
         </section>
         <section class="setup-panel" aria-labelledby="auth-title">
             <h2 id="auth-title">Anmeldung und Anwendungen</h2>

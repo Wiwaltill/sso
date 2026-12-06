@@ -31,9 +31,9 @@ Die Freigaben als Administrator im `app_metadata` des jeweiligen Auth0-Benutzers
 ## 2. Portal bereitstellen
 
 1. Das Projekt auf den Webspace hochladen. In konsoleH als Zielverzeichnis der Portal-Domain den Ordner `public/` wählen. Das darüberliegende Portalverzeichnis mit `src/` und der späteren Konfiguration bleibt privat.
-2. In konsoleH vorübergehend den [Verzeichnisschutz](https://docs.hetzner.com/de/managed/webserver/webserver-configuration-konsoleh/) für `public/` aktivieren. Die Portal-Domain per HTTPS öffnen und im Browser mit dem dafür gewählten Benutzernamen und Passwort anmelden.
+2. Die Portal-Domain per HTTPS öffnen. Die Ersteinrichtung direkt nach dem Upload abschließen, da bis zum ersten Speichern jeder Besucher die Einrichtung starten kann.
 3. Der Web-Assistent prüft die Voraussetzungen und zeigt die Callback-URL an. Issuer, Client-ID und Secret des Portal-Clients sowie beide SSO-Adressen eintragen und speichern.
-4. Der Assistent schreibt `config.local.php` mit Dateirechten `0600`. Sobald die Konfiguration existiert, führt `install.php` zurück zum Portal. Jetzt den vorübergehenden Verzeichnisschutz wieder entfernen und die zentrale Anmeldung testen.
+4. Der Assistent schreibt `config.local.php` mit Dateirechten `0600`. Sobald die Konfiguration existiert, führt `install.php` zurück zum Portal. Anschließend die zentrale Anmeldung testen.
 
 Eine vorhandene Portal-Installation kann weiterhin über ihre private `config.local.php` verwaltet werden. Beide Apps können dieselbe Portal-Installation verwenden. Die App-Patches und die lokalen Kontozuordnungen werden separat eingerichtet, wie im nächsten Abschnitt beschrieben.
 
