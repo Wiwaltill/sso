@@ -3,7 +3,7 @@
 <nav class="d-flex flex-wrap gap-2 my-3" aria-label="Systembereiche">
     <a class="btn btn-sm btn-outline-secondary" href="#design">Corporate Design</a>
     <a class="btn btn-sm btn-outline-secondary" href="#services">Dienste</a>
-    <a class="btn btn-sm btn-outline-secondary" href="#accounts">Portalkonten</a>
+    <a class="btn btn-sm btn-outline-secondary" href="?page=team">Team</a>
 </nav>
 
 <section id="design" class="card shadow-sm mb-4 settings-anchor">
@@ -128,33 +128,4 @@
     </div>
 </section>
 
-<section id="accounts" class="card shadow-sm settings-anchor">
-    <div class="card-body p-4">
-        <h2 class="h5">Portalkonten</h2>
-        <div class="vstack gap-2">
-            <?php foreach (array_merge($accounts, [null]) as $account): ?>
-                <?php if (!empty($account['admin'])): ?>
-                    <p class="mb-1"><?= e($account['username']) ?> · ID <?= (int) $account['id'] ?> · Administrator</p>
-                    <?php continue ?>
-                <?php endif ?>
-                <details class="border rounded p-3">
-                    <summary class="fw-semibold"><?= $account ? e($account['username']) . ' · ID ' . (int) $account['id'] : 'Konto anlegen' ?></summary>
-                    <form method="post" action="?page=system#accounts" class="vstack gap-3 mt-3">
-                        <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                        <?php if ($account): ?><input type="hidden" name="id" value="<?= (int) $account['id'] ?>"><?php endif ?>
-                        <label class="form-label mb-0">Benutzername<input class="form-control" name="username" value="<?= e($account['username'] ?? '') ?>" maxlength="64" required <?= $account ? 'readonly' : '' ?>></label>
-                        <label class="form-label mb-0"><?= $account ? 'Neues Passwort (optional)' : 'Passwort' ?><input class="form-control" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" <?= $account ? '' : 'required' ?>></label>
-                        <div>
-                            <label class="form-check"><input class="form-check-input" type="checkbox" name="active" <?= ($account['active'] ?? !$account) ? 'checked' : '' ?>> Aktiv</label>
-                            <?php foreach ($apps as $key => [$name]): ?>
-                                <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>" <?= !empty($account[$key]) ? 'checked' : '' ?>> <?= e($name) ?></label>
-                            <?php endforeach ?>
-                        </div>
-                        <button class="btn btn-primary align-self-start" name="action" value="account">Konto speichern</button>
-                    </form>
-                </details>
-            <?php endforeach ?>
-        </div>
-    </div>
-</section>
 <script src="system.js?v=<?= (int) filemtime(dirname(__DIR__) . '/public/system.js') ?>" defer></script>
