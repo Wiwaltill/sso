@@ -373,9 +373,9 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e(match (true) { $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . $title) ?></title>
-<script src="theme.js"></script>
+<script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
 <?php if ($showProfile || $showTeam): ?><script src="account-ui.js" defer></script><?php endif ?>
-<?php if ($cards): ?><script src="services-menu.js" defer></script><?php endif ?>
+<?php if ($user): ?><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">
 <style nonce="<?= e($styleNonce) ?>">
@@ -414,7 +414,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
             </div>
             <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
                 <?php if ($cards): ?>
-                    <details class="nav-item dropdown services-menu" id="services-menu">
+                    <details class="nav-item dropdown services-menu" data-header-dropdown>
                         <summary class="nav-link dropdown-toggle px-2">
                             <svg class="service-icon me-1" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                                 <path d="M1 1h3v3H1zm5.5 0h3v3h-3zM12 1h3v3h-3zM1 6.5h3v3H1zm5.5 0h3v3h-3zm5.5 0h3v3h-3zM1 12h3v3H1zm5.5 0h3v3h-3zm5.5 0h3v3h-3z"/>
@@ -433,16 +433,22 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                         </ul>
                     </details>
                 <?php endif ?>
-                <div class="portal-theme-control nav-link px-2" title="Darstellung wählen">
-                    <svg class="service-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor"/><path d="M8 1.5a6.5 6.5 0 0 0 0 13z" fill="currentColor"/></svg>
-                    <svg class="portal-theme-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5z" fill="currentColor"/></svg>
-                    <select id="personal-theme" aria-label="Darstellung wählen">
-                    <option value="">Portalstandard</option>
-                    <option value="system">System</option>
-                    <option value="light">Hell</option>
-                    <option value="dark">Dunkel</option>
-                    </select>
-                </div>
+                <details class="nav-item dropdown services-menu portal-theme-menu" data-header-dropdown id="personal-theme">
+                    <summary class="nav-link dropdown-toggle px-2" aria-label="Darstellung wählen" title="Darstellung wählen">
+                        <span class="service-icon service-font-icon" data-theme-icon aria-hidden="true">&#xf042;</span>
+                    </summary>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Darstellung">
+                        <?php foreach (['system' => ['System', 0xf042], 'light' => ['Hell', 0xf185], 'dark' => ['Dunkel', 0xf186], '' => ['Portalstandard', 0xf013]] as $mode => [$label, $glyph]): ?>
+                            <?php if ($mode === ''): ?><li><hr class="dropdown-divider"></li><?php endif ?>
+                            <li>
+                                <button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme-choice="<?= $mode ?>">
+                                    <span class="service-icon service-font-icon" aria-hidden="true">&#<?= $glyph ?>;</span>
+                                    <?= $label ?>
+                                </button>
+                            </li>
+                        <?php endforeach ?>
+                    </ul>
+                </details>
                 <a class="nav-link px-2 <?= $showProfile ? 'active' : '' ?>" href="?page=profile" <?= $showProfile ? 'aria-current="page"' : '' ?>>
                     <?php profileAvatar($user); ?><span>Profil</span>
                 </a>

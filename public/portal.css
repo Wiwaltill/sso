@@ -132,21 +132,13 @@ summary { cursor: pointer; }
     gap: .4rem;
     min-height: 2.5rem;
 }
-.portal-navbar .nav-link:focus-visible,
-.portal-theme-control:focus-within {
+.portal-navbar .nav-link:focus-visible {
     outline: 2px solid currentColor;
     outline-offset: -2px;
     border-radius: var(--bs-border-radius);
 }
-.portal-theme-control { position: relative; }
-.portal-theme-control select {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    opacity: 0;
-    cursor: pointer;
-}
-.portal-theme-caret { width: .75rem; height: .75rem; }
+.portal-navbar .portal-theme-menu > .dropdown-menu { width: min(12rem, calc(100vw - 2rem)); }
+.portal-theme-menu .dropdown-item .service-icon { margin-top: 0; }
 
 .profile-avatar {
     display: inline-flex;

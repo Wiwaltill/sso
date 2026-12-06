@@ -1,24 +1,25 @@
-const servicesMenu = document.getElementById('services-menu');
-const servicesToggle = servicesMenu.querySelector('summary');
+for (const dropdown of document.querySelectorAll('[data-header-dropdown]')) {
+    const toggle = dropdown.querySelector('summary');
 
-document.addEventListener('click', event => {
-    if (!servicesMenu.contains(event.target)) servicesMenu.open = false;
-});
+    document.addEventListener('click', event => {
+        if (!dropdown.contains(event.target)) dropdown.open = false;
+    });
 
-servicesMenu.addEventListener('focusout', event => {
-    if (event.relatedTarget && !servicesMenu.contains(event.relatedTarget)) servicesMenu.open = false;
-});
+    dropdown.addEventListener('focusout', event => {
+        if (event.relatedTarget && !dropdown.contains(event.relatedTarget)) dropdown.open = false;
+    });
 
-servicesMenu.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && servicesMenu.open) {
-        servicesMenu.open = false;
-        servicesToggle.focus();
-    }
-});
+    dropdown.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && dropdown.open) {
+            dropdown.open = false;
+            toggle.focus();
+        }
+    });
 
-servicesMenu.querySelector('.dropdown-menu').addEventListener('click', event => {
-    if (event.target.closest('a')) {
-        servicesMenu.open = false;
-        servicesToggle.focus();
-    }
-});
+    dropdown.querySelector('.dropdown-menu').addEventListener('click', event => {
+        if (event.target.closest('a, button')) {
+            dropdown.open = false;
+            toggle.focus();
+        }
+    });
+}
