@@ -148,3 +148,9 @@ for (const select of document.querySelectorAll('[data-service-icon]')) {
         glyph.textContent = String.fromCodePoint(Number(select.selectedOptions[0].dataset.glyph));
     });
 }
+
+for (const button of document.querySelectorAll('[data-rotate-service]')) {
+    button.addEventListener('click', event => {
+        if (!confirm('Schlüssel ersetzen? Der bisherige Schlüssel wird sofort ungültig.')) event.preventDefault();
+    });
+}

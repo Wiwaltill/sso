@@ -2,10 +2,13 @@
 declare(strict_types=1);
 
 use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
+use function ProductionPortal\{initializeConnectedServices, connectedServices, saveConnectedService, changeConnectedServiceKey, connectedServiceCallback, issueConnectedGrant, connectedApi};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
+require dirname(__DIR__) . '/src/connected-services.php';
+require dirname(__DIR__) . '/src/connected-api.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
@@ -17,6 +20,10 @@ $file = dirname(__DIR__) . '/config.local.php';
 if (!file_exists($file) && !is_link($file)) {
     header('Location: install.php', true, 303);
     exit;
+}
+
+if (isset($_GET['api'])) {
+    connectedApi(dirname(__DIR__), $file, $_GET['api']);
 }
 
 session_name('production_portal');
@@ -70,6 +77,10 @@ $user = null;
 $accounts = [];
 $design = defaultDesign();
 $services = [];
+$connectedCards = [];
+$managedClients = [];
+$pairingUsers = [];
+$clientAccess = [];
 $ssoServices = [];
 $disabledSso = [];
 $serviceIcons = [];
@@ -95,6 +106,7 @@ try {
         initializeProfiles($db);
         $user += profileFields($db, (int) $user['id']);
     }
+    initializeConnectedServices($db);
     $settings = portalSettings($db);
     $design = $settings['design'];
     $hasLogo = $settings['has_logo'];
@@ -102,7 +114,16 @@ try {
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
     $serviceIcons = $settings['service_icons'];
-    if (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
+    if (isset($_GET['client_id'])) {
+        $id = $_GET['client_id'];
+        $state = $_GET['state'] ?? null;
+        $challenge = $_GET['challenge'] ?? null;
+        $callback = validToken($id) ? connectedServiceCallback($db, $id) : null;
+        if ($callback === null || !validToken($state) || !validToken($challenge)) {
+            throw new DomainException('Ungültige SSO-Anfrage.', 400);
+        }
+        $_SESSION['request'] = [$id, $state, $challenge, time() + 600, $callback];
+    } elseif (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
         $app = $_GET['app'];
         if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])
             || !validToken($_GET['state']) || !validToken($_GET['challenge'])) {
@@ -115,6 +136,12 @@ try {
     }
     if (in_array($page, ['system', 'team'], true) && empty($user['admin'])) {
         throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
+    }
+    if ($page === 'system') {
+        $managedClients = connectedServices($db, (int) $user['id'], true);
+        $pairingUsers = $db->query('SELECT id, username FROM users WHERE active = 1 ORDER BY username')
+            ->fetchAll(PDO::FETCH_ASSOC);
+        $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
     }
     if ($page === 'team') {
         $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
@@ -174,6 +201,20 @@ try {
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
+        } elseif (in_array($action, ['client_save', 'client_rotate', 'client_delete'], true) && !empty($user['admin'])) {
+            $credentials = $action === 'client_save'
+                ? saveConnectedService($db, $_POST)
+                : changeConnectedServiceKey($db, $_POST['client_id'] ?? null, $action === 'client_delete');
+            unset($_SESSION['pairing']);
+            if ($credentials !== null) {
+                $_SESSION['pairing'] = $credentials;
+            }
+            $_SESSION['notice'] = match ($action) {
+                'client_delete' => 'Dienst entfernt.',
+                'client_rotate' => 'Neuen Kopplungsschlüssel erzeugt.',
+                default => 'Dienst gespeichert.',
+            };
+            $destination .= '?page=system#connected-services';
         } elseif ($action === 'design' && !empty($user['admin'])) {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';
@@ -245,6 +286,11 @@ try {
     }
     if ($user && $request) {
         unset($_SESSION['request']);
+        if (isset($request[4])) {
+            $code = issueConnectedGrant($db, $request, (int) $user['id']);
+            header('Location: ' . withQuery(httpsUrl($request[4]), ['code' => $code, 'state' => $request[1]]), true, 303);
+            exit;
+        }
         [$app, $state, $challenge] = $request;
         if (!isset($apps[$app], $config['apps'][$app]) || empty($user[$app])) {
             throw new DomainException('Für dieses Konto ist die Anwendung nicht freigeschaltet.', 403);
@@ -261,6 +307,9 @@ try {
         exit;
     }
 
+    if ($user) {
+        $connectedCards = connectedServices($db, (int) $user['id']);
+    }
     foreach ($apps as $key => $app) {
         if (!empty($user[$key]) && !in_array($key, $disabledSso, true)) {
             $launchUrl = $ssoServices[$key]['url'] ?? '';
@@ -298,6 +347,9 @@ if ($user) {
         [$name, $description] = $apps[$key];
         $cards[] = ['name' => $ssoServices[$key]['name'] ?? $name,
             'description' => $ssoServices[$key]['description'] ?? $description, 'url' => $link, 'icon' => $serviceIcons[$key] ?? $key];
+    }
+    foreach ($connectedCards as $service) {
+        $cards[] = array_replace($service, ['icon' => $service['icon'] ?: 'website']);
     }
     foreach ($services as $service) {
         $cards[] = $service + ['icon' => $serviceIcons[$service['id']] ?? 'website'];
