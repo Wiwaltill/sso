@@ -62,7 +62,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
         }
         if ($endpoint === 'v1/accounts') {
             initializeProfiles($db);
-            $stmt = $db->prepare("SELECT CAST(u.id AS TEXT) AS sub,
+            $stmt = $db->prepare("SELECT CAST(u.id AS TEXT) AS sub, u.username,
                 COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.username) AS name
                 FROM portal_clients c JOIN portal_client_users a ON c.id = a.client_id
                 JOIN users u ON a.user_id = u.id LEFT JOIN portal_profiles p ON u.id = p.user_id
@@ -124,7 +124,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             $expires = time() + 8 * 3600;
             $ticket = $expires . '.' . connectedServicesSignature($id, $hash, $subject, $expires, $account['password']);
             $reply(200, ['iss' => $issuer, 'sub' => $subject, 'name' => $name !== '' ? $name : $account['username'],
-                'services_ticket' => $ticket, 'services_expires' => $expires]);
+                'username' => $account['username'], 'services_ticket' => $ticket, 'services_expires' => $expires]);
         }
 
         $settings = portalSettings($db);
