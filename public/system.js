@@ -141,3 +141,10 @@ for (const button of document.querySelectorAll('[data-remove-service]')) {
         if (!confirm('Diesen Dienst aus dem Portal entfernen?')) event.preventDefault();
     });
 }
+
+for (const select of document.querySelectorAll('[data-service-icon]')) {
+    select.addEventListener('change', () => {
+        const glyph = select.parentElement.querySelector('.service-font-icon');
+        glyph.textContent = String.fromCodePoint(Number(select.selectedOptions[0].dataset.glyph));
+    });
+}

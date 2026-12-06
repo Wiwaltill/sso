@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, saveSsoCallback, setSsoServiceAvailability, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, saveSsoCallback, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
@@ -39,17 +39,14 @@ function e(string $text): string
 
 function serviceIcon(string $icon): void
 {
-    ?>
-    <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <?php if ($icon === 'stromplaner'): ?>
-            <path d="m13 2-9 12h7l-1 8 10-12h-7z"/>
-        <?php elseif ($icon === 'production-cloud'): ?>
-            <path d="M7 18a5 5 0 1 1 1.6-9.7 6 6 0 0 1 11.6 2 4 4 0 0 1-1.2 7.7Z"/>
-        <?php else: ?>
-            <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
-        <?php endif ?>
-    </svg>
-    <?php
+    $icon = match ($icon) {
+        'stromplaner' => 'bolt',
+        'production-cloud' => 'cloud',
+        'website' => 'globe',
+        default => $icon,
+    };
+    $glyph = serviceIconOptions()[$icon][1] ?? serviceIconOptions()['globe'][1];
+    echo '<span class="service-icon service-font-icon" aria-hidden="true">&#' . $glyph . ';</span>';
 }
 
 function profileName(array $account): string
@@ -82,6 +79,7 @@ $design = defaultDesign();
 $services = [];
 $ssoServices = [];
 $disabledSso = [];
+$serviceIcons = [];
 $hasLogo = false;
 $requestedPage = $_GET['page'] ?? '';
 $page = in_array($requestedPage, ['system', 'team', 'profile'], true) ? $requestedPage : 'home';
@@ -110,6 +108,7 @@ try {
     $services = $settings['services'];
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
+    $serviceIcons = $settings['service_icons'];
     if (isset($settings['sso_callbacks']['stromplaner'])) {
         $config['apps']['stromplaner']['url'] = $settings['sso_callbacks']['stromplaner'];
     }
@@ -193,7 +192,7 @@ try {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';
             $destination .= '?page=system#design';
-        } elseif (in_array($action, ['sso_service', 'sso_remove', 'sso_restore'], true) && !empty($user['admin'])) {
+        } elseif (in_array($action, ['sso_service', 'sso_remove'], true) && !empty($user['admin'])) {
             $app = $_POST['app'] ?? null;
             if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])) {
                 throw new InvalidArgumentException('Ungültiger SSO-Dienst.');
@@ -207,9 +206,9 @@ try {
                 $db->commit();
                 $_SESSION['notice'] = 'Dienst gespeichert.';
             } else {
-                $enabled = $action === 'sso_restore';
-                setSsoServiceAvailability($db, $app, $enabled);
-                $_SESSION['notice'] = $enabled ? 'SSO-Dienst wieder aktiviert.' : 'SSO-Dienst aus dem Portal entfernt.';
+                removeSsoService($db, $app);
+                if ($app === 'stromplaner') unset($_SESSION['new_stromplaner_key']);
+                $_SESSION['notice'] = 'Dienst entfernt.';
             }
             $destination .= '?page=system#services';
         } elseif (in_array($action, ['service', 'service_delete'], true) && !empty($user['admin'])) {
@@ -222,8 +221,8 @@ try {
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
             $hash = $password === '' ? null : passwordHash($password);
             $active = isset($_POST['active']) ? 1 : 0;
-            $stromplaner = isset($_POST['stromplaner']) ? 1 : 0;
-            $cloud = isset($_POST['production-cloud']) ? 1 : 0;
+            $stromplaner = in_array('stromplaner', $disabledSso, true) ? null : (int) isset($_POST['stromplaner']);
+            $cloud = in_array('production-cloud', $disabledSso, true) ? null : (int) isset($_POST['production-cloud']);
             $db->beginTransaction();
             if (isset($_POST['id'])) {
                 $id = filter_var($_POST['id'], FILTER_VALIDATE_INT);
@@ -231,7 +230,7 @@ try {
                     throw new DomainException('Ungültiges Konto.', 400);
                 }
                 $stmt = $db->prepare('UPDATE users SET password = COALESCE(?, password), active = ?,
-                    stromplaner = ?, "production-cloud" = ? WHERE id = ? AND username = ? AND admin = 0');
+                    stromplaner = COALESCE(?, stromplaner), "production-cloud" = COALESCE(?, "production-cloud") WHERE id = ? AND username = ? AND admin = 0');
                 $stmt->execute([$hash, $active, $stromplaner, $cloud, $id, $name]);
                 if ($stmt->rowCount() !== 1) {
                     throw new DomainException('Dieses Konto kann hier nicht bearbeitet werden.', 403);
@@ -242,7 +241,7 @@ try {
                 }
                 $stmt = $db->prepare('INSERT INTO users (username, password, active, stromplaner, "production-cloud")
                     VALUES (?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING');
-                $stmt->execute([$name, $hash, $active, $stromplaner, $cloud]);
+                $stmt->execute([$name, $hash, $active, $stromplaner ?? 0, $cloud ?? 0]);
                 if ($stmt->rowCount() === 0) {
                     throw new InvalidArgumentException('Der Benutzername ist bereits vergeben.');
                 }
@@ -317,10 +316,10 @@ if ($user) {
     foreach ($links as $key => $link) {
         [$name, $description] = $apps[$key];
         $cards[] = ['name' => $ssoServices[$key]['name'] ?? $name,
-            'description' => $ssoServices[$key]['description'] ?? $description, 'url' => $link, 'icon' => $key];
+            'description' => $ssoServices[$key]['description'] ?? $description, 'url' => $link, 'icon' => $serviceIcons[$key] ?? $key];
     }
     foreach ($services as $service) {
-        $cards[] = $service + ['icon' => 'website'];
+        $cards[] = $service + ['icon' => $serviceIcons[$service['id']] ?? 'website'];
     }
 }
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';

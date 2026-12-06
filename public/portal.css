@@ -191,3 +191,18 @@ summary { cursor: pointer; }
     --bs-btn-active-bg: var(--portal-primary);
     --bs-btn-active-border-color: var(--portal-primary);
 }
+
+@font-face {
+    font-family: "Portal Service Icons";
+    src: url("assets/fontawesome/fa-solid-900.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 900;
+    font-display: block;
+}
+.service-font-icon {
+    display: inline-block;
+    font-family: "Portal Service Icons";
+    font-style: normal;
+    font-weight: 900;
+    text-align: center;
+}
