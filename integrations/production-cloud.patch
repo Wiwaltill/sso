@@ -1,0 +1,89 @@
+diff --git a/app/actions.php b/app/actions.php
+--- a/app/actions.php
++++ b/app/actions.php
+@@ -1,5 +1,11 @@
+ <?php
+ declare(strict_types=1);
++
++function establish_login_session(array $user): void {
++    session_regenerate_id(true);
++    $_SESSION['user_id'] = (int)$user['id']; $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); $_SESSION['csrf'] = bin2hex(random_bytes(32));
++    $_SESSION['last_seen'] = time();
++}
+ 
+ function login_action(): void {
+     $email = strtolower(text_input('email', 190, true));
+@@ -28,9 +34,7 @@
+         $user['password_hash'] = password_hash($password, PASSWORD_DEFAULT);
+         query('UPDATE users SET password_hash = ? WHERE id = ?', [$user['password_hash'], $user['id']]);
+     }
+-    session_regenerate_id(true);
+-    $_SESSION['user_id'] = (int)$user['id']; $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); $_SESSION['csrf'] = bin2hex(random_bytes(32));
+-    $_SESSION['last_seen'] = time();
++    establish_login_session($user);
+     $_SESSION['remember_requested'] = isset($_POST['remember']);
+     if (!empty($_POST['remember']) && !$user['must_change_password']) remember_issue($user);
+     else remember_forget();
+diff --git a/app/views.php b/app/views.php
+--- a/app/views.php
++++ b/app/views.php
+@@ -36,6 +36,7 @@
+ <body class="bg-body-tertiary"><main class="container py-5"><div class="row justify-content-center"><div class="col-12 col-md-8 col-lg-5"><section class="card card-body p-4"><div class="text-primary mb-3"><?= icon('cloud') ?> Production Cloud</div><h1 class="h3">Willkommen zurück.</h1><p class="text-body-secondary">Melde dich mit deinem persönlichen Zugang an.</p>
+ <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif ?>
+ <?php if (!empty($_SESSION['password_reset_done'])): unset($_SESSION['password_reset_done']); ?><div class="alert alert-success" role="status">Passwort gespeichert. Du kannst dich jetzt mit deinem neuen Passwort anmelden.</div><?php endif ?>
++<?php if (is_readable(config()['portal_sso_config'] ?? '')): ?><a class="btn btn-outline-primary w-100 mb-3" href="<?= e(url(['page' => 'sso'])) ?>">Mit dem Produktionsportal anmelden</a><?php endif ?>
+ <?php form_start('login'); ?><label class="form-label d-block mb-3">E-Mail<input class="form-control" type="email" name="email" required maxlength="190" autocomplete="username" autofocus></label><label class="form-label d-block mb-3">Passwort<input class="form-control" type="password" name="password" required maxlength="1024" autocomplete="current-password"></label><label class="form-check d-flex align-items-center gap-2 mb-3"><input class="form-check-input m-0 flex-shrink-0" type="checkbox" name="remember" value="1"<?= !empty($_POST['remember']) ? ' checked' : '' ?>>Angemeldet bleiben (30 Tage)</label><p class="small text-body-secondary">Nur auf deinem eigenen Gerät aktivieren. Abmelden beendet die dauerhafte Anmeldung auf diesem Gerät.</p><button class="btn btn-primary w-100">Anmelden</button></form><p class="mt-3 mb-2"><a href="<?= e(url(['page' => 'forgot'])) ?>">Passwort vergessen?</a></p><p class="small text-body-secondary mb-0">Noch kein Zugang? Wende dich an den Administrator deiner Instanz.</p></section></div></div></main></body></html>
+ <?php }
+ function render_avatar(array $user, bool $large = false): void {
+diff --git a/public/index.php b/public/index.php
+--- a/public/index.php
++++ b/public/index.php
+@@ -29,6 +29,29 @@
+     if ($user) { $_SESSION['last_seen'] = time(); $_SESSION['auth_hash'] = hash('sha256', $user['password_hash']); }
+     capture_instance_url($user);
+     $page = (string)($_GET['page'] ?? 'dashboard');
++    if ($page === 'sso') {
++        header('Referrer-Policy: no-referrer');
++        $ssoFile = $c['portal_sso_config'] ?? '';
++        if (!is_readable($ssoFile)) fail(404, 'Die zentrale Anmeldung ist nicht eingerichtet.');
++        if (!isset($_GET['code'], $_GET['state']) && !isset($_GET['error']) && $user) redirect();
++
++        $sso = require $ssoFile;
++        require_once $sso['portal_path'] . '/src/oidc.php';
++        $userId = ProductionPortal\linkedUserId($sso);
++        $linkedUser = one('SELECT * FROM users WHERE id = ? AND active = 1', [$userId]);
++        if (!$linkedUser) fail(403, 'Das verknüpfte Production-Cloud-Konto ist nicht aktiv.');
++
++        establish_login_session($linkedUser);
++        unset($_SESSION['remember_requested']);
++        remember_forget();
++        $destination = ProductionPortal\takeReturnPath($sso);
++        if ($linkedUser['must_change_password']) redirect(['page' => 'account']);
++        if ($destination !== null) {
++            header('Location: ' . $destination, true, 303);
++            exit;
++        }
++        redirect();
++    }
+     if ($page === 'reset' && (isset($_GET['user']) || isset($_GET['token']))) {
+         unset($_SESSION['password_reset_claim']);
+         if (is_string($_GET['user'] ?? null) && is_string($_GET['token'] ?? null) && preg_match('/^[1-9][0-9]{0,19}$/D', $_GET['user']) && preg_match('/^[a-f0-9]{64}$/D', $_GET['token'])) {
+@@ -47,6 +70,18 @@
+     if (in_array($page, ['forgot', 'reset'], true)) { render_password_recovery($page, $error); exit; }
+     if (!$user) {
+         if ($page === 'avatar') fail(401, 'Bitte zuerst anmelden.');
++        if (is_readable($c['portal_sso_config'] ?? '') && $_SERVER['REQUEST_METHOD'] === 'GET') {
++            $destination = match ($page) {
++                'production' => [
++                    'page' => 'production',
++                    'id' => (int)($_GET['id'] ?? 0),
++                    'job' => isset($_GET['job']) ? (int)$_GET['job'] : null,
++                ],
++                'dashboard' => ($_GET['view'] ?? '') === 'archive' ? ['view' => 'archive'] : [],
++                default => [],
++            };
++            $_SESSION['portal_sso_return'] = url($destination);
++        }
+         render_login($error); exit;
+     }
+     if ($page === 'avatar') {
