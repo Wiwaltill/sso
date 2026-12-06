@@ -46,7 +46,7 @@ function confirmConnectedService(PDO $db, string $id, string $hash, string $call
 function saveConnectedService(PDO $db, array $input): ?array
 {
     [$name, $description, $url] = serviceFields($input);
-    $callback = httpsServiceCallback($input);
+    $callback = httpsServiceCallback($input, $url);
     $icon = $input['icon'] ?? '';
     if (!is_string($icon) || ($icon !== '' && !isset(serviceIconOptions()[$icon]))) {
         throw new InvalidArgumentException('Bitte ein verfügbares Symbol auswählen.');
@@ -105,10 +105,16 @@ function saveConnectedServiceAccess(PDO $db, array $input): void
     $db->commit();
 }
 
-function httpsServiceCallback(array $input): string
+function defaultServiceCallback(string $url): string
 {
+    return rtrim(explode('?', $url, 2)[0], '/') . '/portal-login';
+}
+
+function httpsServiceCallback(array $input, string $url): string
+{
+    $value = settingsText($input, 'callback', 2048);
     try {
-        $callback = httpsUrl(settingsText($input, 'callback', 2048));
+        $callback = httpsUrl($value !== '' ? $value : defaultServiceCallback($url));
         if (parse_url($callback, PHP_URL_QUERY) === null) {
             return $callback;
         }
