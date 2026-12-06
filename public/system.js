@@ -5,12 +5,49 @@ const savedLogo = previewLogo.getAttribute('src');
 const logoInput = brandForm.elements.logo;
 let previewUrl;
 
+const hexColor = /^#[0-9a-f]{6}$/i;
+
+function rgb(hex) {
+    return hex.slice(1).match(/../g).map(channel => parseInt(channel, 16) / 255);
+}
+
+function luminance(hex) {
+    const [r, g, b] = rgb(hex).map(value =>
+        value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+    );
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(first, second) {
+    const a = luminance(first);
+    const b = luminance(second);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
 function ink(hex) {
-    const [r, g, b] = hex.slice(1).match(/../g).map(channel => {
-        const value = parseInt(channel, 16) / 255;
-        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    return contrast(hex, '#ffffff') >= 4.5 ? '#ffffff' : '#111111';
+}
+
+function toHsl(hex) {
+    const [r, g, b] = rgb(hex);
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const delta = max - min;
+    const l = (max + min) / 2;
+    if (!delta) return {h: 0, s: 0, l: l * 100};
+    const hue = max === r ? (g - b) / delta : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+    return {h: (hue * 60 + 360) % 360, s: delta / (1 - Math.abs(2 * l - 1)) * 100, l: l * 100};
+}
+
+function toHex(h, s, l) {
+    const lightness = l / 100;
+    const amplitude = s / 100 * Math.min(lightness, 1 - lightness);
+    const channels = [0, 8, 4].map(offset => {
+        const k = (offset + h / 30) % 12;
+        const value = lightness - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(255 * value).toString(16).padStart(2, '0');
     });
-    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#fff' : '#111';
+    return '#' + channels.join('').toUpperCase();
 }
 
 function updatePreview() {
@@ -41,23 +78,63 @@ function updatePreview() {
 }
 
 for (const field of brandForm.querySelectorAll('[data-color-field]')) {
-    const picker = field.querySelector('[data-color-picker]');
     const hex = field.querySelector('[data-color-hex]');
-    picker.addEventListener('input', () => { hex.value = picker.value; });
-    hex.addEventListener('input', () => {
-        if (/^#[0-9a-f]{6}$/i.test(hex.value)) picker.value = hex.value.toLowerCase();
-    });
+    const details = field.querySelector('details');
+    const chip = field.querySelector('[data-color-chip]');
+    const label = field.querySelector('[data-color-label]');
+    const status = field.querySelector('[data-color-contrast]');
+    const sliders = [...field.querySelectorAll('[data-color-channel]')];
+
+    function syncPicker(syncSliders = true) {
+        const value = hex.value;
+        if (value !== '' && !hexColor.test(value)) return;
+        label.textContent = value.toUpperCase() || 'Automatisch';
+        chip.style.backgroundColor = value || 'var(--bs-tertiary-bg)';
+        status.replaceChildren();
+        if (syncSliders) {
+            const hsl = toHsl(value || (document.documentElement.dataset.bsTheme === 'dark' ? '#2b3035' : '#f8f9fa'));
+            for (const slider of sliders) slider.value = Math.round(hsl[slider.dataset.colorChannel]);
+        }
+        if (!value) return;
+        const primary = hex.name === 'primary_color';
+        const textLabel = primary ? 'Buttontext' : hex.name === 'header_color' ? 'Headertext' : 'Text auf Hintergrund';
+        const results = [[textLabel, contrast(value, ink(value))]];
+        if (primary) results.push(['Links auf Weiß', contrast(value, '#ffffff')], ['Links auf Dunkelgrau', contrast(value, '#212529')]);
+        for (const [name, ratio] of results) {
+            const readable = ratio >= 4.5;
+            const line = document.createElement('div');
+            line.className = readable ? 'text-body-secondary' : 'text-warning-emphasis';
+            line.textContent = `${readable ? '✓' : '⚠'} ${name}: ${ratio.toFixed(2).replace('.', ',')}:1 – ${readable ? 'gut lesbar' : 'geringer Kontrast'}`;
+            status.append(line);
+        }
+        if (results.some(([, ratio]) => ratio < 4.5)) {
+            const hint = document.createElement('div');
+            hint.className = 'text-body-secondary';
+            hint.textContent = 'Richtwert: 4,5:1 für normalen Text. Speichern bleibt möglich.';
+            status.append(hint);
+        }
+    }
+
     function setColor(color) {
-        hex.value = color;
-        picker.value = color || '#f8f9fa';
+        hex.value = color.toUpperCase();
+        syncPicker();
         updatePreview();
+    }
+
+    hex.addEventListener('input', () => syncPicker());
+    hex.addEventListener('invalid', () => { details.open = true; });
+    for (const slider of sliders) {
+        slider.addEventListener('input', () => {
+            hex.value = toHex(...sliders.map(control => Number(control.value)));
+            syncPicker(false);
+        });
     }
     field.querySelector('[data-color-reset]').addEventListener('click', () => setColor(field.dataset.colorDefault));
     for (const swatch of field.querySelectorAll('[data-color-swatch]')) {
         swatch.style.backgroundColor = swatch.dataset.colorSwatch;
-        swatch.hidden = false;
         swatch.addEventListener('click', () => setColor(swatch.dataset.colorSwatch));
     }
+    syncPicker();
 }
 brandForm.addEventListener('input', updatePreview);
 logoInput.addEventListener('change', () => {

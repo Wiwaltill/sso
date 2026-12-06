@@ -231,7 +231,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <script src="theme.js"></script>
 <?php if ($cards): ?><script src="services-menu.js" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
-<link rel="stylesheet" href="portal.css">
+<link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">
 <style nonce="<?= e($styleNonce) ?>">
 :root {
     --portal-primary: <?= e($design['primary_color']) ?>;
