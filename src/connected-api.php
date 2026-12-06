@@ -5,6 +5,11 @@ namespace ProductionPortal;
 
 use PDO;
 
+function connectedServicesSignature(string $clientId, string $keyHash, string $subject, int $expires, string $passwordHash): string
+{
+    return hash_hmac('sha256', "portal-services-v1\0$clientId\0$keyHash\0$subject\0$expires", $passwordHash);
+}
+
 function connectedApi(string $root, string $file, mixed $endpoint): never
 {
     header('Content-Type: application/json; charset=utf-8');
@@ -30,9 +35,10 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'connection_endpoint' => withQuery($issuer, ['api' => 'v1/connection']),
                 'exchange_endpoint' => withQuery($issuer, ['api' => 'v1/exchange']),
                 'accounts_endpoint' => withQuery($issuer, ['api' => 'v1/accounts']),
+                'services_endpoint' => withQuery($issuer, ['api' => 'v1/services']),
             ]);
         }
-        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts'], true)) {
+        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services'], true)) {
             $reply(404, ['error' => 'unknown_endpoint']);
         }
         if ($method !== 'POST') {
@@ -66,6 +72,39 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             confirmConnectedService($db, $id, $hash, $client['callback']);
             $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'accounts' => $accounts]);
         }
+        if ($endpoint === 'v1/services') {
+            $subject = $_POST['sub'] ?? null;
+            $ticket = $_POST['ticket'] ?? null;
+            if (!is_string($subject) || !preg_match('/\A[1-9][0-9]{0,18}\z/', $subject)
+                || !is_string($ticket) || !preg_match('/\A([0-9]{1,12})\.([0-9a-f]{64})\z/', $ticket, $parts)
+                || (int)$parts[1] <= time()) {
+                $reply(403, ['error' => 'invalid_services_ticket']);
+            }
+            $stmt = $db->prepare('SELECT u.* FROM users u JOIN portal_client_users a ON u.id = a.user_id
+                JOIN portal_clients c ON c.id = a.client_id WHERE u.id = ? AND u.active = 1 AND c.id = ? AND c.secret_hash = ?');
+            $stmt->execute([$subject, $id, $hash]);
+            $account = $stmt->fetch(PDO::FETCH_ASSOC);
+            $stmt->closeCursor();
+            if (!$account || !hash_equals(connectedServicesSignature($id, $hash, $subject, (int)$parts[1], $account['password']), $parts[2])) {
+                $reply(403, ['error' => 'invalid_services_ticket']);
+            }
+            $settings = portalSettings($db);
+            $services = [];
+            $legacy = $settings['sso_services']['production-cloud'] ?? [];
+            if (!empty($account['production-cloud']) && isset($config['apps']['production-cloud']['url'])
+                && !in_array('production-cloud', $settings['disabled_sso'], true)) {
+                $services[] = ['name' => $legacy['name'] ?? 'Production Cloud',
+                    'url' => ($legacy['url'] ?? '') ?: $config['apps']['production-cloud']['url'], 'icon' => 'cloud'];
+            }
+            foreach (connectedServices($db, (int)$account['id']) as $service) {
+                if ($service['id'] !== $id) $services[] = array_intersect_key($service, array_flip(['name', 'url', 'icon']));
+            }
+            foreach ($settings['services'] as $service) {
+                $services[] = array_intersect_key($service, array_flip(['name', 'url']))
+                    + ['icon' => $settings['service_icons'][$service['id']] ?? 'globe'];
+            }
+            $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'services' => $services]);
+        }
         if ($endpoint === 'v1/exchange') {
             $code = $_POST['code'] ?? null;
             $verifier = $_POST['verifier'] ?? null;
@@ -82,7 +121,10 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             initializeProfiles($db);
             $profile = profileFields($db, (int) $subject);
             $name = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? ''));
-            $reply(200, ['iss' => $issuer, 'sub' => $subject, 'name' => $name !== '' ? $name : $account['username']]);
+            $expires = time() + 8 * 3600;
+            $ticket = $expires . '.' . connectedServicesSignature($id, $hash, $subject, $expires, $account['password']);
+            $reply(200, ['iss' => $issuer, 'sub' => $subject, 'name' => $name !== '' ? $name : $account['username'],
+                'services_ticket' => $ticket, 'services_expires' => $expires]);
         }
 
         $settings = portalSettings($db);
