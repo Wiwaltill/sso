@@ -101,10 +101,10 @@
                 $service['icon'] = $serviceIcons[$key] ?? '';
                 $defaultIcon = $key === 'stromplaner' ? 'bolt' : 'cloud';
                 $newKey = $key === 'stromplaner' ? ($_SESSION['new_stromplaner_key'] ?? null) : null;
-                if ($newKey !== null) unset($_SESSION['new_stromplaner_key']);
-                $editing = $newKey !== null || ($error && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key);
+                $editing = $error !== null && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key;
+                $open = $newKey !== null || $editing;
                 ?>
-                <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
+                <details class="border rounded p-3" <?= $open ? 'open' : '' ?>>
                     <summary class="fw-semibold text-break"><?= e($service['name']) ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
                     <form method="post" action="?page=system#services" class="vstack gap-3 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
@@ -131,6 +131,7 @@
                             <?php if ($newKey !== null): ?>
                                 <label class="form-label mb-0" for="stromplanerKey">Kopplungsschlüssel jetzt kopieren</label>
                                 <input class="form-control font-monospace" id="stromplanerKey" value="<?= e($newKey) ?>" readonly autocomplete="off">
+                                <?php unset($_SESSION['new_stromplaner_key']); ?>
                             <?php endif ?>
                         </form>
                     <?php endif ?>
