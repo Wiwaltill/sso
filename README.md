@@ -1,16 +1,16 @@
 # Produktionsportal
 
-Browser-SSO für Stromplaner und Production Cloud. Authentik übernimmt die zentrale Anmeldung. Das Portal zeigt die für das Konto freigegebenen Apps. Die vorhandenen Rollen, Produktionsfreigaben und Daten liegen in den jeweiligen Apps.
+Browser-SSO für Stromplaner und Production Cloud. Auth0 übernimmt die zentrale Anmeldung. Das Portal zeigt die für das Konto freigegebenen Apps. Die vorhandenen Rollen, Produktionsfreigaben und Daten liegen in den jeweiligen Apps.
 
 ## Ein Hetzner-Webhosting-Paket
 
 Portal, Stromplaner und Production Cloud laufen im selben Webhosting-Paket. Die Beispiele verwenden drei HTTPS-Subdomains mit eigenen Zielverzeichnissen auf demselben Webspace. Bestehende App-Adressen können bleiben. Ein separater, gehosteter Auth0-Tenant stellt per OpenID Connect die Anmeldeseite bereit.
 
-PHP 8.2 oder neuer mit cURL wird für alle drei Anwendungen benötigt. Composer-Abhängigkeiten können per SSH direkt bei Hetzner installiert werden, wenn der Tarif SSH enthält. Bei einem Tarif ohne SSH lässt sich `composer install --no-dev` auf einem Rechner mit PHP und Composer ausführen und der fertige Ordner `vendor/` mit dem Projekt hochladen. [Hetzner-Dokumentation zum SSH-Zugang](https://docs.hetzner.com/managed/administration-on-konsoleh/access-details/ssh/)
+Für alle drei Anwendungen wird PHP 8.2 oder neuer mit cURL und OpenSSL benötigt. Die Auth0-Anbindung liegt im Projektcode und kann direkt per SFTP hochgeladen werden.
 
 ## 1. Zentralen Login einrichten
 
-In **einem** Auth0-Tenant drei Anwendungen vom Typ **Regular Web Application** anlegen. Jede Anwendung erhält eine eigene Client-ID und ein eigenes Secret. Alle drei erhalten dieselbe Datenbank-Connection für die Benutzer und denselben OIDC-Issuer, beispielsweise `https://dein-tenant.eu.auth0.com/`. Die PHP-Anwendungen verwenden Authorization Code mit PKCE (S256). In den Anwendungseinstellungen RS256 als Signaturalgorithmus verwenden.
+In **einem** Auth0-Tenant drei Anwendungen vom Typ **Regular Web Application** anlegen. Jede Anwendung erhält eine eigene Client-ID und ein eigenes Secret. Alle drei erhalten dieselbe Datenbank-Connection für die Benutzer und denselben OIDC-Issuer, beispielsweise `https://dein-tenant.eu.auth0.com/`. Die PHP-Anwendungen verwenden Authorization Code mit PKCE (S256). In den Anwendungseinstellungen RS256 als Signaturalgorithmus und Client Secret (Post) zur Anmeldung am Token-Endpunkt verwenden.
 
 | Auth0-Anwendung | Beispiel für die exakte Allowed Callback URL |
 | --- | --- |
@@ -30,13 +30,12 @@ Die Freigaben als Administrator im `app_metadata` des jeweiligen Auth0-Benutzers
 
 ## 2. Portal bereitstellen
 
-```sh
-composer install --no-dev
-composer audit --no-dev
-cp config.example.php config.local.php
-```
+1. Das Projekt auf den Webspace hochladen. In konsoleH als Zielverzeichnis der Portal-Domain den Ordner `public/` wählen. Das darüberliegende Portalverzeichnis mit `src/` und der späteren Konfiguration bleibt privat.
+2. In konsoleH vorübergehend den [Verzeichnisschutz](https://docs.hetzner.com/de/managed/webserver/webserver-configuration-konsoleh/) für `public/` aktivieren. Die Portal-Domain per HTTPS öffnen und im Browser mit dem dafür gewählten Benutzernamen und Passwort anmelden.
+3. Der Web-Assistent prüft die Voraussetzungen und zeigt die Callback-URL an. Issuer, Client-ID und Secret des Portal-Clients sowie beide SSO-Adressen eintragen und speichern.
+4. Der Assistent schreibt `config.local.php` mit Dateirechten `0600`. Sobald die Konfiguration existiert, führt `install.php` zurück zum Portal. Jetzt den vorübergehenden Verzeichnisschutz wieder entfernen und die zentrale Anmeldung testen.
 
-In `config.local.php` die Zugangsdaten der Portal-Anwendung und die Start-URLs der Apps eintragen. In konsoleH das Zielverzeichnis der Portal-Domain auf `public/` setzen. `config.local.php`, `src/` und `vendor/` sollen außerhalb aller öffentlichen Dokumentenwurzeln liegen. Beide Apps können über ihren privaten Konfigurationspfad dieselbe Portal-Installation verwenden.
+Eine vorhandene Portal-Installation kann weiterhin über ihre private `config.local.php` verwaltet werden. Beide Apps können dieselbe Portal-Installation verwenden. Die App-Patches und die lokalen Kontozuordnungen werden separat eingerichtet, wie im nächsten Abschnitt beschrieben.
 
 ## 3. Apps anbinden
 
@@ -47,7 +46,7 @@ Die Integrationen liegen als Git-Patches für die bestehenden App-Repositorys be
 | Stromplaner | `integrations/stromplaner.patch` | In `config/config.php` ergänzen: `define('PORTAL_SSO_CONFIG', '/privater/pfad/stromplaner-sso.php');` |
 | Production Cloud | `integrations/production-cloud.patch` | In das Array in `config.local.php` ergänzen: `'portal_sso_config' => '/privater/pfad/production-cloud-sso.php',` |
 
-Für jede App eine private Kopie von `integrations/app-config.example.php` erstellen. Dort den lokalen Pfad zum Portalcode mit installierten Composer-Abhängigkeiten, den Issuer, Client-ID, Secret und die jeweilige Redirect-URI eintragen. In `accounts` die Auth0-User-ID (OIDC-Subject, z. B. `auth0|…`) mit der ID aus der lokalen Tabelle `users` verknüpfen. Ein aktives lokales Konto und die Auth0-Freigabe sind beide erforderlich. E-Mail-Adressen werden nicht zur Kontoverknüpfung verwendet.
+Für jede App eine private Kopie von `integrations/app-config.example.php` erstellen. Dort den lokalen Pfad zum Portalcode, den Issuer, Client-ID, Secret und die jeweilige Redirect-URI eintragen. In `accounts` die Auth0-User-ID (OIDC-Subject, z. B. `auth0|…`) mit der ID aus der lokalen Tabelle `users` verknüpfen. Ein aktives lokales Konto und die Auth0-Freigabe sind beide erforderlich. E-Mail-Adressen werden nicht zur Kontoverknüpfung verwendet.
 
 Beide Apps bieten bei aktivierter Konfiguration den zentralen Login zusätzlich zum Passwort-Login an. Eine App kann durch Entfernen ihres Konfigurationseintrags wieder auf den bisherigen Login zurückgestellt werden.
 

@@ -10,6 +10,12 @@ header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 
+$file = dirname(__DIR__) . '/config.local.php';
+if (!file_exists($file) && !is_link($file)) {
+    header('Location: install.php', true, 303);
+    exit;
+}
+
 session_name('production_portal');
 session_start([
     'use_strict_mode' => 1,
@@ -27,18 +33,15 @@ $apps = [
     'stromplaner' => ['Stromplaner', 'Stromverteilung und Lasten für Veranstaltungen planen.', '↯'],
     'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.', '☁'],
 ];
-$configured = false;
 $error = null;
 $links = [];
 try {
-    $file = dirname(__DIR__) . '/config.local.php';
-    $configured = is_file($file);
-    $config = $configured ? require $file : [];
+    $config = require $file;
     if (($_SESSION['portal_user']['expires'] ?? 0) <= time()) {
         unset($_SESSION['portal_user']);
     }
 
-    if (($_GET['action'] ?? '') === 'login' && $configured) {
+    if (($_GET['action'] ?? '') === 'login') {
         $claims = identity($config);
         session_regenerate_id(true);
         $_SESSION['portal_user'] = [
@@ -99,9 +102,7 @@ $user = $_SESSION['portal_user'] ?? null;
 <main class="shell">
     <h1><?= $user ? 'Deine Anwendungen' : 'Anmelden' ?></h1>
     <?php if ($error): ?><p role="alert" class="notice"><?= e($error) ?></p><?php endif ?>
-    <?php if (!$configured): ?>
-        <p class="notice">Das Portal wird noch eingerichtet.</p>
-    <?php elseif (!$user): ?>
+    <?php if (!$user): ?>
         <p>Öffne Stromplaner und Production Cloud mit deinem zentralen Konto.</p>
         <a class="primary" href="index.php?action=login">Zentral anmelden <span aria-hidden="true">→</span></a>
     <?php else: ?>
