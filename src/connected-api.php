@@ -36,9 +36,10 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'exchange_endpoint' => withQuery($issuer, ['api' => 'v1/exchange']),
                 'accounts_endpoint' => withQuery($issuer, ['api' => 'v1/accounts']),
                 'services_endpoint' => withQuery($issuer, ['api' => 'v1/services']),
+                'avatar_endpoint' => withQuery($issuer, ['api' => 'v1/avatar']),
             ]);
         }
-        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services'], true)) {
+        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services', 'v1/avatar'], true)) {
             $reply(404, ['error' => 'unknown_endpoint']);
         }
         if ($method !== 'POST') {
@@ -72,7 +73,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             confirmConnectedService($db, $id, $hash, $client['callback']);
             $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'accounts' => $accounts]);
         }
-        if ($endpoint === 'v1/services') {
+        if (in_array($endpoint, ['v1/services', 'v1/avatar'], true)) {
             $subject = $_POST['sub'] ?? null;
             $ticket = $_POST['ticket'] ?? null;
             if (!is_string($subject) || !preg_match('/\A[1-9][0-9]{0,18}\z/', $subject)
@@ -87,6 +88,18 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             $stmt->closeCursor();
             if (!$account || !hash_equals(connectedServicesSignature($id, $hash, $subject, (int)$parts[1], $account['password']), $parts[2])) {
                 $reply(403, ['error' => 'invalid_services_ticket']);
+            }
+            if ($endpoint === 'v1/avatar') {
+                initializeProfiles($db);
+                $stmt = $db->prepare('SELECT avatar, avatar_type FROM portal_profiles WHERE user_id = ?');
+                $stmt->execute([(int)$account['id']]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                $avatar = null;
+                if ($row && in_array($row['avatar_type'], ['image/png', 'image/jpeg', 'image/webp'], true)
+                    && is_string($row['avatar']) && $row['avatar'] !== '' && strlen($row['avatar']) <= 5 * 1024 * 1024) {
+                    $avatar = ['type' => $row['avatar_type'], 'data' => base64_encode($row['avatar'])];
+                }
+                $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'sub' => $subject, 'avatar' => $avatar]);
             }
             $settings = portalSettings($db);
             $services = [];
