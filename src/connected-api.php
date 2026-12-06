@@ -63,11 +63,13 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             if ($subject === null) {
                 $reply(400, ['error' => 'invalid_grant']);
             }
+            confirmConnectedService($db, $id, $hash, $client['callback']);
             $reply(200, ['iss' => $issuer, 'sub' => $subject]);
         }
 
         $settings = portalSettings($db);
         $design = $settings['design'];
+        confirmConnectedService($db, $id, $hash, $client['callback']);
         $reply(200, [
             'version' => 1, 'issuer' => $issuer, 'client_id' => $id, 'redirect_uri' => $client['callback'],
             'branding' => [
