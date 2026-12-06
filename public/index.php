@@ -248,16 +248,22 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 </head>
 <body>
 <nav class="navbar navbar-expand navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
-    <div class="container portal-container flex-wrap column-gap-3">
+    <div class="container portal-header-container flex-wrap column-gap-3">
         <a class="navbar-brand d-flex align-items-center gap-2 me-0" href="index.php">
             <?php if ($hasLogo): ?><img class="portal-logo" src="brand-logo.php" alt=""><?php endif ?>
             <span class="text-truncate"><?= e($title) ?></span>
         </a>
         <?php if ($user): ?>
             <div class="navbar-nav me-auto">
-                <a class="nav-link <?= $page === 'home' ? 'active' : '' ?>" href="index.php" <?= $page === 'home' ? 'aria-current="page"' : '' ?>>Übersicht</a>
+                <a class="nav-link <?= $page === 'home' ? 'active' : '' ?>" href="index.php" <?= $page === 'home' ? 'aria-current="page"' : '' ?>>
+                    <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-6h4v6h5V9"/></svg>
+                    <span>Übersicht</span>
+                </a>
                 <?php if (!empty($user['admin'])): ?>
-                    <a class="nav-link <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>System</a>
+                    <a class="nav-link <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>
+                        <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.8 2.4-2 .9-2.3-.9-1.6 2.8 1.7 1.8v2.3L3.3 14l1.6 2.8 2.3-.8 2 .9.8 2.4h3.2l.8-2.4 2-.9 2.3.8 1.6-2.8-1.7-1.7V10l1.7-1.8-1.6-2.8-2.3.9-2-.9-.8-2.4z"/><circle cx="11.6" cy="11.2" r="2.7"/></svg>
+                        <span>System</span>
+                    </a>
                 <?php endif ?>
             </div>
             <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
@@ -281,16 +287,21 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                         </ul>
                     </details>
                 <?php endif ?>
-                <label class="visually-hidden" for="personal-theme">Darstellung wählen</label>
-                <select class="form-select form-select-sm w-auto" id="personal-theme">
+                <div class="portal-theme-control nav-link px-2" title="Darstellung wählen">
+                    <svg class="service-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor"/><path d="M8 1.5a6.5 6.5 0 0 0 0 13z" fill="currentColor"/></svg>
+                    <svg class="portal-theme-caret" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5z" fill="currentColor"/></svg>
+                    <select id="personal-theme" aria-label="Darstellung wählen">
                     <option value="">Portalstandard</option>
                     <option value="system">System</option>
                     <option value="light">Hell</option>
                     <option value="dark">Dunkel</option>
-                </select>
+                    </select>
+                </div>
                 <form method="post" action="index.php">
                     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                    <button class="nav-link px-2" name="action" value="logout" type="submit">Abmelden</button>
+                    <button class="nav-link px-2" name="action" value="logout" type="submit" aria-label="Abmelden" title="Abmelden">
+                        <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17v3H4V4h6v3m4 1 4 4-4 4m4-4H8"/></svg>
+                    </button>
                 </form>
             </div>
         <?php endif ?>

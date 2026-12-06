@@ -124,3 +124,27 @@ summary { cursor: pointer; }
     outline: 2px solid var(--bs-body-color);
     outline-offset: 2px;
 }
+
+.portal-navbar { min-height: 4rem; }
+.portal-navbar > .portal-header-container { max-width: 1440px; }
+.portal-navbar .nav-link {
+    display: flex;
+    align-items: center;
+    gap: .4rem;
+    min-height: 2.5rem;
+}
+.portal-navbar .nav-link:focus-visible,
+.portal-theme-control:focus-within {
+    outline: 2px solid currentColor;
+    outline-offset: -2px;
+    border-radius: var(--bs-border-radius);
+}
+.portal-theme-control { position: relative; }
+.portal-theme-control select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+.portal-theme-caret { width: .75rem; height: .75rem; }
