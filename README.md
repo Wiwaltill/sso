@@ -24,7 +24,7 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 
 ## 2. Apps anbinden
 
-**Stromplaner:** Unter **System → Dienste → Stromplaner** die SSO-Rücksprungadresse aus den Stromplaner-Einstellungen speichern. Anschließend die Portal-Adresse und den privaten Portalordner unter **Stromplaner → Einstellungen → Single Sign-on** eintragen, Konten zuordnen und SSO aktivieren. Der bisherige Patch- und Dateiablauf betrifft ältere Stromplaner-Versionen.
+**Stromplaner:** Unter **System → Dienste → Stromplaner** die im Stromplaner angezeigte Rücksprungadresse speichern und einen **Kopplungsschlüssel erzeugen**. Unter **Stromplaner → Einstellungen → Single Sign-on** die öffentliche HTTPS-Adresse des Produktionsportals und den Schlüssel eintragen, Konten zuordnen und SSO aktivieren. Beide Apps können auf unterschiedlichen Servern laufen. Der bisherige Patch- und Dateiablauf betrifft ältere Stromplaner-Versionen.
 
 1. Für Production Cloud oder ältere Stromplaner-Versionen führe im jeweiligen App-Repository `git apply --check /pfad/zum/patch` und anschließend `git apply /pfad/zum/patch` aus. Lade die geänderten Dateien auf den Webspace.
 2. Erstelle für jede App eine private Kopie von `integrations/app-config.example.php`. Setze `portal_path` auf den absoluten Pfad zum Portalverzeichnis oberhalb von `public/` und `app` auf die Kennung aus der Tabelle.
