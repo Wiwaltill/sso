@@ -19,10 +19,14 @@ function portalSettings(PDO $db): array
     $db->exec("CREATE TABLE IF NOT EXISTS portal_services (
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, description TEXT NOT NULL, url TEXT NOT NULL
     )");
+    $db->exec("CREATE TABLE IF NOT EXISTS portal_sso_services (
+        app TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, url TEXT NOT NULL
+    )");
     $row = $db->query('SELECT design, logo_type FROM portal_design WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
     return [
         'design' => ($row ? json_decode($row['design'], true, flags: JSON_THROW_ON_ERROR) : []) + defaultDesign(),
         'has_logo' => !empty($row['logo_type']),
+        'sso_services' => $db->query('SELECT app, name, description, url FROM portal_sso_services')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC),
         'services' => $db->query('SELECT * FROM portal_services ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
     ];
 }
@@ -101,17 +105,7 @@ function saveService(PDO $db, array $input, bool $delete): void
         $db->prepare('DELETE FROM portal_services WHERE id = ?')->execute([$id]);
         return;
     }
-    $name = settingsText($input, 'name', 80);
-    $description = settingsText($input, 'description', 240);
-    $url = settingsText($input, 'url', 2048);
-    if ($name === '') {
-        throw new InvalidArgumentException('Bitte einen Namen für den Dienst eingeben.');
-    }
-    try {
-        $url = httpsUrl($url);
-    } catch (\RuntimeException) {
-        throw new InvalidArgumentException('Bitte eine gültige HTTPS-Adresse ohne Zugangsdaten oder Fragment eingeben.');
-    }
+    [$name, $description, $url] = serviceFields($input);
     if ($id) {
         $db->prepare('UPDATE portal_services SET name = ?, description = ?, url = ? WHERE id = ?')
             ->execute([$name, $description, $url, $id]);
@@ -119,6 +113,32 @@ function saveService(PDO $db, array $input, bool $delete): void
         $db->prepare('INSERT INTO portal_services (name, description, url) VALUES (?, ?, ?)')
             ->execute([$name, $description, $url]);
     }
+}
+
+function serviceFields(array $input, bool $optionalUrl = false): array
+{
+    $name = settingsText($input, 'name', 80);
+    $description = settingsText($input, 'description', 240);
+    $url = settingsText($input, 'url', 2048);
+    if ($name === '') {
+        throw new InvalidArgumentException('Bitte einen Namen für den Dienst eingeben.');
+    }
+    if ($url !== '' || !$optionalUrl) {
+        try {
+            $url = httpsUrl($url);
+        } catch (\RuntimeException) {
+            throw new InvalidArgumentException('Bitte eine gültige HTTPS-Adresse ohne Zugangsdaten oder Fragment eingeben.');
+        }
+    }
+    return [$name, $description, $url];
+}
+
+function saveSsoService(PDO $db, string $app, array $input): void
+{
+    [$name, $description, $url] = serviceFields($input, true);
+    $stmt = $db->prepare('INSERT INTO portal_sso_services (app, name, description, url) VALUES (?, ?, ?, ?)
+        ON CONFLICT(app) DO UPDATE SET name = excluded.name, description = excluded.description, url = excluded.url');
+    $stmt->execute([$app, $name, $description, $url]);
 }
 
 function brandInk(string $color): string

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
@@ -75,6 +75,7 @@ $user = null;
 $accounts = [];
 $design = defaultDesign();
 $services = [];
+$ssoServices = [];
 $hasLogo = false;
 $requestedPage = $_GET['page'] ?? '';
 $page = in_array($requestedPage, ['system', 'team', 'profile'], true) ? $requestedPage : 'home';
@@ -101,6 +102,7 @@ try {
     $design = $settings['design'];
     $hasLogo = $settings['has_logo'];
     $services = $settings['services'];
+    $ssoServices = $settings['sso_services'];
     if (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
         $app = $_GET['app'];
         if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])
@@ -174,6 +176,14 @@ try {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';
             $destination .= '?page=system#design';
+        } elseif ($action === 'sso_service' && !empty($user['admin'])) {
+            $app = $_POST['app'] ?? null;
+            if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])) {
+                throw new InvalidArgumentException('Ungültiger SSO-Dienst.');
+            }
+            saveSsoService($db, $app, $_POST);
+            $_SESSION['notice'] = 'Dienst gespeichert.';
+            $destination .= '?page=system#services';
         } elseif (in_array($action, ['service', 'service_delete'], true) && !empty($user['admin'])) {
             saveService($db, $_POST, $action === 'service_delete');
             $_SESSION['notice'] = $action === 'service_delete' ? 'Dienst entfernt.' : 'Dienst gespeichert.';
@@ -242,7 +252,8 @@ try {
 
     foreach ($apps as $key => $app) {
         if (!empty($user[$key])) {
-            $links[$key] = httpsUrl($config['apps'][$key]['url']);
+            $launchUrl = $ssoServices[$key]['url'] ?? '';
+            $links[$key] = httpsUrl($launchUrl !== '' ? $launchUrl : $config['apps'][$key]['url']);
         }
     }
 } catch (InvalidArgumentException $exception) {
@@ -274,7 +285,8 @@ $cards = [];
 if ($user) {
     foreach ($links as $key => $link) {
         [$name, $description] = $apps[$key];
-        $cards[] = ['name' => $name, 'description' => $description, 'url' => $link, 'icon' => $key];
+        $cards[] = ['name' => $ssoServices[$key]['name'] ?? $name,
+            'description' => $ssoServices[$key]['description'] ?? $description, 'url' => $link, 'icon' => $key];
     }
     foreach ($services as $service) {
         $cards[] = $service + ['icon' => 'website'];
