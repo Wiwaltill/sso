@@ -6,7 +6,7 @@ namespace ProductionPortal;
 function installationConfig(array $input): array
 {
     $config = require dirname(__DIR__) . '/config.example.php';
-    foreach (['portal_url', 'stromplaner', 'production-cloud'] as $key) {
+    foreach (['portal_url', 'production-cloud'] as $key) {
         $value = $input[$key] ?? null;
         try {
             if (!is_string($value) || strlen($value) > 2048) {

@@ -99,58 +99,24 @@
                 $callback = $config['apps'][$key]['url'] ?? null;
                 $service = $ssoServices[$key] ?? ['name' => $name, 'description' => $description, 'url' => ''];
                 $service['icon'] = $serviceIcons[$key] ?? '';
-                $defaultIcon = $key === 'stromplaner' ? 'bolt' : 'cloud';
-                $newKey = $key === 'stromplaner' ? ($_SESSION['new_stromplaner_key'] ?? null) : null;
+                $defaultIcon = 'cloud';
                 $editing = $error !== null && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key;
-                $open = $newKey !== null || $editing;
                 ?>
-                <details class="border rounded p-3" <?= $open ? 'open' : '' ?>>
+                <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
                     <summary class="fw-semibold text-break"><?= e($service['name']) ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
                     <form method="post" action="?page=system#services" class="vstack gap-3 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="app" value="<?= e($key) ?>">
                         <?php require __DIR__ . '/service-fields.php'; ?>
-                        <?php if ($key === 'stromplaner'): ?>
-                            <div>
-                                <label class="form-label" for="stromplanerCallback">SSO-Rücksprungadresse</label>
-                                <input class="form-control" id="stromplanerCallback" name="callback" type="url" required maxlength="2048" value="<?= e($editing && is_string($_POST['callback'] ?? null) ? $_POST['callback'] : $callback) ?>">
-                            </div>
-                        <?php else: ?>
-                            <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
-                        <?php endif ?>
+                        <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
                         <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-primary" name="action" value="sso_service">Dienst speichern</button>
                             <button class="btn btn-outline-danger" name="action" value="sso_remove" formnovalidate data-remove-service>Dienst entfernen</button>
                         </div>
                     </form>
-                    <?php if ($key === 'stromplaner'): ?>
-                        <form method="post" action="?page=system#services" class="vstack align-items-start gap-2 mt-3">
-                            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                            <button class="btn btn-outline-primary" name="action" value="stromplaner_key">Kopplungsschlüssel erzeugen</button>
-                            <div class="form-text">Ein neuer Schlüssel ersetzt den bisherigen.</div>
-                            <?php if ($newKey !== null): ?>
-                                <label class="form-label mb-0" for="stromplanerKey">Kopplungsschlüssel jetzt kopieren</label>
-                                <input class="form-control font-monospace" id="stromplanerKey" value="<?= e($newKey) ?>" readonly autocomplete="off">
-                                <?php unset($_SESSION['new_stromplaner_key']); ?>
-                            <?php endif ?>
-                        </form>
-                    <?php endif ?>
                 </details>
             <?php endforeach ?>
         </div>
-        <?php endif ?>
-        <?php if (!isset($listedSsoApps['stromplaner'])): ?>
-            <details class="border rounded p-3 mb-3" <?= $error && ($_POST['action'] ?? '') === 'stromplaner_setup' ? 'open' : '' ?>>
-                <summary class="fw-semibold">Stromplaner-SSO einrichten</summary>
-                <form method="post" action="?page=system#services" class="vstack align-items-start gap-2 mt-3">
-                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                    <label class="form-label mb-0" for="stromplanerSetupCallback">SSO-Rücksprungadresse aus den Stromplaner-Einstellungen</label>
-                    <input class="form-control" id="stromplanerSetupCallback" name="callback" type="url" required maxlength="2048"
-                           placeholder="https://stromplaner.example.org/sso"
-                           value="<?= e(is_string($_POST['callback'] ?? null) ? $_POST['callback'] : '') ?>">
-                    <button class="btn btn-primary" name="action" value="stromplaner_setup">SSO einrichten und Kopplungsschlüssel erzeugen</button>
-                </form>
-            </details>
         <?php endif ?>
         <h3 class="h6">Weitere Dienste</h3>
         <div class="vstack gap-2">

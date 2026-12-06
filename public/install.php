@@ -92,7 +92,6 @@ $portalUrl = rtrim($portalUrl, '/') . '/index.php';
 $fields = [
     'portal_url' => ['HTTPS-Adresse des Portals', 'url', $portalUrl, ''],
     'username' => ['Administrator-Benutzername', 'text', '', ''],
-    'stromplaner' => ['Stromplaner · SSO-Adresse', 'url', '', 'https://stromplaner.example.org/sso'],
     'production-cloud' => ['Production Cloud · SSO-Adresse', 'url', '', 'https://cloud.example.org/index.php?page=sso'],
 ];
 ?>
