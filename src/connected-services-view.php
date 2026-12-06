@@ -2,7 +2,7 @@
 <section id="connected-services" class="card shadow-sm mb-4 settings-anchor">
     <div class="card-body p-4">
         <h2 class="h5">Dienste koppeln</h2>
-        <p class="text-body-secondary">Kopiere die Rücksprungadresse aus den SSO-Einstellungen des Dienstes. Lege den Dienst hier an und trage die Kopplungsdaten in dessen Oberfläche ein. Konten gibst du unter <a href="?page=team#service-access">Team</a> frei.</p>
+        <p class="text-body-secondary">Trage die HTTPS-Startadresse des Dienstes ein und übernimm anschließend die Kopplungsdaten in dessen SSO-Einstellungen. Konten gibst du unter <a href="?page=team#service-access">Team</a> frei.</p>
         <?php $pairing = $_SESSION['pairing'] ?? null; unset($_SESSION['pairing']); ?>
         <?php if ($pairing): ?>
             <div class="alert alert-success">
@@ -24,6 +24,11 @@
                 $defaultIcon = 'globe';
                 $editing = $error !== null && ($_POST['action'] ?? '') === 'client_save'
                     && ($_POST['client_id'] ?? null) === $clientId;
+                if ($service && $service['callback'] === ProductionPortal\defaultServiceCallback($service['url'])) {
+                    $service['callback'] = '';
+                }
+                $callbackOverride = $editing && is_string($_POST['callback'] ?? null)
+                    ? $_POST['callback'] : ($service['callback'] ?? '');
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
                     <summary class="fw-semibold"><?= e($service['name'] ?? 'SSO-Dienst hinzufügen') ?><?php if ($service): ?>
@@ -34,14 +39,13 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="client_id" value="<?= e($clientId) ?>">
                         <?php require __DIR__ . '/service-fields.php'; ?>
-                        <label class="form-label mb-0">HTTPS-Rücksprungadresse
-                            <input class="form-control" type="url" name="callback" maxlength="2048" required value="<?= e($serviceValue('callback')) ?>">
-                        </label>
-                        <?php if ($service): ?>
-                            <p class="form-text mb-0"><?= $service['confirmed_at'] !== null
-                                ? 'Letzter erfolgreicher API-Kontakt: ' . e(gmdate('d.m.Y H:i', (int) $service['confirmed_at'])) . ' UTC'
-                                : 'Mit den aktuellen Kopplungsdaten ist noch kein erfolgreicher API-Kontakt eingegangen.' ?></p>
-                        <?php endif ?>
+                        <details <?= $callbackOverride !== '' ? 'open' : '' ?>>
+                            <summary class="text-body-secondary">Abweichende Rücksprungadresse</summary>
+                            <label class="form-label mt-2 mb-0">HTTPS-Rücksprungadresse
+                                <input class="form-control" type="url" name="callback" maxlength="2048" placeholder="Automatisch" value="<?= e($callbackOverride) ?>">
+                                <small class="text-body-secondary">Standardmäßig hängt das Portal /portal-login an die Startadresse an.</small>
+                            </label>
+                        </details>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-primary" name="action" value="client_save"><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
                             <?php if ($service): ?>

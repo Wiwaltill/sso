@@ -4,8 +4,8 @@ Die Schnittstelle ist für Webanwendungen mit eigenem Backend gedacht. Eine Anwe
 
 ## Verbindung in der Oberfläche einrichten
 
-1. Die Anwendung zeigt in ihren SSO-Einstellungen ihre feste öffentliche HTTPS-Rücksprungadresse an. Das ist der Endpunkt, der nach dem Portal-Login den Browser empfängt. Die Adresse enthält keine URL-Parameter.
-2. Im Portal unter **System → Dienste koppeln → SSO-Dienst hinzufügen** Name, HTTPS-Startadresse und Rücksprungadresse hinterlegen. Die Startadresse führt zum Einstieg in die Anwendung. Mindestens ein gewünschtes Portalkonto freigeben.
+1. Im Portal unter **System → Dienste koppeln → SSO-Dienst hinzufügen** den Namen und die HTTPS-Startadresse der Anwendung hinterlegen. Standardmäßig hängt das Portal `/portal-login` an die Startadresse an und lässt etwaige URL-Parameter weg. Bei einer anderen Rücksprungroute die von der Anwendung angezeigte HTTPS-Rücksprungadresse unter **Abweichende Rücksprungadresse** eintragen. Rücksprungadressen dürfen keine URL-Parameter enthalten.
+2. Unter **Team → Freigegebene Konten** die gewünschten Portalkonten für den Dienst freigeben.
 3. Die angezeigte Portal-Adresse, Dienst-ID und den Kopplungsschlüssel in die SSO-Einstellungen der Anwendung übernehmen. Die Anwendung prüft die Verbindung serverseitig und vergleicht die zurückgegebene Rücksprungadresse mit ihrem eigenen Endpunkt.
 4. Die Anwendung ordnet die Portalidentität `(iss, sub)` einem eigenen Konto zu. Rollen und Rechte innerhalb der Anwendung verwaltet die Anwendung selbst.
 
