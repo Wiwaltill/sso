@@ -13,8 +13,16 @@ body { background: var(--bs-tertiary-bg); }
 .portal-navbar .nav-link.active, .portal-navbar .nav-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 .portal-logo { width: auto; height: 36px; max-width: 120px; object-fit: contain; flex-shrink: 0; }
 .portal-login { max-width: 28rem; }
-.portal-service { border-top: 3px solid var(--portal-primary) !important; }
 .card { border: 0; border-radius: 1rem; }
+.portal-overview { max-width: 1440px; }
+.portal-service {
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    text-decoration: none;
+}
+.portal-service:hover { border-color: var(--portal-primary); }
+.portal-service:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.service-icon { width: 1em; height: 1em; vertical-align: -.1em; }
 .settings-anchor { scroll-margin-top: 10rem; }
 summary { cursor: pointer; }
 .form-label > .form-control, .form-label > .form-select { margin-top: .25rem; }
