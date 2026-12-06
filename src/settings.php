@@ -8,7 +8,7 @@ use PDO;
 
 function defaultDesign(): array
 {
-    return ['company_name' => '', 'primary_color' => '#0d6efd', 'header_color' => '#0d6efd', 'background_color' => '', 'theme' => 'system'];
+    return ['company_name' => '', 'primary_color' => '#0d6efd', 'header_color' => '#0d6efd', 'theme' => 'system'];
 }
 
 function portalSettings(PDO $db): array
@@ -64,10 +64,9 @@ function uploadedImage(array $upload, string $label): array
 function saveDesign(PDO $db, array $input, array $upload): void
 {
     $design = ['company_name' => settingsText($input, 'company_name', 120)];
-    foreach (['primary_color', 'header_color', 'background_color'] as $key) {
-        $optional = $key === 'background_color';
-        $color = $input[$key] ?? ($optional ? '' : null);
-        if (!is_string($color) || (!($optional && $color === '') && !preg_match('/\A#[0-9a-f]{6}\z/i', $color))) {
+    foreach (['primary_color', 'header_color'] as $key) {
+        $color = $input[$key] ?? null;
+        if (!is_string($color) || !preg_match('/\A#[0-9a-f]{6}\z/i', $color)) {
             throw new InvalidArgumentException('Bitte einen gültigen Hex-Farbcode wählen.');
         }
         $design[$key] = strtolower($color);

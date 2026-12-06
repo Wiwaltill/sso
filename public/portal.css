@@ -12,9 +12,8 @@
     --bs-link-color-rgb: var(--bs-primary-rgb);
     --bs-link-hover-color-rgb: var(--bs-primary-rgb);
 }
-body { background: var(--portal-background, var(--bs-tertiary-bg)); }
-.portal-overview { color: var(--portal-background-ink, var(--bs-body-color)); }
-.portal-account { color: var(--portal-background-ink, var(--bs-secondary-color)); }
+body { background: var(--bs-tertiary-bg); }
+.portal-account { color: var(--bs-secondary-color); }
 .card, .dropdown-menu { color: var(--bs-body-color); }
 .portal-container { max-width: 960px; }
 .portal-navbar { background-color: var(--portal-header); }
@@ -60,8 +59,8 @@ summary { cursor: pointer; }
     --bs-btn-disabled-border-color: var(--portal-primary);
 }
 .brand-preview {
-    background: var(--portal-background, var(--bs-tertiary-bg));
-    color: var(--portal-background-ink, var(--bs-body-color));
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
 }
 .brand-preview-header {
     background: var(--portal-header);

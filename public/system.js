@@ -61,14 +61,6 @@ function updatePreview() {
         preview.style.setProperty('--portal-primary', primary);
         preview.style.setProperty('--portal-primary-ink', ink(primary));
     }
-    const background = brandForm.elements.background_color.value;
-    if (/^#[0-9a-f]{6}$/i.test(background)) {
-        preview.style.setProperty('--portal-background', background);
-        preview.style.setProperty('--portal-background-ink', ink(background));
-    } else if (background === '') {
-        preview.style.setProperty('--portal-background', 'var(--bs-tertiary-bg)');
-        preview.style.setProperty('--portal-background-ink', 'var(--bs-body-color)');
-    }
     const name = brandForm.elements.company_name.value.trim();
     preview.querySelector('strong').textContent = name ? name + ' · Produktionsportal' : 'Produktionsportal';
     const logo = previewUrl || (brandForm.elements.remove_logo?.checked ? null : savedLogo);
@@ -87,17 +79,16 @@ for (const field of brandForm.querySelectorAll('[data-color-field]')) {
 
     function syncPicker(syncSliders = true) {
         const value = hex.value;
-        if (value !== '' && !hexColor.test(value)) return;
-        label.textContent = value.toUpperCase() || 'Automatisch';
-        chip.style.backgroundColor = value || 'var(--bs-tertiary-bg)';
+        if (!hexColor.test(value)) return;
+        label.textContent = value.toUpperCase();
+        chip.style.backgroundColor = value;
         status.replaceChildren();
         if (syncSliders) {
-            const hsl = toHsl(value || (document.documentElement.dataset.bsTheme === 'dark' ? '#2b3035' : '#f8f9fa'));
+            const hsl = toHsl(value);
             for (const slider of sliders) slider.value = Math.round(hsl[slider.dataset.colorChannel]);
         }
-        if (!value) return;
         const primary = hex.name === 'primary_color';
-        const textLabel = primary ? 'Buttontext' : hex.name === 'header_color' ? 'Headertext' : 'Text auf Hintergrund';
+        const textLabel = primary ? 'Buttontext' : 'Headertext';
         const results = [[textLabel, contrast(value, ink(value))]];
         if (primary) results.push(['Links auf Weiß', contrast(value, '#ffffff')], ['Links auf Dunkelgrau', contrast(value, '#212529')]);
         for (const [name, ratio] of results) {
