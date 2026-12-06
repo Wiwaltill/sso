@@ -24,7 +24,9 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 
 ## 2. Apps anbinden
 
-1. Führe im jeweiligen App-Repository `git apply --check /pfad/zum/patch` und anschließend `git apply /pfad/zum/patch` aus. Lade die geänderten Dateien auf den Webspace.
+**Stromplaner:** Unter **System → Dienste → Stromplaner** die SSO-Rücksprungadresse aus den Stromplaner-Einstellungen speichern. Anschließend die Portal-Adresse und den privaten Portalordner unter **Stromplaner → Einstellungen → Single Sign-on** eintragen, Konten zuordnen und SSO aktivieren. Der bisherige Patch- und Dateiablauf betrifft ältere Stromplaner-Versionen.
+
+1. Für Production Cloud oder ältere Stromplaner-Versionen führe im jeweiligen App-Repository `git apply --check /pfad/zum/patch` und anschließend `git apply /pfad/zum/patch` aus. Lade die geänderten Dateien auf den Webspace.
 2. Erstelle für jede App eine private Kopie von `integrations/app-config.example.php`. Setze `portal_path` auf den absoluten Pfad zum Portalverzeichnis oberhalb von `public/` und `app` auf die Kennung aus der Tabelle.
 3. Ergänze den jeweiligen Verweis in der vorhandenen App-Konfiguration.
 
@@ -36,7 +38,7 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 ## 3. Portal als Administrator verwalten
 
 - **System → Corporate Design** verwaltet Firmenname, Logo, Hauptfarbe, Headerfarbe und die Standarddarstellung. Die Vorschau zeigt Änderungen vor dem Speichern. Angemeldete Benutzer können im Header eine eigene Darstellung für ihren Browser wählen.
-- **System → Dienste** verwaltet Namen, Beschreibungen und Startadressen der SSO-Anwendungen. Entfernte SSO-Dienste lassen sich wieder aktivieren. Die technischen SSO-Rücksprungadressen stehen in der privaten `config.local.php`. Zusätzliche HTTPS-Dienste lassen sich hier für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
+- **System → Dienste** verwaltet Namen, Beschreibungen und Startadressen der SSO-Anwendungen. Entfernte SSO-Dienste lassen sich wieder aktivieren. Die Rücksprungadresse des Stromplaners ist hier editierbar. Production Cloud verwendet weiterhin die Adresse aus der privaten `config.local.php`. Zusätzliche HTTPS-Dienste lassen sich hier für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
 - **Team** verwaltet Benutzer und ihre SSO-Freigaben. Unter **Profil** können angemeldete Benutzer ihren Namen und ihr Profilbild bearbeiten und ihr Passwort ändern.
 
 Beim Update einer bestehenden Installation genügen die aktualisierten Portaldateien. Beim nächsten Aufruf legt das Portal die Tabellen für Design, Logo und Dienste in der vorhandenen `portal.sqlite` an. Bootstrap wird lokal ausgeliefert.
