@@ -138,6 +138,19 @@
             <?php endforeach ?>
         </div>
         <?php endif ?>
+        <?php if (!isset($listedSsoApps['stromplaner'])): ?>
+            <details class="border rounded p-3 mb-3" <?= $error && ($_POST['action'] ?? '') === 'stromplaner_setup' ? 'open' : '' ?>>
+                <summary class="fw-semibold">Stromplaner-SSO einrichten</summary>
+                <form method="post" action="?page=system#services" class="vstack align-items-start gap-2 mt-3">
+                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                    <label class="form-label mb-0" for="stromplanerSetupCallback">SSO-Rücksprungadresse aus den Stromplaner-Einstellungen</label>
+                    <input class="form-control" id="stromplanerSetupCallback" name="callback" type="url" required maxlength="2048"
+                           placeholder="https://stromplaner.example.org/sso"
+                           value="<?= e(is_string($_POST['callback'] ?? null) ? $_POST['callback'] : '') ?>">
+                    <button class="btn btn-primary" name="action" value="stromplaner_setup">SSO einrichten und Kopplungsschlüssel erzeugen</button>
+                </form>
+            </details>
+        <?php endif ?>
         <h3 class="h6">Weitere Dienste</h3>
         <div class="vstack gap-2">
             <?php foreach (array_merge($services, [null]) as $service): ?>
