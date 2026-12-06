@@ -25,6 +25,7 @@ Portal-Adresse im Beispiel ist `https://portal.example.org/index.php`. Antworten
 
 Für die POST-Anfragen sendet das Backend den Kopplungsschlüssel im Header `X-Portal-Key` und die Dienst-ID als `client_id` im Body (`application/x-www-form-urlencoded`). Prüfung und Codeaustausch erfolgen über HTTPS. Ein ungültiger Schlüssel oder gelöschter Dienst liefert HTTP 401 mit `invalid_client`. Ein ungültiger, abgelaufener oder bereits eingelöster Code liefert HTTP 400 mit `invalid_grant`.
 | `POST ?api=v1/services` | Liefert mit `sub` und dem zeitlich begrenzten `ticket` aus dem Codeaustausch die für das Konto sichtbaren Dienste. |
+| `POST ?api=v1/avatar` | Liefert mit demselben `sub` und `ticket` das eigene Profilbild unter `avatar` als `type` und Base64-`data`, oder `null`. Die Antwort enthält zusätzlich `issuer`, `client_id` und `sub`. |
 
 Der Dienstewähler verwendet `services_ticket` aus dem Codeaustausch ausschließlich serverseitig. `services_expires` gibt den Ablaufzeitpunkt als Unix-Zeit an. Die API prüft bei jedem Abruf die Freigabe und das aktive Portalkonto erneut.
 
