@@ -20,7 +20,8 @@ Portal-Adresse im Beispiel ist `https://portal.example.org/index.php`. Antworten
 | `GET ?api=v1` | Liefert `version`, `issuer`, `authorization_endpoint`, `connection_endpoint` und `exchange_endpoint`. |
 | `POST ?api=v1/connection` | Prüft die Kopplung und liefert `version`, `issuer`, `client_id`, `redirect_uri` und `branding`. |
 | `GET ?client_id=…&state=…&challenge=…` | Browser-Weiterleitung zur Portalanmeldung. |
-| `POST ?api=v1/exchange` | Tauscht einen einmaligen Code gegen `iss` und `sub`. |
+| `POST ?api=v1/exchange` | Tauscht einen einmaligen Code gegen `iss`, `sub` und den Anzeigenamen `name`. |
+| `POST ?api=v1/accounts` | Liefert `issuer`, `client_id` und die aktiven, für diesen Dienst freigegebenen `accounts` mit `sub` und `name`. |
 
 Für die POST-Anfragen sendet das Backend den Kopplungsschlüssel im Header `X-Portal-Key` und die Dienst-ID als `client_id` im Body (`application/x-www-form-urlencoded`). Prüfung und Codeaustausch erfolgen über HTTPS. Ein ungültiger Schlüssel oder gelöschter Dienst liefert HTTP 401 mit `invalid_client`. Ein ungültiger, abgelaufener oder bereits eingelöster Code liefert HTTP 400 mit `invalid_grant`.
 

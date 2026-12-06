@@ -29,9 +29,10 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'authorization_endpoint' => $issuer,
                 'connection_endpoint' => withQuery($issuer, ['api' => 'v1/connection']),
                 'exchange_endpoint' => withQuery($issuer, ['api' => 'v1/exchange']),
+                'accounts_endpoint' => withQuery($issuer, ['api' => 'v1/accounts']),
             ]);
         }
-        if (!in_array($endpoint, ['v1/connection', 'v1/exchange'], true)) {
+        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts'], true)) {
             $reply(404, ['error' => 'unknown_endpoint']);
         }
         if ($method !== 'POST') {
@@ -53,6 +54,18 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
         if (!$client || !hash_equals($client['secret_hash'], $hash)) {
             $reply(401, ['error' => 'invalid_client']);
         }
+        if ($endpoint === 'v1/accounts') {
+            initializeProfiles($db);
+            $stmt = $db->prepare("SELECT CAST(u.id AS TEXT) AS sub,
+                COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.username) AS name
+                FROM portal_clients c JOIN portal_client_users a ON c.id = a.client_id
+                JOIN users u ON a.user_id = u.id LEFT JOIN portal_profiles p ON u.id = p.user_id
+                WHERE c.id = ? AND c.secret_hash = ? AND u.active = 1 ORDER BY u.id");
+            $stmt->execute([$id, $hash]);
+            $accounts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            confirmConnectedService($db, $id, $hash, $client['callback']);
+            $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'accounts' => $accounts]);
+        }
         if ($endpoint === 'v1/exchange') {
             $code = $_POST['code'] ?? null;
             $verifier = $_POST['verifier'] ?? null;
@@ -64,7 +77,12 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 $reply(400, ['error' => 'invalid_grant']);
             }
             confirmConnectedService($db, $id, $hash, $client['callback']);
-            $reply(200, ['iss' => $issuer, 'sub' => $subject]);
+            $account = portalUser($db, (int) $subject);
+            if (!$account) $reply(400, ['error' => 'invalid_grant']);
+            initializeProfiles($db);
+            $profile = profileFields($db, (int) $subject);
+            $name = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? ''));
+            $reply(200, ['iss' => $issuer, 'sub' => $subject, 'name' => $name !== '' ? $name : $account['username']]);
         }
 
         $settings = portalSettings($db);
