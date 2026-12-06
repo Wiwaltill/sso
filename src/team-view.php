@@ -38,9 +38,10 @@
                 $clientId = $client['id'];
                 $editingAccess = $error !== null && ($_POST['action'] ?? '') === 'client_access'
                     && ($_POST['client_id'] ?? null) === $clientId;
+                $openAccess = $editingAccess || ($_GET['access'] ?? '') === $clientId;
                 $chosenUsers = array_map('strval', $clientAccess[$clientId] ?? []);
                 ?>
-                <details class="border rounded p-3" <?= $editingAccess ? 'open' : '' ?>>
+                <details class="border rounded p-3" <?= $openAccess ? 'open' : '' ?>>
                     <summary class="fw-semibold"><?= e($client['name']) ?></summary>
                     <form method="post" action="?page=team#service-access" class="vstack gap-2 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">

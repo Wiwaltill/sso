@@ -78,6 +78,7 @@ $accounts = [];
 $design = defaultDesign();
 $services = [];
 $connectedCards = [];
+$unassignedClients = [];
 $managedClients = [];
 $pairingUsers = [];
 $clientAccess = [];
@@ -311,6 +312,13 @@ try {
 
     if ($user) {
         $connectedCards = connectedServices($db, (int) $user['id']);
+        if ($page === 'home' && !empty($user['admin'])) {
+            $assignedIds = array_column($connectedCards, 'id');
+            $unassignedClients = array_filter(
+                connectedServices($db, (int) $user['id'], true),
+                static fn (array $client): bool => !in_array($client['id'], $assignedIds, true)
+            );
+        }
     }
     foreach ($apps as $key => $app) {
         if (!empty($user[$key]) && !in_array($key, $disabledSso, true)) {
@@ -473,6 +481,16 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <h1 class="h3">Deine Anwendungen</h1>
         <p class="portal-account mb-4">Angemeldet als <?= e($user['username']) ?></p>
         <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
+        <?php if ($unassignedClients): ?>
+            <aside class="alert alert-info">
+                <p class="mb-2">Diese Dienste sind im Portal angelegt. Deinem Konto fehlt noch die Freigabe.</p>
+                <ul class="mb-0">
+                    <?php foreach ($unassignedClients as $client): ?>
+                        <li><a class="alert-link" href="?page=team&amp;access=<?= e($client['id']) ?>#service-access"><?= e($client['name']) ?> freigeben</a></li>
+                    <?php endforeach ?>
+                </ul>
+            </aside>
+        <?php endif ?>
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 row-cols-xl-6 mb-3 g-4">
             <?php foreach ($cards as $card): ?>
                 <div class="col">
