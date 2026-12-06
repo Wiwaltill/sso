@@ -245,7 +245,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <?php endif ?>
     </div>
 </nav>
-<main class="container portal-container py-4">
+<main class="container <?= $user && !$showSystem ? 'portal-overview' : 'portal-container' ?> py-4">
     <?php if ($error): ?><div role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
     <?php if ($notice): ?><div role="status" class="alert alert-success"><?= e($notice) ?></div><?php endif ?>
     <?php if (!$user): ?>
@@ -269,24 +269,39 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         $cards = [];
         foreach ($links as $key => $link) {
             [$name, $description] = $apps[$key];
-            $cards[] = ['name' => $name, 'description' => $description, 'url' => $link, 'sso' => true];
+            $cards[] = ['name' => $name, 'description' => $description, 'url' => $link, 'icon' => $key];
         }
         foreach ($services as $service) {
-            $cards[] = $service + ['sso' => false];
+            $cards[] = $service + ['icon' => 'website'];
         }
         ?>
         <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 row-cols-xl-6 mb-3 g-4">
             <?php foreach ($cards as $card): ?>
                 <div class="col">
-                    <article class="card shadow-sm h-100 portal-service">
-                        <div class="card-body d-flex flex-column align-items-start">
-                            <h2 class="h5 text-break"><?= e($card['name']) ?></h2>
-                            <?php if ($card['description'] !== ''): ?><p class="text-body-secondary text-break"><?= e($card['description']) ?></p><?php endif ?>
-                            <a class="btn btn-sm <?= $card['sso'] ? 'btn-primary' : 'btn-outline-secondary' ?> mt-auto"
-                               href="<?= e($card['url']) ?>" aria-label="<?= e($card['name']) ?> öffnen">Öffnen <span aria-hidden="true">→</span></a>
+                    <a class="card portal-service h-100" href="<?= e($card['url']) ?>" target="_blank" rel="noopener noreferrer">
+                        <div class="card-body">
+                            <h2 class="card-title h5 text-break" dir="auto">
+                                <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <?php if ($card['icon'] === 'stromplaner'): ?>
+                                        <path d="m13 2-9 12h7l-1 8 10-12h-7z"/>
+                                    <?php elseif ($card['icon'] === 'production-cloud'): ?>
+                                        <path d="M7 18a5 5 0 1 1 1.6-9.7 6 6 0 0 1 11.6 2 4 4 0 0 1-1.2 7.7Z"/>
+                                    <?php else: ?>
+                                        <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+                                    <?php endif ?>
+                                </svg>
+                                <?= e($card['name']) ?>
+                                <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M14 4h6v6m0-6-9 9m7-1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7"/>
+                                </svg>
+                                <span class="visually-hidden">(öffnet in einem neuen Tab)</span>
+                            </h2>
+                            <?php if ($card['description'] !== ''): ?>
+                                <p class="card-subtitle text-body-secondary text-break mb-0" dir="auto"><?= e($card['description']) ?></p>
+                            <?php endif ?>
                         </div>
-                    </article>
+                    </a>
                 </div>
             <?php endforeach ?>
         </div>
