@@ -5,10 +5,27 @@
     --portal-header-ink: #fff;
 }
 
-body { background: var(--bs-tertiary-bg); }
+[data-bs-theme] {
+    --bs-primary: var(--portal-primary);
+    --bs-primary-rgb: var(--portal-primary-rgb, 13, 110, 253);
+    --bs-link-color: var(--portal-primary);
+    --bs-link-color-rgb: var(--bs-primary-rgb);
+    --bs-link-hover-color-rgb: var(--bs-primary-rgb);
+}
+body { background: var(--portal-background, var(--bs-tertiary-bg)); }
+.portal-overview { color: var(--portal-background-ink, var(--bs-body-color)); }
+.portal-account { color: var(--portal-background-ink, var(--bs-secondary-color)); }
+.card, .dropdown-menu { color: var(--bs-body-color); }
 .portal-container { max-width: 960px; }
 .portal-navbar { background-color: var(--portal-header); }
-.portal-navbar .navbar-brand, .portal-navbar .nav-link { color: var(--portal-header-ink); }
+.portal-navbar {
+    --bs-navbar-color: var(--portal-header-ink);
+    --bs-navbar-hover-color: var(--portal-header-ink);
+    --bs-navbar-active-color: var(--portal-header-ink);
+    --bs-navbar-brand-color: var(--portal-header-ink);
+    --bs-navbar-brand-hover-color: var(--portal-header-ink);
+}
+.portal-navbar .nav-link { --bs-nav-link-color: var(--portal-header-ink); --bs-nav-link-hover-color: var(--portal-header-ink); }
 .portal-navbar .navbar-brand { font-weight: 750; min-width: 0; max-width: 100%; }
 .portal-navbar .nav-link.active, .portal-navbar .nav-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 .portal-logo { width: auto; height: 36px; max-width: 120px; object-fit: contain; flex-shrink: 0; }
@@ -42,12 +59,20 @@ summary { cursor: pointer; }
     --bs-btn-disabled-bg: var(--portal-primary);
     --bs-btn-disabled-border-color: var(--portal-primary);
 }
-.btn-primary:hover, .btn-primary:active {
-    background-image: linear-gradient(#80808022, #80808022);
-}
 .brand-preview {
+    background: var(--portal-background, var(--bs-tertiary-bg));
+    color: var(--portal-background-ink, var(--bs-body-color));
+}
+.brand-preview-header {
     background: var(--portal-header);
     color: var(--portal-header-ink);
+}
+.brand-swatches { display: flex; flex-wrap: wrap; gap: .35rem; }
+.brand-swatch {
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: 50%;
 }
 .brand-preview [hidden] { display: none; }
 

@@ -235,14 +235,19 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <style nonce="<?= e($styleNonce) ?>">
 :root {
     --portal-primary: <?= e($design['primary_color']) ?>;
+    --portal-primary-rgb: <?= implode(', ', array_map('hexdec', str_split(substr($design['primary_color'], 1), 2))) ?>;
     --portal-primary-ink: <?= brandInk($design['primary_color']) ?>;
     --portal-header: <?= e($design['header_color']) ?>;
     --portal-header-ink: <?= brandInk($design['header_color']) ?>;
+    <?php if ($design['background_color'] !== ''): ?>
+    --portal-background: <?= e($design['background_color']) ?>;
+    --portal-background-ink: <?= brandInk($design['background_color']) ?>;
+    <?php endif ?>
 }
 </style>
 </head>
 <body>
-<nav class="navbar navbar-expand sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
+<nav class="navbar navbar-expand navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
     <div class="container portal-container flex-wrap column-gap-3">
         <a class="navbar-brand d-flex align-items-center gap-2 me-0" href="index.php">
             <?php if ($hasLogo): ?><img class="portal-logo" src="brand-logo.php" alt=""><?php endif ?>
@@ -310,7 +315,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <?php require dirname(__DIR__) . '/src/system-view.php'; ?>
     <?php else: ?>
         <h1 class="h3">Deine Anwendungen</h1>
-        <p class="text-body-secondary mb-4">Angemeldet als <?= e($user['username']) ?></p>
+        <p class="portal-account mb-4">Angemeldet als <?= e($user['username']) ?></p>
         <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 row-cols-xl-6 mb-3 g-4">
             <?php foreach ($cards as $card): ?>
