@@ -23,7 +23,7 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 
 ## 2. Apps anbinden
 
-**Neue Dienste:** Unter **System → Dienste koppeln** kannst du kompatible Anwendungen über ihre HTTPS-Rücksprungadresse anbinden, Konten freigeben und Kopplungsdaten erzeugen. Das Protokoll für Anmeldung und Personalisierung ist in der [API-Referenz](integrations/portal-api-v1.md) beschrieben.
+**Neue Dienste:** Unter **System → Dienste koppeln** kannst du kompatible Anwendungen über ihre HTTPS-Rücksprungadresse anbinden und Kopplungsdaten erzeugen. Die Konten für gekoppelte Dienste gibst du unter **Team → Freigegebene Konten** frei. Das Protokoll für Anmeldung und Personalisierung ist in der [API-Referenz](integrations/portal-api-v1.md) beschrieben.
 
 
 1. Führe im jeweiligen App-Repository `git apply --check /pfad/zum/patch` und anschließend `git apply /pfad/zum/patch` aus. Lade die geänderten Dateien auf den Webspace.

@@ -2,7 +2,7 @@
 <section id="connected-services" class="card shadow-sm mb-4 settings-anchor">
     <div class="card-body p-4">
         <h2 class="h5">Dienste koppeln</h2>
-        <p class="text-body-secondary">Kopiere die Rücksprungadresse aus den SSO-Einstellungen des Dienstes. Lege den Dienst hier an und trage die ausgegebenen Kopplungsdaten in dessen Oberfläche ein.</p>
+        <p class="text-body-secondary">Kopiere die Rücksprungadresse aus den SSO-Einstellungen des Dienstes. Lege den Dienst hier an und trage die Kopplungsdaten in dessen Oberfläche ein. Konten gibst du unter <a href="?page=team#service-access">Team</a> frei.</p>
         <?php $pairing = $_SESSION['pairing'] ?? null; unset($_SESSION['pairing']); ?>
         <?php if ($pairing): ?>
             <div class="alert alert-success">
@@ -23,10 +23,6 @@
                 $defaultIcon = 'globe';
                 $editing = $error !== null && ($_POST['action'] ?? '') === 'client_save'
                     && ($_POST['client_id'] ?? null) === $clientId;
-                $chosenUsers = $editing && is_array($_POST['users'] ?? null)
-                    ? $_POST['users']
-                    : ($clientAccess[$clientId] ?? []);
-                $chosenUsers = array_map('strval', array_filter($chosenUsers, 'is_scalar'));
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
                     <summary class="fw-semibold"><?= e($service['name'] ?? 'SSO-Dienst hinzufügen') ?><?php if ($service): ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span><?php endif ?></summary>
@@ -37,16 +33,6 @@
                         <label class="form-label mb-0">HTTPS-Rücksprungadresse
                             <input class="form-control" type="url" name="callback" maxlength="2048" required value="<?= e($serviceValue('callback')) ?>">
                         </label>
-                        <fieldset>
-                            <legend class="h6">Freigegebene Konten</legend>
-                            <?php foreach ($pairingUsers as $account): ?>
-                                <label class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="users[]" value="<?= (int) $account['id'] ?>"
-                                        <?= in_array((string) $account['id'], $chosenUsers, true) ? 'checked' : '' ?>>
-                                    <?= e($account['username']) ?> · ID <?= (int) $account['id'] ?>
-                                </label>
-                            <?php endforeach ?>
-                        </fieldset>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-primary" name="action" value="client_save"><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
                             <?php if ($service): ?>

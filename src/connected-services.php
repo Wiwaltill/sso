@@ -43,16 +43,6 @@ function saveConnectedService(PDO $db, array $input): ?array
     if ($id !== '' && !validToken($id)) {
         throw new InvalidArgumentException('Ungültige Dienst-ID.');
     }
-    $users = $input['users'] ?? [];
-    if (!is_array($users)) {
-        throw new InvalidArgumentException('Ungültige Kontofreigaben.');
-    }
-    foreach ($users as $user) {
-        if (!is_string($user) || !ctype_digit($user) || (int) $user < 1) {
-            throw new InvalidArgumentException('Ungültige Kontofreigaben.');
-        }
-    }
-
     $db->beginTransaction();
     $credentials = null;
     if ($id === '') {
@@ -69,14 +59,37 @@ function saveConnectedService(PDO $db, array $input): ?array
         }
         $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
     }
-    $db->prepare('DELETE FROM portal_client_users WHERE client_id = ?')->execute([$id]);
+    $db->commit();
+    return $credentials;
+}
+
+function saveConnectedServiceAccess(PDO $db, array $input): void
+{
+    $id = $input['client_id'] ?? null;
+    if (!validToken($id)) {
+        throw new InvalidArgumentException('Ungültige Dienst-ID.');
+    }
+    $users = $input['users'] ?? [];
+    if (!is_array($users)) {
+        throw new InvalidArgumentException('Ungültige Kontofreigaben.');
+    }
+    foreach ($users as $user) {
+        if (!is_string($user) || !ctype_digit($user) || (int) $user < 1) {
+            throw new InvalidArgumentException('Ungültige Kontofreigaben.');
+        }
+    }
+
+    $db->beginTransaction();
+    if (connectedServiceCallback($db, $id) === null) {
+        throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+    }
+    $db->prepare('DELETE FROM portal_client_users WHERE client_id = ? AND user_id IN (SELECT id FROM users WHERE active = 1)')->execute([$id]);
     $grant = $db->prepare('INSERT INTO portal_client_users SELECT ?, id FROM users WHERE id = ? AND active = 1
         ON CONFLICT(client_id, user_id) DO NOTHING');
     foreach ($users as $user) {
         $grant->execute([$id, (int) $user]);
     }
     $db->commit();
-    return $credentials;
 }
 
 function httpsServiceCallback(array $input): string
