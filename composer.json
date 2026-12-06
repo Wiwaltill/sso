@@ -1,0 +1,8 @@
+{
+    "name": "wiwaltill/sso",
+    "description": "Gemeinsames Portal für Stromplaner und Production Cloud",
+    "require": {
+        "php": ">=8.2",
+        "jumbojett/openid-connect-php": "^1.0.2"
+    }
+}
