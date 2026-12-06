@@ -47,10 +47,10 @@
                             </label>
                         </details>
                         <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-primary" name="action" value="client_save"><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
+                            <button class="btn btn-primary" name="action" value="client_save"><span class="service-icon service-font-icon me-1" aria-hidden="true">&#x<?= $service ? 'f0c7' : 'f067' ?>;</span><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
                             <?php if ($service): ?>
-                                <button class="btn btn-outline-secondary" name="action" value="client_rotate" formnovalidate data-rotate-service>Schlüssel ersetzen</button>
-                                <button class="btn btn-outline-danger" name="action" value="client_delete" formnovalidate data-remove-service>Dienst entfernen</button>
+                                <button class="btn btn-outline-secondary" name="action" value="client_rotate" formnovalidate data-rotate-service><span class="service-icon service-font-icon me-1" aria-hidden="true">&#xf084;</span>Schlüssel ersetzen</button>
+                                <button class="btn btn-outline-danger" name="action" value="client_delete" formnovalidate data-remove-service><span class="service-icon service-font-icon me-1" aria-hidden="true">&#xf2ed;</span>Dienst entfernen</button>
                             <?php endif ?>
                         </div>
                     </form>
