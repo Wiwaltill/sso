@@ -62,9 +62,19 @@ function identity(array $config): object
     return $claims;
 }
 
+function accessGroups(object $claims, array $config): array
+{
+    $claim = $config['groups_claim'] ?? 'portal_groups';
+    $groups = $claims->{$claim} ?? null;
+    return is_array($groups) ? $groups : [];
+}
+
 function linkedUserId(array $config): int
 {
     $claims = identity($config);
+    if (isset($config['required_group']) && !in_array($config['required_group'], accessGroups($claims, $config), true)) {
+        throw new \DomainException('Für dieses Konto ist die Anwendung nicht freigeschaltet.', 403);
+    }
     $id = $config['accounts'][$claims->sub] ?? null;
     if (!is_int($id) || $id < 1) {
         throw new \DomainException('Für dieses Konto ist kein lokaler Zugang verknüpft.', 403);
