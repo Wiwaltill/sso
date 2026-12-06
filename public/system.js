@@ -10,7 +10,7 @@ function ink(hex) {
         const value = parseInt(channel, 16) / 255;
         return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
     });
-    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#fff' : '#000';
+    return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05) >= 4.5 ? '#fff' : '#111';
 }
 
 function updatePreview() {
@@ -23,6 +23,14 @@ function updatePreview() {
     if (/^#[0-9a-f]{6}$/i.test(primary)) {
         preview.style.setProperty('--portal-primary', primary);
         preview.style.setProperty('--portal-primary-ink', ink(primary));
+    }
+    const background = brandForm.elements.background_color.value;
+    if (/^#[0-9a-f]{6}$/i.test(background)) {
+        preview.style.setProperty('--portal-background', background);
+        preview.style.setProperty('--portal-background-ink', ink(background));
+    } else if (background === '') {
+        preview.style.setProperty('--portal-background', 'var(--bs-tertiary-bg)');
+        preview.style.setProperty('--portal-background-ink', 'var(--bs-body-color)');
     }
     const name = brandForm.elements.company_name.value.trim();
     preview.querySelector('strong').textContent = name ? name + ' · Produktionsportal' : 'Produktionsportal';
@@ -39,10 +47,17 @@ for (const field of brandForm.querySelectorAll('[data-color-field]')) {
     hex.addEventListener('input', () => {
         if (/^#[0-9a-f]{6}$/i.test(hex.value)) picker.value = hex.value.toLowerCase();
     });
-    field.querySelector('[data-color-reset]').addEventListener('click', () => {
-        picker.value = hex.value = '#0d6efd';
+    function setColor(color) {
+        hex.value = color;
+        picker.value = color || '#f8f9fa';
         updatePreview();
-    });
+    }
+    field.querySelector('[data-color-reset]').addEventListener('click', () => setColor(field.dataset.colorDefault));
+    for (const swatch of field.querySelectorAll('[data-color-swatch]')) {
+        swatch.style.backgroundColor = swatch.dataset.colorSwatch;
+        swatch.hidden = false;
+        swatch.addEventListener('click', () => setColor(swatch.dataset.colorSwatch));
+    }
 }
 brandForm.addEventListener('input', updatePreview);
 logoInput.addEventListener('change', () => {

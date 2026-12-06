@@ -8,7 +8,7 @@ use PDO;
 
 function defaultDesign(): array
 {
-    return ['company_name' => '', 'primary_color' => '#0d6efd', 'header_color' => '#0d6efd', 'theme' => 'system'];
+    return ['company_name' => '', 'primary_color' => '#0d6efd', 'header_color' => '#0d6efd', 'background_color' => '', 'theme' => 'system'];
 }
 
 function portalSettings(PDO $db): array
@@ -40,9 +40,10 @@ function settingsText(array $input, string $key, int $max): string
 function saveDesign(PDO $db, array $input, array $upload): void
 {
     $design = ['company_name' => settingsText($input, 'company_name', 120)];
-    foreach (['primary_color', 'header_color'] as $key) {
-        $color = $input[$key] ?? null;
-        if (!is_string($color) || !preg_match('/\A#[0-9a-f]{6}\z/i', $color)) {
+    foreach (['primary_color', 'header_color', 'background_color'] as $key) {
+        $optional = $key === 'background_color';
+        $color = $input[$key] ?? ($optional ? '' : null);
+        if (!is_string($color) || (!($optional && $color === '') && !preg_match('/\A#[0-9a-f]{6}\z/i', $color))) {
             throw new InvalidArgumentException('Bitte einen gültigen Hex-Farbcode wählen.');
         }
         $design[$key] = strtolower($color);
@@ -120,5 +121,5 @@ function brandInk(string $color): string
         $channel = hexdec($hex) / 255;
         return $channel <= 0.04045 ? $channel / 12.92 : (($channel + 0.055) / 1.055) ** 2.4;
     }, str_split(substr($color, 1), 2));
-    return 1.05 / (0.2126 * $r + 0.7152 * $g + 0.0722 * $b + 0.05) >= 4.5 ? '#ffffff' : '#000000';
+    return 1.05 / (0.2126 * $r + 0.7152 * $g + 0.0722 * $b + 0.05) >= 4.5 ? '#ffffff' : '#111111';
 }

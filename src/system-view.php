@@ -24,13 +24,19 @@
                 </label>
             <?php endif ?>
             <div class="row g-3">
-                <?php foreach (['primary_color' => 'Hauptfarbe (Buttons und Akzente)', 'header_color' => 'Headerfarbe'] as $key => $label): ?>
-                    <div class="col-md-6" data-color-field>
+                <?php foreach (['primary_color' => 'Akzentfarbe', 'background_color' => 'Hintergrundfarbe', 'header_color' => 'Headerfarbe'] as $key => $label): ?>
+                    <?php $default = \ProductionPortal\defaultDesign()[$key]; ?>
+                    <div class="col-lg-4" data-color-field data-color-default="<?= e($default) ?>">
                         <label class="form-label" for="<?= $key ?>"><?= $label ?></label>
                         <div class="d-flex gap-2">
-                            <input class="form-control form-control-color" type="color" value="<?= e($design[$key]) ?>" aria-label="<?= $label ?> auswählen" data-color-picker>
-                            <input class="form-control" id="<?= $key ?>" name="<?= $key ?>" value="<?= e($design[$key]) ?>" pattern="#[0-9A-Fa-f]{6}" maxlength="7" required spellcheck="false" data-color-hex>
+                            <input class="form-control form-control-color" type="color" value="<?= e($design[$key] ?: '#f8f9fa') ?>" aria-label="<?= $label ?> auswählen" data-color-picker>
+                            <input class="form-control" id="<?= $key ?>" name="<?= $key ?>" value="<?= e($design[$key]) ?>" pattern="#[0-9A-Fa-f]{6}" maxlength="7" <?= $default ? 'required' : 'placeholder="Automatisch"' ?> spellcheck="false" data-color-hex>
                             <button class="btn btn-outline-secondary" type="button" aria-label="<?= $label ?> zurücksetzen" data-color-reset>Zurücksetzen</button>
+                        </div>
+                        <div class="brand-swatches mt-2" aria-label="Farbvorschläge">
+                            <?php foreach (['0d6efd', '203a43', '198754', '6f42c1', 'dc3545', 'fd7e14', 'ffc107', '111111', 'ffffff'] as $color): ?>
+                                <button type="button" class="brand-swatch" data-color-swatch="#<?= $color ?>" aria-label="Farbe #<?= $color ?>" title="#<?= $color ?>" hidden></button>
+                            <?php endforeach ?>
                         </div>
                     </div>
                 <?php endforeach ?>
@@ -42,13 +48,13 @@
                     <?php endforeach ?>
                 </select>
             </label>
-            <div class="brand-preview rounded p-3" id="brand-preview">
-                <div class="d-flex align-items-center gap-2">
+            <div class="brand-preview border rounded overflow-hidden" id="brand-preview">
+                <div class="brand-preview-header d-flex align-items-center gap-2 p-3">
                     <img class="portal-logo" alt="" <?= $hasLogo ? 'src="brand-logo.php"' : 'hidden' ?>>
                     <strong class="text-break"><?= e($title) ?></strong>
                 </div>
-                <div class="d-flex align-items-center gap-3 mt-2">
-                    <span class="small">Header-Vorschau</span>
+                <div class="d-flex align-items-center gap-3 p-3">
+                    <span class="small">Design-Vorschau</span>
                     <span class="btn btn-primary btn-sm">Beispielbutton</span>
                 </div>
             </div>
