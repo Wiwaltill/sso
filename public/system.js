@@ -142,10 +142,12 @@ for (const button of document.querySelectorAll('[data-remove-service]')) {
     });
 }
 
-for (const select of document.querySelectorAll('[data-service-icon]')) {
-    select.addEventListener('change', () => {
-        const glyph = select.parentElement.querySelector('.service-font-icon');
-        glyph.textContent = String.fromCodePoint(Number(select.selectedOptions[0].dataset.glyph));
+for (const picker of document.querySelectorAll('[data-service-icon-picker]')) {
+    picker.addEventListener('change', event => {
+        const tile = event.target.closest('.service-icon-option');
+        if (!tile) return;
+        picker.querySelector('[data-icon-preview]').textContent = tile.querySelector('.service-font-icon').textContent;
+        picker.querySelector('[data-icon-label]').textContent = tile.querySelector('[data-icon-name]').textContent;
     });
 }
 

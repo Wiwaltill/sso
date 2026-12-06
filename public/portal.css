@@ -212,3 +212,43 @@ summary { cursor: pointer; }
     font-weight: 900;
     text-align: center;
 }
+
+.service-icon-picker > summary {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    list-style: none;
+}
+.service-icon-picker > summary::-webkit-details-marker { display: none; }
+.service-icon-picker[open] > summary svg { transform: rotate(180deg); }
+.service-icon-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+    gap: .5rem;
+}
+.service-icon-option { cursor: pointer; min-width: 0; }
+.service-icon-tile {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: .35rem;
+    height: 100%;
+    min-height: 4.25rem;
+    padding: .5rem .3rem;
+    border: 1px solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius);
+    text-align: center;
+    font-size: .875rem;
+    overflow-wrap: anywhere;
+}
+.service-icon-tile .service-font-icon { font-size: 1.15rem; }
+.service-icon-option:hover .service-icon-tile { background: var(--bs-tertiary-bg); }
+.service-icon-option input:checked + .service-icon-tile {
+    background: var(--bs-primary-bg-subtle);
+    border-color: var(--bs-primary);
+    color: var(--bs-primary-text-emphasis);
+}
+.service-icon-option input:focus-visible + .service-icon-tile {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}

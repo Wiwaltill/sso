@@ -18,19 +18,29 @@ $serviceValue = static function (string $field) use ($service, $editing): string
     <?php if ($callback): ?><small class="text-body-secondary">Bei leerem Feld öffnet die Kachel die SSO-Rücksprungadresse.</small><?php endif ?>
 </label>
 <?php
-$icons = ProductionPortal\serviceIconOptions();
+$icons = ['' => ['Standard', ProductionPortal\serviceIconOptions()[$defaultIcon][1]]] + ProductionPortal\serviceIconOptions();
 $selected = $serviceValue('icon');
+if (!isset($icons[$selected])) {
+    $selected = '';
+}
 ?>
-<label class="form-label mb-0">Font-Awesome-Symbol
-    <span class="input-group mt-1">
-        <span class="input-group-text">
-            <span class="service-font-icon" aria-hidden="true">&#<?= $icons[$selected][1] ?? $icons[$defaultIcon][1] ?>;</span>
-        </span>
-        <select class="form-select" name="icon" data-service-icon>
-            <option value="" data-glyph="<?= $icons[$defaultIcon][1] ?>">Standard</option>
-            <?php foreach ($icons as $key => [$label, $glyph]): ?>
-                <option value="<?= e($key) ?>" data-glyph="<?= $glyph ?>" <?= $selected === $key ? 'selected' : '' ?>><?= e($label) ?> (fa-<?= e($key) ?>)</option>
-            <?php endforeach ?>
-        </select>
-    </span>
-</label>
+<details class="service-icon-picker" data-service-icon-picker>
+    <summary class="form-control">
+        <span class="service-font-icon" data-icon-preview aria-hidden="true">&#<?= $icons[$selected][1] ?>;</span>
+        <span>Dienstsymbol</span>
+        <span class="text-body-secondary ms-auto" data-icon-label><?= e($icons[$selected][0]) ?></span>
+        <svg class="service-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+    </summary>
+    <fieldset class="service-icon-grid border rounded p-2 mt-2">
+        <legend class="visually-hidden">Dienstsymbol auswählen</legend>
+        <?php foreach ($icons as $key => [$label, $glyph]): ?>
+            <label class="service-icon-option">
+                <input class="visually-hidden" type="radio" name="icon" value="<?= e($key) ?>" <?= $selected === $key ? 'checked' : '' ?>>
+                <span class="service-icon-tile">
+                    <span class="service-font-icon" aria-hidden="true">&#<?= $glyph ?>;</span>
+                    <span data-icon-name><?= e($label) ?></span>
+                </span>
+            </label>
+        <?php endforeach ?>
+    </fieldset>
+</details>
