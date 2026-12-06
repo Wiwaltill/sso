@@ -434,15 +434,14 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     </details>
                 <?php endif ?>
                 <details class="nav-item dropdown services-menu portal-theme-menu" data-header-dropdown id="personal-theme">
-                    <summary class="nav-link dropdown-toggle px-2" aria-label="Darstellung wählen" title="Darstellung wählen">
-                        <span class="service-icon service-font-icon" data-theme-icon aria-hidden="true">&#xf042;</span>
+                    <summary class="nav-link dropdown-toggle border-0 bg-transparent px-2" aria-label="Darstellung wählen" title="Darstellung wählen">
+                        <span class="portal-theme-icon" data-theme-icon="system" aria-hidden="true"></span>
                     </summary>
-                    <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Darstellung">
-                        <?php foreach (['system' => ['System', 0xf042], 'light' => ['Hell', 0xf185], 'dark' => ['Dunkel', 0xf186], '' => ['Portalstandard', 0xf013]] as $mode => [$label, $glyph]): ?>
-                            <?php if ($mode === ''): ?><li><hr class="dropdown-divider"></li><?php endif ?>
+                    <ul class="dropdown-menu dropdown-menu-end" aria-label="Darstellung">
+                        <?php foreach (['system' => 'System', 'light' => 'Hell', 'dark' => 'Dunkel'] as $mode => $label): ?>
                             <li>
-                                <button class="dropdown-item d-flex align-items-center gap-2" type="button" data-theme-choice="<?= $mode ?>">
-                                    <span class="service-icon service-font-icon" aria-hidden="true">&#<?= $glyph ?>;</span>
+                                <button class="dropdown-item" type="button" data-theme-choice="<?= $mode ?>">
+                                    <span class="portal-theme-icon" data-theme-icon="<?= $mode ?>" aria-hidden="true"></span>
                                     <?= $label ?>
                                 </button>
                             </li>

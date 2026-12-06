@@ -137,8 +137,22 @@ summary { cursor: pointer; }
     outline-offset: -2px;
     border-radius: var(--bs-border-radius);
 }
-.portal-navbar .portal-theme-menu > .dropdown-menu { width: min(12rem, calc(100vw - 2rem)); }
-.portal-theme-menu .dropdown-item .service-icon { margin-top: 0; }
+.portal-theme-menu { position: relative; }
+.portal-navbar .portal-theme-menu > .dropdown-menu { width: auto; }
+.portal-navbar .portal-theme-menu > summary { text-decoration: none; }
+.portal-theme-icon {
+    display: inline-block;
+    box-sizing: content-box;
+    width: 1em;
+    height: 1em;
+    vertical-align: -.125em;
+    background: currentColor;
+    mask: var(--theme-icon) center / contain no-repeat;
+}
+.portal-theme-menu .dropdown-item .portal-theme-icon { margin-right: .4em; }
+.portal-theme-icon[data-theme-icon="system"] { --theme-icon: url("assets/bootstrap-icons/circle-half.svg"); }
+.portal-theme-icon[data-theme-icon="light"] { --theme-icon: url("assets/bootstrap-icons/sun.svg"); }
+.portal-theme-icon[data-theme-icon="dark"] { --theme-icon: url("assets/bootstrap-icons/moon-stars.svg"); }
 
 .profile-avatar {
     display: inline-flex;
