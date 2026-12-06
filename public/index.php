@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, setSsoServiceAvailability, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, saveSsoCallback, setSsoServiceAvailability, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
@@ -105,6 +105,9 @@ try {
     $services = $settings['services'];
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
+    if (isset($settings['sso_callbacks']['stromplaner'])) {
+        $config['apps']['stromplaner']['url'] = $settings['sso_callbacks']['stromplaner'];
+    }
     if (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
         $app = $_GET['app'];
         if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])
@@ -187,7 +190,12 @@ try {
                 throw new InvalidArgumentException('Ungültiger SSO-Dienst.');
             }
             if ($action === 'sso_service') {
+                $db->beginTransaction();
                 saveSsoService($db, $app, $_POST);
+                if ($app === 'stromplaner' && array_key_exists('callback', $_POST)) {
+                    saveSsoCallback($db, $app, $_POST['callback']);
+                }
+                $db->commit();
                 $_SESSION['notice'] = 'Dienst gespeichert.';
             } else {
                 $enabled = $action === 'sso_restore';

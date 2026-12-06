@@ -106,7 +106,14 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="app" value="<?= e($key) ?>">
                         <?php require __DIR__ . '/service-fields.php'; ?>
-                        <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
+                        <?php if ($key === 'stromplaner'): ?>
+                            <div>
+                                <label class="form-label" for="stromplanerCallback">SSO-Rücksprungadresse</label>
+                                <input class="form-control" id="stromplanerCallback" name="callback" type="url" required maxlength="2048" value="<?= e($editing && is_string($_POST['callback'] ?? null) ? $_POST['callback'] : $callback) ?>">
+                            </div>
+                        <?php else: ?>
+                            <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
+                        <?php endif ?>
                         <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-primary" name="action" value="sso_service">Dienst speichern</button>
                             <?php if ($disabled): ?>

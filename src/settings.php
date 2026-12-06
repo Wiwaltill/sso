@@ -23,10 +23,12 @@ function portalSettings(PDO $db): array
         app TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, url TEXT NOT NULL
     )");
     $db->exec('CREATE TABLE IF NOT EXISTS portal_disabled_sso (app TEXT PRIMARY KEY NOT NULL)');
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_sso_callbacks (app TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL)');
     $row = $db->query('SELECT design, logo_type FROM portal_design WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
     return [
         'design' => ($row ? json_decode($row['design'], true, flags: JSON_THROW_ON_ERROR) : []) + defaultDesign(),
         'has_logo' => !empty($row['logo_type']),
+        'sso_callbacks' => $db->query('SELECT app, url FROM portal_sso_callbacks')->fetchAll(PDO::FETCH_KEY_PAIR),
         'disabled_sso' => $db->query('SELECT app FROM portal_disabled_sso')->fetchAll(PDO::FETCH_COLUMN),
         'sso_services' => $db->query('SELECT app, name, description, url FROM portal_sso_services')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC),
         'services' => $db->query('SELECT * FROM portal_services ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
@@ -141,6 +143,24 @@ function saveSsoService(PDO $db, string $app, array $input): void
     $stmt = $db->prepare('INSERT INTO portal_sso_services (app, name, description, url) VALUES (?, ?, ?, ?)
         ON CONFLICT(app) DO UPDATE SET name = excluded.name, description = excluded.description, url = excluded.url');
     $stmt->execute([$app, $name, $description, $url]);
+}
+
+function saveSsoCallback(PDO $db, string $app, mixed $value): void
+{
+    if (!is_string($value) || strlen($value) > 2048) {
+        throw new InvalidArgumentException('Bitte die HTTPS-Rücksprungadresse prüfen.');
+    }
+    try {
+        $url = httpsUrl(trim($value));
+        if (parse_url($url, PHP_URL_QUERY) !== null) {
+            throw new \RuntimeException();
+        }
+    } catch (\RuntimeException) {
+        throw new InvalidArgumentException('Bitte eine HTTPS-Rücksprungadresse ohne URL-Parameter eingeben.');
+    }
+    $stmt = $db->prepare('INSERT INTO portal_sso_callbacks (app, url) VALUES (?, ?)
+        ON CONFLICT(app) DO UPDATE SET url = excluded.url');
+    $stmt->execute([$app, $url]);
 }
 
 function setSsoServiceAvailability(PDO $db, string $app, bool $enabled): void
