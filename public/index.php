@@ -300,10 +300,6 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
     --portal-primary-ink: <?= brandInk($design['primary_color']) ?>;
     --portal-header: <?= e($design['header_color']) ?>;
     --portal-header-ink: <?= brandInk($design['header_color']) ?>;
-    <?php if ($design['background_color'] !== ''): ?>
-    --portal-background: <?= e($design['background_color']) ?>;
-    --portal-background-ink: <?= brandInk($design['background_color']) ?>;
-    <?php endif ?>
 }
 </style>
 </head>

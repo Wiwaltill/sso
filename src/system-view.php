@@ -26,48 +26,43 @@
                     </label>
                 </div>
             <?php endif ?>
-            <?php foreach ([
-                ['primary_color' => 'Hauptfarbe (Buttons und Akzente)', 'header_color' => 'Headerfarbe'],
-                ['background_color' => 'Hintergrundfarbe'],
-            ] as $colors): ?>
-                <div class="row g-3">
-                    <?php foreach ($colors as $key => $label): ?>
-                        <?php $default = \ProductionPortal\defaultDesign()[$key]; ?>
-                        <div class="col-md-6" data-color-field data-color-default="<?= e($default) ?>">
-                            <label class="form-label" for="<?= $key ?>"><?= $label ?></label>
-                            <div class="d-flex align-items-start gap-2">
-                                <details class="brand-picker flex-grow-1">
-                                    <summary class="form-control" aria-label="<?= $label ?> auswählen">
-                                        <span class="brand-color-chip" data-color-chip></span>
-                                        <span data-color-label><?= e(strtoupper($design[$key]) ?: 'Automatisch') ?></span>
-                                        <svg class="service-icon ms-auto" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
-                                    </summary>
-                                    <div class="brand-picker-panel">
-                                        <label class="form-label">Hex-Farbcode
-                                            <input class="form-control" id="<?= $key ?>" name="<?= $key ?>" value="<?= e(strtoupper($design[$key])) ?>" pattern="#[0-9A-Fa-f]{6}" maxlength="7" <?= $default ? 'required' : 'placeholder="Automatisch"' ?> spellcheck="false" autocomplete="off" data-color-hex>
+            <div class="row g-3">
+                <?php foreach (['primary_color' => 'Hauptfarbe (Buttons und Akzente)', 'header_color' => 'Headerfarbe'] as $key => $label): ?>
+                    <?php $default = \ProductionPortal\defaultDesign()[$key]; ?>
+                    <div class="col-md-6" data-color-field data-color-default="<?= e($default) ?>">
+                        <label class="form-label" for="<?= $key ?>"><?= $label ?></label>
+                        <div class="d-flex align-items-start gap-2">
+                            <details class="brand-picker flex-grow-1">
+                                <summary class="form-control" aria-label="<?= $label ?> auswählen">
+                                    <span class="brand-color-chip" data-color-chip></span>
+                                    <span data-color-label><?= e(strtoupper($design[$key])) ?></span>
+                                    <svg class="service-icon ms-auto" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+                                </summary>
+                                <div class="brand-picker-panel">
+                                    <label class="form-label">Hex-Farbcode
+                                        <input class="form-control" id="<?= $key ?>" name="<?= $key ?>" value="<?= e(strtoupper($design[$key])) ?>" pattern="#[0-9A-Fa-f]{6}" maxlength="7" required spellcheck="false" autocomplete="off" data-color-hex>
+                                    </label>
+                                    <?php foreach (['h' => ['Farbton', 360], 's' => ['Sättigung', 100], 'l' => ['Helligkeit', 100]] as $channel => [$name, $max]): ?>
+                                        <label class="form-label small mb-2"><?= $name ?>
+                                            <input type="range" min="0" max="<?= $max ?>" step="1" data-color-channel="<?= $channel ?>">
                                         </label>
-                                        <?php foreach (['h' => ['Farbton', 360], 's' => ['Sättigung', 100], 'l' => ['Helligkeit', 100]] as $channel => [$name, $max]): ?>
-                                            <label class="form-label small mb-2"><?= $name ?>
-                                                <input type="range" min="0" max="<?= $max ?>" step="1" data-color-channel="<?= $channel ?>">
-                                            </label>
+                                    <?php endforeach ?>
+                                    <div class="brand-swatches mt-3" aria-label="Farbvorschläge">
+                                        <?php foreach (['0D6EFD', '203A43', '198754', '6F42C1', 'DC3545', 'FD7E14', 'FFC107', '111111', 'FFFFFF'] as $color): ?>
+                                            <button type="button" class="brand-swatch" data-color-swatch="#<?= $color ?>" aria-label="Farbe #<?= $color ?>" title="#<?= $color ?>"></button>
                                         <?php endforeach ?>
-                                        <div class="brand-swatches mt-3" aria-label="Farbvorschläge">
-                                            <?php foreach (['0D6EFD', '203A43', '198754', '6F42C1', 'DC3545', 'FD7E14', 'FFC107', '111111', 'FFFFFF'] as $color): ?>
-                                                <button type="button" class="brand-swatch" data-color-swatch="#<?= $color ?>" aria-label="Farbe #<?= $color ?>" title="#<?= $color ?>"></button>
-                                            <?php endforeach ?>
-                                        </div>
                                     </div>
-                                </details>
-                                <button class="btn btn-outline-secondary" type="button" aria-label="<?= $label ?> zurücksetzen" data-color-reset>
-                                    <svg class="service-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 4a5 5 0 1 1-2 5m2-5v4m0-4h4"/></svg>
-                                    Zurücksetzen
-                                </button>
-                            </div>
-                            <div class="small mt-2" data-color-contrast aria-live="polite"></div>
+                                </div>
+                            </details>
+                            <button class="btn btn-outline-secondary" type="button" aria-label="<?= $label ?> zurücksetzen" data-color-reset>
+                                <svg class="service-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="M5 4a5 5 0 1 1-2 5m2-5v4m0-4h4"/></svg>
+                                Zurücksetzen
+                            </button>
                         </div>
-                    <?php endforeach ?>
-                </div>
-            <?php endforeach ?>
+                        <div class="small mt-2" data-color-contrast aria-live="polite"></div>
+                    </div>
+                <?php endforeach ?>
+            </div>
             <p class="small text-body-secondary mb-0">Schrift auf Buttons und Header wird automatisch hell oder dunkel gewählt.</p>
             <label class="form-label mb-0">Standarddarstellung
                 <select class="form-select" name="theme">
