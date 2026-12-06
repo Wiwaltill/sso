@@ -6,6 +6,7 @@ use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
+require dirname(__DIR__) . '/src/integration.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
@@ -17,6 +18,10 @@ $file = dirname(__DIR__) . '/config.local.php';
 if (!file_exists($file) && !is_link($file)) {
     header('Location: install.php', true, 303);
     exit;
+}
+
+if (isset($_GET['integration'])) {
+    ProductionPortal\stromplanerIntegration(dirname(__DIR__), $file);
 }
 
 session_name('production_portal');
@@ -180,6 +185,10 @@ try {
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
+        } elseif ($action === 'stromplaner_key' && !empty($user['admin'])) {
+            $_SESSION['new_stromplaner_key'] = ProductionPortal\createStromplanerKey($db);
+            $_SESSION['notice'] = 'Kopplungsschlüssel erzeugt.';
+            $destination .= '?page=system#services';
         } elseif ($action === 'design' && !empty($user['admin'])) {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';

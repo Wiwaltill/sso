@@ -98,7 +98,9 @@
                 if (!$callback) continue;
                 $service = $ssoServices[$key] ?? ['name' => $name, 'description' => $description, 'url' => ''];
                 $disabled = in_array($key, $disabledSso, true);
-                $editing = $error && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key;
+                $newKey = $key === 'stromplaner' ? ($_SESSION['new_stromplaner_key'] ?? null) : null;
+                if ($newKey !== null) unset($_SESSION['new_stromplaner_key']);
+                $editing = $newKey !== null || ($error && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key);
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
                     <summary class="fw-semibold text-break"><?= e($service['name']) ?><?php if ($disabled): ?> <span class="badge text-bg-secondary">Entfernt</span><?php endif ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
@@ -123,6 +125,17 @@
                             <?php endif ?>
                         </div>
                     </form>
+                    <?php if ($key === 'stromplaner'): ?>
+                        <form method="post" action="?page=system#services" class="vstack align-items-start gap-2 mt-3">
+                            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                            <button class="btn btn-outline-primary" name="action" value="stromplaner_key">Kopplungsschlüssel erzeugen</button>
+                            <div class="form-text">Ein neuer Schlüssel ersetzt den bisherigen.</div>
+                            <?php if ($newKey !== null): ?>
+                                <label class="form-label mb-0" for="stromplanerKey">Kopplungsschlüssel jetzt kopieren</label>
+                                <input class="form-control font-monospace" id="stromplanerKey" value="<?= e($newKey) ?>" readonly autocomplete="off">
+                            <?php endif ?>
+                        </form>
+                    <?php endif ?>
                 </details>
             <?php endforeach ?>
         </div>

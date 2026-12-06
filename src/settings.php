@@ -24,6 +24,7 @@ function portalSettings(PDO $db): array
     )");
     $db->exec('CREATE TABLE IF NOT EXISTS portal_disabled_sso (app TEXT PRIMARY KEY NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_sso_callbacks (app TEXT PRIMARY KEY NOT NULL, url TEXT NOT NULL)');
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_integration_keys (app TEXT PRIMARY KEY NOT NULL, secret_hash TEXT NOT NULL)');
     $row = $db->query('SELECT design, logo_type FROM portal_design WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
     return [
         'design' => ($row ? json_decode($row['design'], true, flags: JSON_THROW_ON_ERROR) : []) + defaultDesign(),
