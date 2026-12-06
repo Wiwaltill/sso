@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
-use function ProductionPortal\{initializeConnectedServices, connectedServices, saveConnectedService, changeConnectedServiceKey, connectedServiceCallback, issueConnectedGrant, connectedApi};
+use function ProductionPortal\{initializeConnectedServices, connectedServices, saveConnectedService, saveConnectedServiceAccess, changeConnectedServiceKey, connectedServiceCallback, issueConnectedGrant, connectedApi};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
@@ -137,13 +137,11 @@ try {
     if (in_array($page, ['system', 'team'], true) && empty($user['admin'])) {
         throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
     }
-    if ($page === 'system') {
+    if (in_array($page, ['system', 'team'], true)) {
         $managedClients = connectedServices($db, (int) $user['id'], true);
-        $pairingUsers = $db->query('SELECT id, username FROM users WHERE active = 1 ORDER BY username')
-            ->fetchAll(PDO::FETCH_ASSOC);
-        $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
     }
     if ($page === 'team') {
+        $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
             first_name, last_name, avatar_type FROM users LEFT JOIN portal_profiles ON user_id = users.id
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
@@ -238,6 +236,10 @@ try {
             saveService($db, $_POST, $action === 'service_delete');
             $_SESSION['notice'] = $action === 'service_delete' ? 'Dienst entfernt.' : 'Dienst gespeichert.';
             $destination .= '?page=system#services';
+        } elseif ($action === 'client_access' && !empty($user['admin'])) {
+            saveConnectedServiceAccess($db, $_POST);
+            $_SESSION['notice'] = 'Kontofreigaben gespeichert.';
+            $destination .= '?page=team#service-access';
         } elseif ($action === 'account' && !empty($user['admin'])) {
             $destination .= '?page=team';
             $name = username(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');

@@ -28,6 +28,43 @@
         </article>
     <?php endforeach ?>
 </div>
+<?php if ($managedClients): ?>
+<section id="service-access" class="card shadow-sm mt-4 settings-anchor">
+    <div class="card-body">
+        <h2 class="h5">Freigegebene Konten</h2>
+        <div class="vstack gap-2">
+            <?php foreach ($managedClients as $client): ?>
+                <?php
+                $clientId = $client['id'];
+                $editingAccess = $error !== null && ($_POST['action'] ?? '') === 'client_access'
+                    && ($_POST['client_id'] ?? null) === $clientId;
+                $chosenUsers = array_map('strval', $clientAccess[$clientId] ?? []);
+                ?>
+                <details class="border rounded p-3" <?= $editingAccess ? 'open' : '' ?>>
+                    <summary class="fw-semibold"><?= e($client['name']) ?></summary>
+                    <form method="post" action="?page=team#service-access" class="vstack gap-2 mt-3">
+                        <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                        <input type="hidden" name="action" value="client_access">
+                        <input type="hidden" name="client_id" value="<?= e($clientId) ?>">
+                        <fieldset>
+                            <legend class="visually-hidden">Konten für <?= e($client['name']) ?> freigeben</legend>
+                            <?php foreach ($accounts as $account): ?>
+                                <?php if (!$account['active']) continue; ?>
+                                <label class="form-check">
+                                    <input class="form-check-input" type="checkbox" name="users[]" value="<?= (int) $account['id'] ?>"
+                                        <?= in_array((string) $account['id'], $chosenUsers, true) ? 'checked' : '' ?>>
+                                    <?= e(profileName($account)) ?> · <?= e($account['username']) ?>
+                                </label>
+                            <?php endforeach ?>
+                        </fieldset>
+                        <button class="btn btn-primary align-self-start" type="submit">Freigaben speichern</button>
+                    </form>
+                </details>
+            <?php endforeach ?>
+        </div>
+    </div>
+</section>
+<?php endif ?>
 <dialog class="account-dialog account-drawer shadow" id="team-dialog" aria-labelledby="team-dialog-title">
     <div class="d-flex justify-content-between align-items-center border-bottom p-3">
         <h2 class="h5 mb-0" id="team-dialog-title">Konto anlegen</h2>
