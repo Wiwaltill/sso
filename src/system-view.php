@@ -3,6 +3,7 @@
 <nav class="d-flex flex-wrap gap-2 my-3" aria-label="Systembereiche">
     <a class="btn btn-sm btn-outline-secondary" href="#design">Corporate Design</a>
     <a class="btn btn-sm btn-outline-secondary" href="#services">Dienste</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#connected-services">Dienste koppeln</a>
     <a class="btn btn-sm btn-outline-secondary" href="?page=team">Team</a>
 </nav>
 
@@ -146,5 +147,7 @@
         </div>
     </div>
 </section>
+
+<?php require __DIR__ . '/connected-services-view.php'; ?>
 
 <script src="system.js?v=<?= (int) filemtime(dirname(__DIR__) . '/public/system.js') ?>" defer></script>
