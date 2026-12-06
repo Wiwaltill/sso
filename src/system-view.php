@@ -91,25 +91,40 @@
         <h2 class="h5">Dienste</h2>
         <p class="text-body-secondary">Zusätzliche Dienste erscheinen als Links für alle angemeldeten Benutzer.</p>
         <h3 class="h6">SSO-Anwendungen</h3>
-        <ul class="list-group list-group-flush mb-3">
-            <?php foreach ($apps as $key => [$name]): ?>
-                <li class="list-group-item px-0 d-flex flex-wrap justify-content-between gap-1">
-                    <span><?= e($name) ?></span>
-                    <span class="small text-body-secondary text-break"><?= e($config['apps'][$key]['url'] ?? 'Keine SSO-Adresse eingetragen') ?></span>
-                </li>
+        <div class="vstack gap-2 mb-3">
+            <?php foreach ($apps as $key => [$name, $description]): ?>
+                <?php
+                $callback = $config['apps'][$key]['url'] ?? null;
+                if (!$callback) continue;
+                $service = $ssoServices[$key] ?? ['name' => $name, 'description' => $description, 'url' => ''];
+                $editing = $error && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key;
+                ?>
+                <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
+                    <summary class="fw-semibold text-break"><?= e($service['name']) ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
+                    <form method="post" action="?page=system#services" class="vstack gap-3 mt-3">
+                        <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                        <input type="hidden" name="app" value="<?= e($key) ?>">
+                        <?php require __DIR__ . '/service-fields.php'; ?>
+                        <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
+                        <button class="btn btn-primary align-self-start" name="action" value="sso_service">Dienst speichern</button>
+                    </form>
+                </details>
             <?php endforeach ?>
-        </ul>
+        </div>
         <h3 class="h6">Weitere Dienste</h3>
         <div class="vstack gap-2">
             <?php foreach (array_merge($services, [null]) as $service): ?>
-                <details class="border rounded p-3">
-                    <summary class="fw-semibold text-break"><?= e($service['name'] ?? 'Dienst hinzufügen') ?></summary>
+                <?php
+                $callback = null;
+                $editing = $error && ($_POST['action'] ?? '') === 'service'
+                    && ($_POST['id'] ?? '') === ($service ? (string) $service['id'] : '');
+                ?>
+                <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
+                    <summary class="fw-semibold text-break"><?= e($service['name'] ?? 'Dienst hinzufügen') ?><?php if ($service): ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span><?php endif ?></summary>
                     <form method="post" action="?page=system#services" class="vstack gap-3 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <?php if ($service): ?><input type="hidden" name="id" value="<?= (int) $service['id'] ?>"><?php endif ?>
-                        <label class="form-label mb-0">Name<input class="form-control" name="name" maxlength="80" required value="<?= e($service['name'] ?? '') ?>"></label>
-                        <label class="form-label mb-0">Beschreibung<input class="form-control" name="description" maxlength="240" value="<?= e($service['description'] ?? '') ?>"></label>
-                        <label class="form-label mb-0">HTTPS-Adresse<input class="form-control" type="url" name="url" maxlength="2048" required placeholder="https://…" value="<?= e($service['url'] ?? '') ?>"></label>
+                        <?php require __DIR__ . '/service-fields.php'; ?>
                         <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-primary" name="action" value="service">Dienst speichern</button>
                             <?php if ($service): ?>

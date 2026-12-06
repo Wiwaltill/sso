@@ -36,7 +36,7 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 ## 3. Portal als Administrator verwalten
 
 - **System → Corporate Design** verwaltet Firmenname, Logo, Hauptfarbe, Headerfarbe und die Standarddarstellung. Die Vorschau zeigt Änderungen vor dem Speichern. Angemeldete Benutzer können im Header eine eigene Darstellung für ihren Browser wählen.
-- **System → Dienste** zeigt die konfigurierten SSO-Anwendungen an. Ihre SSO-Adressen stammen aus der privaten `config.local.php`. Hier lassen sich auch zusätzliche HTTPS-Dienste als Kacheln für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
+- **System → Dienste** verwaltet Namen, Beschreibungen und Startadressen der SSO-Anwendungen. Die technischen SSO-Rücksprungadressen stehen in der privaten `config.local.php`. Zusätzliche HTTPS-Dienste lassen sich hier für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
 - **Team** verwaltet Benutzer und ihre SSO-Freigaben. Unter **Profil** können angemeldete Benutzer ihren Namen und ihr Profilbild bearbeiten und ihr Passwort ändern.
 
 Beim Update einer bestehenden Installation genügen die aktualisierten Portaldateien. Beim nächsten Aufruf legt das Portal die Tabellen für Design, Logo und Dienste in der vorhandenen `portal.sqlite` an. Bootstrap wird lokal ausgeliefert.
