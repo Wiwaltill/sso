@@ -2,3 +2,5 @@
 /config.local.php
 .DS_Store
 /.portal-setup-*
+/portal.sqlite*
+/.portal-install.lock
