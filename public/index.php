@@ -1,12 +1,11 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, saveSsoCallback, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
-require dirname(__DIR__) . '/src/integration.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
@@ -18,10 +17,6 @@ $file = dirname(__DIR__) . '/config.local.php';
 if (!file_exists($file) && !is_link($file)) {
     header('Location: install.php', true, 303);
     exit;
-}
-
-if (isset($_GET['integration'])) {
-    ProductionPortal\stromplanerIntegration(dirname(__DIR__), $file);
 }
 
 session_name('production_portal');
@@ -40,7 +35,6 @@ function e(string $text): string
 function serviceIcon(string $icon): void
 {
     $icon = match ($icon) {
-        'stromplaner' => 'bolt',
         'production-cloud' => 'cloud',
         'website' => 'globe',
         default => $icon,
@@ -68,7 +62,6 @@ function profileAvatar(array $account, bool $large = false): void
 }
 
 $apps = [
-    'stromplaner' => ['Stromplaner', 'Stromverteilung und Lasten für Veranstaltungen planen.'],
     'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.'],
 ];
 $error = null;
@@ -109,9 +102,6 @@ try {
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
     $serviceIcons = $settings['service_icons'];
-    if (isset($settings['sso_callbacks']['stromplaner'])) {
-        $config['apps']['stromplaner']['url'] = $settings['sso_callbacks']['stromplaner'];
-    }
     if (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
         $app = $_GET['app'];
         if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])
@@ -127,7 +117,7 @@ try {
         throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
     }
     if ($page === 'team') {
-        $accounts = $db->query("SELECT users.id, username, admin, active, stromplaner, \"production-cloud\",
+        $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
             first_name, last_name, avatar_type FROM users LEFT JOIN portal_profiles ON user_id = users.id
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
@@ -184,22 +174,6 @@ try {
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
-        } elseif ($action === 'stromplaner_setup' && !empty($user['admin'])) {
-            if (isset($config['apps']['stromplaner']['url']) && !in_array('stromplaner', $disabledSso, true)) {
-                throw new InvalidArgumentException('Stromplaner-SSO ist bereits eingerichtet.');
-            }
-            $db->beginTransaction();
-            saveSsoCallback($db, 'stromplaner', $_POST['callback'] ?? null);
-            $db->exec("DELETE FROM portal_disabled_sso WHERE app = 'stromplaner'");
-            $key = ProductionPortal\createStromplanerKey($db);
-            $db->commit();
-            $_SESSION['new_stromplaner_key'] = $key;
-            $_SESSION['notice'] = 'Stromplaner-SSO eingerichtet. Kopiere jetzt den Kopplungsschlüssel.';
-            $destination .= '?page=system#services';
-        } elseif ($action === 'stromplaner_key' && !empty($user['admin'])) {
-            $_SESSION['new_stromplaner_key'] = ProductionPortal\createStromplanerKey($db);
-            $_SESSION['notice'] = 'Kopplungsschlüssel erzeugt.';
-            $destination .= '?page=system#services';
         } elseif ($action === 'design' && !empty($user['admin'])) {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';
@@ -212,14 +186,10 @@ try {
             if ($action === 'sso_service') {
                 $db->beginTransaction();
                 saveSsoService($db, $app, $_POST);
-                if ($app === 'stromplaner' && array_key_exists('callback', $_POST)) {
-                    saveSsoCallback($db, $app, $_POST['callback']);
-                }
                 $db->commit();
                 $_SESSION['notice'] = 'Dienst gespeichert.';
             } else {
                 removeSsoService($db, $app);
-                if ($app === 'stromplaner') unset($_SESSION['new_stromplaner_key']);
                 $_SESSION['notice'] = 'Dienst entfernt.';
             }
             $destination .= '?page=system#services';
@@ -233,7 +203,6 @@ try {
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
             $hash = $password === '' ? null : passwordHash($password);
             $active = isset($_POST['active']) ? 1 : 0;
-            $stromplaner = in_array('stromplaner', $disabledSso, true) ? null : (int) isset($_POST['stromplaner']);
             $cloud = in_array('production-cloud', $disabledSso, true) ? null : (int) isset($_POST['production-cloud']);
             $db->beginTransaction();
             if (isset($_POST['id'])) {
@@ -242,8 +211,8 @@ try {
                     throw new DomainException('Ungültiges Konto.', 400);
                 }
                 $stmt = $db->prepare('UPDATE users SET password = COALESCE(?, password), active = ?,
-                    stromplaner = COALESCE(?, stromplaner), "production-cloud" = COALESCE(?, "production-cloud") WHERE id = ? AND username = ? AND admin = 0');
-                $stmt->execute([$hash, $active, $stromplaner, $cloud, $id, $name]);
+                    "production-cloud" = COALESCE(?, "production-cloud") WHERE id = ? AND username = ? AND admin = 0');
+                $stmt->execute([$hash, $active, $cloud, $id, $name]);
                 if ($stmt->rowCount() !== 1) {
                     throw new DomainException('Dieses Konto kann hier nicht bearbeitet werden.', 403);
                 }
@@ -251,9 +220,9 @@ try {
                 if ($hash === null) {
                     throw new InvalidArgumentException('Für ein neues Konto ist ein Passwort erforderlich.');
                 }
-                $stmt = $db->prepare('INSERT INTO users (username, password, active, stromplaner, "production-cloud")
-                    VALUES (?, ?, ?, ?, ?) ON CONFLICT(username) DO NOTHING');
-                $stmt->execute([$name, $hash, $active, $stromplaner ?? 0, $cloud ?? 0]);
+                $stmt = $db->prepare('INSERT INTO users (username, password, active, "production-cloud")
+                    VALUES (?, ?, ?, ?) ON CONFLICT(username) DO NOTHING');
+                $stmt->execute([$name, $hash, $active, $cloud ?? 0]);
                 if ($stmt->rowCount() === 0) {
                     throw new InvalidArgumentException('Der Benutzername ist bereits vergeben.');
                 }
@@ -277,7 +246,7 @@ try {
     if ($user && $request) {
         unset($_SESSION['request']);
         [$app, $state, $challenge] = $request;
-        if (empty($user[$app])) {
+        if (!isset($apps[$app], $config['apps'][$app]) || empty($user[$app])) {
             throw new DomainException('Für dieses Konto ist die Anwendung nicht freigeschaltet.', 403);
         }
         $code = token();

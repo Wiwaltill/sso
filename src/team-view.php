@@ -18,7 +18,7 @@
                     </div>
                 </div>
                 <?php if (!$account['admin']): ?>
-                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'active', 'stromplaner', 'production-cloud'])); ?>
+                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'active', 'production-cloud'])); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>">Bearbeiten</button>
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
