@@ -1,10 +1,11 @@
 <?php
 return [
-    'issuer' => 'https://login.example.org/application/o/portal/',
+    'issuer' => 'https://dein-tenant.eu.auth0.com/',
     'client_id' => '',
     'client_secret' => '',
+    'groups_claim' => 'https://github.com/Wiwaltill/sso/claims/portal_groups',
     'redirect_uri' => 'https://portal.example.org/index.php?action=login',
-    'scopes' => ['openid', 'profile', 'portal_access'],
+    'scopes' => ['openid', 'profile'],
     'apps' => [
         'stromplaner' => [
             'url' => 'https://stromplaner.example.org/sso',
