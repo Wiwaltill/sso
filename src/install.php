@@ -5,46 +5,27 @@ namespace ProductionPortal;
 
 function installationConfig(array $input): array
 {
-    $fields = [
-        'issuer' => 'Auth0-Issuer',
-        'client_id' => 'Client-ID',
-        'client_secret' => 'Client-Secret',
-        'redirect_uri' => 'Portal-Callback',
-        'stromplaner' => 'Stromplaner-URL',
-        'production-cloud' => 'Production-Cloud-URL',
-    ];
-    $data = [];
-    foreach ($fields as $key => $label) {
-        $value = $input[$key] ?? null;
-        if (!is_string($value) || trim($value) === '' || strlen($value) > 2048) {
-            throw new \InvalidArgumentException($label . ' fehlt oder ist zu lang.');
-        }
-        $data[$key] = trim($value);
-    }
-    foreach (['issuer', 'redirect_uri', 'stromplaner', 'production-cloud'] as $key) {
-        try {
-            httpsUrl($data[$key]);
-        } catch (\RuntimeException) {
-            throw new \InvalidArgumentException($fields[$key] . ' muss eine vollständige HTTPS-Adresse sein.');
-        }
-    }
-
-    $issuer = parse_url($data['issuer']);
-    if (($issuer['path'] ?? '/') !== '/' || isset($issuer['query'])) {
-        throw new \InvalidArgumentException('Verwende als Auth0-Issuer die Tenant-Domain mit abschließendem Schrägstrich.');
-    }
-    $callback = parse_url($data['redirect_uri']);
-    if (!str_ends_with($callback['path'] ?? '', '/index.php') || ($callback['query'] ?? '') !== 'action=login') {
-        throw new \InvalidArgumentException('Der Portal-Callback muss auf /index.php?action=login enden.');
-    }
-
     $config = require dirname(__DIR__) . '/config.example.php';
-    $config['issuer'] = rtrim($data['issuer'], '/') . '/';
-    $config['client_id'] = $data['client_id'];
-    $config['client_secret'] = $data['client_secret'];
-    $config['redirect_uri'] = $data['redirect_uri'];
-    foreach (['stromplaner', 'production-cloud'] as $key) {
-        $config['apps'][$key]['url'] = $data[$key];
+    foreach (['portal_url', 'stromplaner', 'production-cloud'] as $key) {
+        $value = $input[$key] ?? null;
+        try {
+            if (!is_string($value) || strlen($value) > 2048) {
+                throw new \RuntimeException();
+            }
+            $url = httpsUrl(trim($value));
+            $query = [];
+            parse_str(parse_url($url, PHP_URL_QUERY) ?? '', $query);
+            if (array_intersect(['app', 'state', 'challenge', 'code', 'error'], array_keys($query))) {
+                throw new \RuntimeException();
+            }
+        } catch (\RuntimeException) {
+            throw new \InvalidArgumentException('Prüfe die HTTPS-Adresse für ' . $key . '.');
+        }
+        if ($key === 'portal_url') {
+            $config[$key] = $url;
+        } else {
+            $config['apps'][$key]['url'] = $url;
+        }
     }
     return $config;
 }
@@ -53,9 +34,9 @@ function installationPrerequisites(string $root): array
 {
     return [
         'PHP 8.2 oder neuer' => PHP_VERSION_ID >= 80200,
-        'PHP-Erweiterung cURL' => extension_loaded('curl'),
-        'PHP-Erweiterung OpenSSL' => extension_loaded('openssl'),
-        'Portalverzeichnis für PHP beschreibbar' => is_writable($root),
+        'PDO SQLite (SQLite ab 3.35)' => extension_loaded('pdo_sqlite')
+            && version_compare((string) (new \PDO('sqlite::memory:'))->query('SELECT sqlite_version()')->fetchColumn(), '3.35', '>='),
+        'Privates Portalverzeichnis für PHP beschreibbar' => is_writable($root),
     ];
 }
 

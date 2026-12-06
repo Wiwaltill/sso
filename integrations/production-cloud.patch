@@ -49,7 +49,7 @@ diff --git a/public/index.php b/public/index.php
 +        if (!isset($_GET['code'], $_GET['state']) && !isset($_GET['error']) && $user) redirect();
 +
 +        $sso = require $ssoFile;
-+        require_once $sso['portal_path'] . '/src/oidc.php';
++        require_once $sso['portal_path'] . '/src/local.php';
 +        $userId = ProductionPortal\linkedUserId($sso);
 +        $linkedUser = one('SELECT * FROM users WHERE id = ? AND active = 1', [$userId]);
 +        if (!$linkedUser) fail(403, 'Das verknüpfte Production-Cloud-Konto ist nicht aktiv.');

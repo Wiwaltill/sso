@@ -47,7 +47,7 @@ new file mode 100644
 +    }
 +
 +    $sso = require PORTAL_SSO_CONFIG;
-+    require_once $sso['portal_path'] . '/src/oidc.php';
++    require_once $sso['portal_path'] . '/src/local.php';
 +    $userId = ProductionPortal\linkedUserId($sso);
 +    ensure_schema();
 +    $stmt = db()->prepare('SELECT id FROM users WHERE id = ? AND active = 1');
