@@ -13,6 +13,7 @@
                     </label>
                 <?php endforeach ?>
                 <small>Der Schlüssel wird einmal angezeigt. Falls nötig, kannst du ihn ersetzen.</small>
+                <div class="mt-2"><a class="alert-link" href="?page=team&amp;access=<?= e($pairing['id']) ?>#service-access">Konten für diesen Dienst freigeben</a></div>
             </div>
         <?php endif ?>
         <div class="vstack gap-2">
