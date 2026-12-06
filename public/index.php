@@ -184,6 +184,18 @@ try {
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
+        } elseif ($action === 'stromplaner_setup' && !empty($user['admin'])) {
+            if (isset($config['apps']['stromplaner']['url']) && !in_array('stromplaner', $disabledSso, true)) {
+                throw new InvalidArgumentException('Stromplaner-SSO ist bereits eingerichtet.');
+            }
+            $db->beginTransaction();
+            saveSsoCallback($db, 'stromplaner', $_POST['callback'] ?? null);
+            $db->exec("DELETE FROM portal_disabled_sso WHERE app = 'stromplaner'");
+            $key = ProductionPortal\createStromplanerKey($db);
+            $db->commit();
+            $_SESSION['new_stromplaner_key'] = $key;
+            $_SESSION['notice'] = 'Stromplaner-SSO eingerichtet. Kopiere jetzt den Kopplungsschlüssel.';
+            $destination .= '?page=system#services';
         } elseif ($action === 'stromplaner_key' && !empty($user['admin'])) {
             $_SESSION['new_stromplaner_key'] = ProductionPortal\createStromplanerKey($db);
             $_SESSION['notice'] = 'Kopplungsschlüssel erzeugt.';
