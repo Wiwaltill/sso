@@ -97,16 +97,24 @@
                 $callback = $config['apps'][$key]['url'] ?? null;
                 if (!$callback) continue;
                 $service = $ssoServices[$key] ?? ['name' => $name, 'description' => $description, 'url' => ''];
+                $disabled = in_array($key, $disabledSso, true);
                 $editing = $error && ($_POST['action'] ?? '') === 'sso_service' && ($_POST['app'] ?? '') === $key;
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
-                    <summary class="fw-semibold text-break"><?= e($service['name']) ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
+                    <summary class="fw-semibold text-break"><?= e($service['name']) ?><?php if ($disabled): ?> <span class="badge text-bg-secondary">Entfernt</span><?php endif ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span></summary>
                     <form method="post" action="?page=system#services" class="vstack gap-3 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="app" value="<?= e($key) ?>">
                         <?php require __DIR__ . '/service-fields.php'; ?>
                         <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
-                        <button class="btn btn-primary align-self-start" name="action" value="sso_service">Dienst speichern</button>
+                        <div class="d-flex gap-2 flex-wrap">
+                            <button class="btn btn-primary" name="action" value="sso_service">Dienst speichern</button>
+                            <?php if ($disabled): ?>
+                                <button class="btn btn-outline-secondary" name="action" value="sso_restore" formnovalidate>Wieder aktivieren</button>
+                            <?php else: ?>
+                                <button class="btn btn-outline-danger" name="action" value="sso_remove" formnovalidate data-remove-service>Dienst entfernen</button>
+                            <?php endif ?>
+                        </div>
                     </form>
                 </details>
             <?php endforeach ?>

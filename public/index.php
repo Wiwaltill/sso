@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, setSsoServiceAvailability, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
@@ -76,6 +76,7 @@ $accounts = [];
 $design = defaultDesign();
 $services = [];
 $ssoServices = [];
+$disabledSso = [];
 $hasLogo = false;
 $requestedPage = $_GET['page'] ?? '';
 $page = in_array($requestedPage, ['system', 'team', 'profile'], true) ? $requestedPage : 'home';
@@ -103,11 +104,15 @@ try {
     $hasLogo = $settings['has_logo'];
     $services = $settings['services'];
     $ssoServices = $settings['sso_services'];
+    $disabledSso = $settings['disabled_sso'];
     if (isset($_GET['app'], $_GET['state'], $_GET['challenge'])) {
         $app = $_GET['app'];
         if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])
             || !validToken($_GET['state']) || !validToken($_GET['challenge'])) {
             throw new DomainException('Ungültige SSO-Anfrage.', 400);
+        }
+        if (in_array($app, $disabledSso, true)) {
+            throw new DomainException('Dieser SSO-Dienst ist derzeit deaktiviert.', 403);
         }
         $_SESSION['request'] = [$app, $_GET['state'], $_GET['challenge'], time() + 600];
     }
@@ -176,13 +181,19 @@ try {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';
             $destination .= '?page=system#design';
-        } elseif ($action === 'sso_service' && !empty($user['admin'])) {
+        } elseif (in_array($action, ['sso_service', 'sso_remove', 'sso_restore'], true) && !empty($user['admin'])) {
             $app = $_POST['app'] ?? null;
             if (!is_string($app) || !isset($apps[$app], $config['apps'][$app])) {
                 throw new InvalidArgumentException('Ungültiger SSO-Dienst.');
             }
-            saveSsoService($db, $app, $_POST);
-            $_SESSION['notice'] = 'Dienst gespeichert.';
+            if ($action === 'sso_service') {
+                saveSsoService($db, $app, $_POST);
+                $_SESSION['notice'] = 'Dienst gespeichert.';
+            } else {
+                $enabled = $action === 'sso_restore';
+                setSsoServiceAvailability($db, $app, $enabled);
+                $_SESSION['notice'] = $enabled ? 'SSO-Dienst wieder aktiviert.' : 'SSO-Dienst aus dem Portal entfernt.';
+            }
             $destination .= '?page=system#services';
         } elseif (in_array($action, ['service', 'service_delete'], true) && !empty($user['admin'])) {
             saveService($db, $_POST, $action === 'service_delete');
@@ -243,15 +254,18 @@ try {
         }
         $code = token();
         $db->prepare('DELETE FROM grants WHERE expires <= ?')->execute([time()]);
-        $db->prepare('INSERT INTO grants VALUES (?, ?, ?, ?, ?)')->execute([
-            hash('sha256', $code), $app, $challenge, $user['id'], time() + 60,
-        ]);
+        $grant = $db->prepare('INSERT INTO grants SELECT ?, ?, ?, ?, ?
+            WHERE NOT EXISTS (SELECT 1 FROM portal_disabled_sso WHERE app = ?)');
+        $grant->execute([hash('sha256', $code), $app, $challenge, $user['id'], time() + 60, $app]);
+        if ($grant->rowCount() !== 1) {
+            throw new DomainException('Dieser SSO-Dienst ist derzeit deaktiviert.', 403);
+        }
         header('Location: ' . withQuery(httpsUrl($config['apps'][$app]['url']), ['code' => $code, 'state' => $state]), true, 303);
         exit;
     }
 
     foreach ($apps as $key => $app) {
-        if (!empty($user[$key])) {
+        if (!empty($user[$key]) && !in_array($key, $disabledSso, true)) {
             $launchUrl = $ssoServices[$key]['url'] ?? '';
             $links[$key] = httpsUrl($launchUrl !== '' ? $launchUrl : $config['apps'][$key]['url']);
         }

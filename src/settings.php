@@ -22,10 +22,12 @@ function portalSettings(PDO $db): array
     $db->exec("CREATE TABLE IF NOT EXISTS portal_sso_services (
         app TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL, url TEXT NOT NULL
     )");
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_disabled_sso (app TEXT PRIMARY KEY NOT NULL)');
     $row = $db->query('SELECT design, logo_type FROM portal_design WHERE id = 1')->fetch(PDO::FETCH_ASSOC);
     return [
         'design' => ($row ? json_decode($row['design'], true, flags: JSON_THROW_ON_ERROR) : []) + defaultDesign(),
         'has_logo' => !empty($row['logo_type']),
+        'disabled_sso' => $db->query('SELECT app FROM portal_disabled_sso')->fetchAll(PDO::FETCH_COLUMN),
         'sso_services' => $db->query('SELECT app, name, description, url FROM portal_sso_services')->fetchAll(PDO::FETCH_UNIQUE | PDO::FETCH_ASSOC),
         'services' => $db->query('SELECT * FROM portal_services ORDER BY id')->fetchAll(PDO::FETCH_ASSOC),
     ];
@@ -139,6 +141,18 @@ function saveSsoService(PDO $db, string $app, array $input): void
     $stmt = $db->prepare('INSERT INTO portal_sso_services (app, name, description, url) VALUES (?, ?, ?, ?)
         ON CONFLICT(app) DO UPDATE SET name = excluded.name, description = excluded.description, url = excluded.url');
     $stmt->execute([$app, $name, $description, $url]);
+}
+
+function setSsoServiceAvailability(PDO $db, string $app, bool $enabled): void
+{
+    if ($enabled) {
+        $db->prepare('DELETE FROM portal_disabled_sso WHERE app = ?')->execute([$app]);
+        return;
+    }
+    $db->beginTransaction();
+    $db->prepare('INSERT INTO portal_disabled_sso (app) VALUES (?) ON CONFLICT(app) DO NOTHING')->execute([$app]);
+    $db->prepare('DELETE FROM grants WHERE app = ?')->execute([$app]);
+    $db->commit();
 }
 
 function brandInk(string $color): string
