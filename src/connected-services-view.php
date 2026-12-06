@@ -26,7 +26,10 @@
                     && ($_POST['client_id'] ?? null) === $clientId;
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
-                    <summary class="fw-semibold"><?= e($service['name'] ?? 'SSO-Dienst hinzufügen') ?><?php if ($service): ?> <span class="fw-normal text-body-secondary small">· Bearbeiten</span><?php endif ?></summary>
+                    <summary class="fw-semibold"><?= e($service['name'] ?? 'SSO-Dienst hinzufügen') ?><?php if ($service): ?>
+                        <span class="badge <?= $service['confirmed_at'] !== null ? 'text-bg-success' : 'text-bg-secondary' ?> ms-1"><?= $service['confirmed_at'] !== null ? 'Gekoppelt' : 'Kopplung ausstehend' ?></span>
+                        <span class="fw-normal text-body-secondary small">· Bearbeiten</span>
+                    <?php endif ?></summary>
                     <form method="post" action="?page=system#connected-services" class="vstack gap-3 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="client_id" value="<?= e($clientId) ?>">
@@ -34,6 +37,11 @@
                         <label class="form-label mb-0">HTTPS-Rücksprungadresse
                             <input class="form-control" type="url" name="callback" maxlength="2048" required value="<?= e($serviceValue('callback')) ?>">
                         </label>
+                        <?php if ($service): ?>
+                            <p class="form-text mb-0"><?= $service['confirmed_at'] !== null
+                                ? 'Letzter erfolgreicher API-Kontakt: ' . e(gmdate('d.m.Y H:i', (int) $service['confirmed_at'])) . ' UTC'
+                                : 'Mit den aktuellen Kopplungsdaten ist noch kein erfolgreicher API-Kontakt eingegangen.' ?></p>
+                        <?php endif ?>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-primary" name="action" value="client_save"><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
                             <?php if ($service): ?>

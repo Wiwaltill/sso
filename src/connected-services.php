@@ -12,6 +12,9 @@ function initializeConnectedServices(PDO $db): void
         id TEXT PRIMARY KEY NOT NULL, secret_hash TEXT NOT NULL, name TEXT NOT NULL,
         description TEXT NOT NULL, url TEXT NOT NULL, callback TEXT NOT NULL, icon TEXT NOT NULL
     )');
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_client_status (
+        client_id TEXT PRIMARY KEY NOT NULL, callback TEXT NOT NULL, confirmed_at INTEGER NOT NULL
+    )');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_client_users (
         client_id TEXT NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (client_id, user_id)
     )');
@@ -23,12 +26,21 @@ function initializeConnectedServices(PDO $db): void
 
 function connectedServices(PDO $db, int $userId, bool $all = false): array
 {
-    $stmt = $db->prepare('SELECT c.id, c.name, c.description, c.url, c.callback, c.icon
-        FROM portal_clients c WHERE ? OR EXISTS (
+    $stmt = $db->prepare('SELECT c.id, c.name, c.description, c.url, c.callback, c.icon, s.confirmed_at
+        FROM portal_clients c LEFT JOIN portal_client_status s ON s.client_id = c.id AND s.callback = c.callback
+        WHERE ? OR EXISTS (
         SELECT 1 FROM portal_client_users a WHERE a.client_id = c.id AND a.user_id = ?)
         ORDER BY c.name COLLATE NOCASE, c.id');
     $stmt->execute([(int) $all, $userId]);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+function confirmConnectedService(PDO $db, string $id, string $hash, string $callback): void
+{
+    $stmt = $db->prepare('INSERT INTO portal_client_status (client_id, callback, confirmed_at)
+        SELECT id, callback, ? FROM portal_clients WHERE id = ? AND secret_hash = ? AND callback = ?
+        ON CONFLICT(client_id) DO UPDATE SET callback = excluded.callback, confirmed_at = excluded.confirmed_at');
+    $stmt->execute([time(), $id, $hash, $callback]);
 }
 
 function saveConnectedService(PDO $db, array $input): ?array
@@ -57,6 +69,7 @@ function saveConnectedService(PDO $db, array $input): ?array
         if ($stmt->rowCount() !== 1) {
             throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
         }
+        $db->prepare('DELETE FROM portal_client_status WHERE client_id = ? AND callback <> ?')->execute([$id, $callback]);
         $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
     }
     $db->commit();
@@ -120,6 +133,7 @@ function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array
         throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
     }
     $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
+    $db->prepare('DELETE FROM portal_client_status WHERE client_id = ?')->execute([$id]);
     if ($remove) {
         $db->prepare('DELETE FROM portal_client_users WHERE client_id = ?')->execute([$id]);
     }
