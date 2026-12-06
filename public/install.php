@@ -20,7 +20,7 @@ if (empty($_SERVER['HTTPS']) || strtolower($_SERVER['HTTPS']) === 'off') {
     echo 'Bitte öffne den Einrichtungsassistenten über HTTPS.';
     exit;
 }
-require $root . '/src/oidc.php';
+require $root . '/src/local.php';
 require $root . '/src/install.php';
 
 session_name('production_portal_setup');
@@ -52,7 +52,26 @@ if ($isPost) {
     } else {
         try {
             $config = installationConfig($_POST);
-            saveInstallation($configFile, $config);
+            $username = ProductionPortal\username(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');
+            $hash = ProductionPortal\passwordHash(is_string($_POST['password'] ?? null) ? $_POST['password'] : '');
+            $mask = umask(0077);
+            try {
+                $lock = fopen($root . '/.portal-install.lock', 'c');
+            } finally {
+                umask($mask);
+            }
+            if (!$lock || !flock($lock, LOCK_EX)) {
+                throw new RuntimeException('Die Installation konnte nicht gesperrt werden.');
+            }
+            try {
+                clearstatcache(true, $configFile);
+                if (!file_exists($configFile) && !is_link($configFile)) {
+                    ProductionPortal\initializePortal($root, $username, $hash);
+                    saveInstallation($configFile, $config);
+                }
+            } finally {
+                fclose($lock);
+            }
             $_SESSION = [];
             session_destroy();
             header('Location: index.php', true, 303);
@@ -68,12 +87,11 @@ if ($isPost) {
     }
 }
 
-$callback = 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . dirname($_SERVER['SCRIPT_NAME'] ?? '/install.php');
-$callback = rtrim($callback, '/') . '/index.php?action=login';
+$portalUrl = 'https://' . ($_SERVER['HTTP_HOST'] ?? '') . dirname($_SERVER['SCRIPT_NAME'] ?? '/install.php');
+$portalUrl = rtrim($portalUrl, '/') . '/index.php';
 $fields = [
-    'issuer' => ['Auth0-Issuer', 'url', '', 'https://dein-tenant.eu.auth0.com/'],
-    'client_id' => ['Client-ID des Portals', 'text', '', ''],
-    'redirect_uri' => ['Allowed Callback URL des Portals', 'url', $callback, ''],
+    'portal_url' => ['HTTPS-Adresse des Portals', 'url', $portalUrl, ''],
+    'username' => ['Administrator-Benutzername', 'text', '', ''],
     'stromplaner' => ['Stromplaner · SSO-Adresse', 'url', '', 'https://stromplaner.example.org/sso'],
     'production-cloud' => ['Production Cloud · SSO-Adresse', 'url', '', 'https://cloud.example.org/index.php?page=sso'],
 ];
@@ -101,7 +119,7 @@ $fields = [
         </section>
         <section class="setup-panel" aria-labelledby="auth-title">
             <h2 id="auth-title">Anmeldung und Anwendungen</h2>
-            <p>Übernimm den Issuer, die Client-ID und das Secret aus der Auth0-Anwendung für das Portal. Hinterlege dort die hier angezeigte Callback-URL.</p>
+            <p>Lege das erste Administratorkonto an und trage die SSO-Adressen der beiden Apps ein.</p>
             <?php if ($error): ?><p role="alert" class="notice"><?= e($error) ?></p><?php endif ?>
             <?php if (!$ready): ?><p>Die Eingabe wird verfügbar, sobald die Serverprüfung abgeschlossen ist.</p><?php endif ?>
             <form method="post" action="install.php" class="setup-form">
@@ -113,7 +131,7 @@ $fields = [
                             <input name="<?= e($name) ?>" type="<?= e($type) ?>" value="<?= e($value) ?>" placeholder="<?= e($placeholder) ?>" required maxlength="2048" spellcheck="false">
                         </label>
                     <?php endforeach ?>
-                    <label>Client-Secret des Portals<input type="password" name="client_secret" autocomplete="new-password" required maxlength="2048"></label>
+                    <label>Administrator-Passwort<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="72"></label>
                     <button class="primary" type="submit">Portal speichern und öffnen</button>
                 </fieldset>
             </form>
