@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, identity};
+use function ProductionPortal\{accessGroups, httpsUrl, identity};
 
 require dirname(__DIR__) . '/src/oidc.php';
 ini_set('display_errors', '0');
@@ -43,7 +43,7 @@ try {
         session_regenerate_id(true);
         $_SESSION['portal_user'] = [
             'name' => is_string($claims->name ?? null) ? $claims->name : '',
-            'groups' => is_array($claims->portal_groups ?? null) ? $claims->portal_groups : [],
+            'groups' => accessGroups($claims, $config),
             'expires' => min((int) $claims->exp, time() + 1800),
         ];
         $_SESSION['logout_csrf'] = bin2hex(random_bytes(32));
