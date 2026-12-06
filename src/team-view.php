@@ -1,0 +1,58 @@
+<?php declare(strict_types=1); ?>
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Team</h1>
+    <button class="btn btn-primary" type="button" data-open-dialog="team-dialog">＋ Konto</button>
+</div>
+<div class="vstack gap-2">
+    <?php foreach ($accounts as $account): ?>
+        <article class="card">
+            <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+                <div class="d-flex align-items-center gap-3">
+                    <?php profileAvatar($account); ?>
+                    <div class="text-break">
+                        <strong><?= e(profileName($account)) ?></strong>
+                        <?php if (!$account['active']): ?><span class="badge text-bg-secondary">Inaktiv</span><?php endif ?>
+                        <div class="text-body-secondary small">
+                            <?= e($account['username']) ?> · ID <?= (int) $account['id'] ?> · <?= $account['admin'] ? 'Administrator' : 'Teammitglied' ?>
+                        </div>
+                    </div>
+                </div>
+                <?php if (!$account['admin']): ?>
+                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'active', 'stromplaner', 'production-cloud'])); ?>
+                    <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
+                            data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>">Bearbeiten</button>
+                <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
+                    <a class="btn btn-sm btn-outline-primary" href="?page=profile">Mein Profil</a>
+                <?php endif ?>
+            </div>
+        </article>
+    <?php endforeach ?>
+</div>
+<dialog class="account-dialog account-drawer shadow" id="team-dialog" aria-labelledby="team-dialog-title">
+    <div class="d-flex justify-content-between align-items-center border-bottom p-3">
+        <h2 class="h5 mb-0" id="team-dialog-title">Konto anlegen</h2>
+        <button class="btn-close" type="button" aria-label="Schließen" data-close-dialog></button>
+    </div>
+    <form method="post" action="?page=team" class="vstack gap-3 p-3">
+        <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+        <input type="hidden" name="action" value="account">
+        <input type="hidden" name="id" disabled>
+        <label class="form-label mb-0">Vorname<input class="form-control" name="first_name" maxlength="120"></label>
+        <label class="form-label mb-0">Nachname<input class="form-control" name="last_name" maxlength="120"></label>
+        <label class="form-label mb-0">Benutzername<input class="form-control" name="username" maxlength="64" required></label>
+        <label class="form-label mb-0">
+            <span data-account-password-label>Passwort</span>
+            <input class="form-control" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required>
+        </label>
+        <label class="form-check">
+            <input class="form-check-input" type="checkbox" name="active" checked> Aktiv
+        </label>
+        <fieldset>
+            <legend class="h6">SSO-Freigaben</legend>
+            <?php foreach ($apps as $key => [$name]): ?>
+                <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($name) ?></label>
+            <?php endforeach ?>
+        </fieldset>
+        <button class="btn btn-primary align-self-start" data-account-save>Konto anlegen</button>
+    </form>
+</dialog>

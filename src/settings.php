@@ -37,6 +37,30 @@ function settingsText(array $input, string $key, int $max): string
     return trim($value);
 }
 
+function uploadedImage(array $upload, string $label): array
+{
+    $imageBytes = null;
+    $type = null;
+    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        if ($upload['error'] !== UPLOAD_ERR_OK || !is_string($upload['tmp_name'] ?? null)
+            || !is_uploaded_file($upload['tmp_name']) || ($upload['size'] ?? 0) > 5 * 1024 * 1024) {
+            throw new InvalidArgumentException($label . ' konnte nicht hochgeladen werden. Die Datei darf maximal 5 MB groß sein.');
+        }
+        $image = @getimagesize($upload['tmp_name']);
+        $type = $image['mime'] ?? null;
+        if (!in_array($type, ['image/png', 'image/jpeg', 'image/webp'], true)
+            || $image[0] < 1 || $image[1] < 1 || $image[0] * $image[1] > 40000000) {
+            throw new InvalidArgumentException('Bitte ein gültiges PNG-, JPG- oder WebP-Logo mit maximal 40 Megapixeln auswählen.');
+        }
+        $imageBytes = file_get_contents($upload['tmp_name']);
+        if ($imageBytes === false) {
+            throw new \RuntimeException($label . ' konnte nicht gelesen werden.');
+        }
+    }
+
+    return [$imageBytes, $type];
+}
+
 function saveDesign(PDO $db, array $input, array $upload): void
 {
     $design = ['company_name' => settingsText($input, 'company_name', 120)];
@@ -53,24 +77,7 @@ function saveDesign(PDO $db, array $input, array $upload): void
         throw new InvalidArgumentException('Bitte eine gültige Darstellung wählen.');
     }
 
-    $logo = null;
-    $type = null;
-    if (($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-        if ($upload['error'] !== UPLOAD_ERR_OK || !is_string($upload['tmp_name'] ?? null)
-            || !is_uploaded_file($upload['tmp_name']) || ($upload['size'] ?? 0) > 5 * 1024 * 1024) {
-            throw new InvalidArgumentException('Das Logo konnte nicht hochgeladen werden. Die Datei darf maximal 5 MB groß sein.');
-        }
-        $image = @getimagesize($upload['tmp_name']);
-        $type = $image['mime'] ?? null;
-        if (!in_array($type, ['image/png', 'image/jpeg', 'image/webp'], true)
-            || $image[0] < 1 || $image[1] < 1 || $image[0] * $image[1] > 40000000) {
-            throw new InvalidArgumentException('Bitte ein gültiges PNG-, JPG- oder WebP-Logo mit maximal 40 Megapixeln auswählen.');
-        }
-        $logo = file_get_contents($upload['tmp_name']);
-        if ($logo === false) {
-            throw new \RuntimeException('Das Logo konnte nicht gelesen werden.');
-        }
-    }
+    [$logo, $type] = uploadedImage($upload, 'Logo');
 
     $stmt = $db->prepare('INSERT INTO portal_design (id, design, logo, logo_type) VALUES (1, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET design = excluded.design,

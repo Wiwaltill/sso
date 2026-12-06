@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
 
-use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, brandInk};
+use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/settings.php';
+require dirname(__DIR__) . '/src/profile.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
@@ -46,6 +47,24 @@ function serviceIcon(string $icon): void
     <?php
 }
 
+function profileName(array $account): string
+{
+    return trim(($account['first_name'] ?? '') . ' ' . ($account['last_name'] ?? '')) ?: $account['username'];
+}
+
+function profileAvatar(array $account, bool $large = false): void
+{
+    $class = 'profile-avatar' . ($large ? ' profile-avatar-lg' : '');
+    $name = profileName($account);
+    ?>
+    <?php if (!empty($account['avatar_type'])): ?>
+        <img class="<?= $class ?>" src="avatar.php?id=<?= (int) $account['id'] ?>" alt="" decoding="async">
+    <?php else: ?>
+        <span class="<?= $class ?> profile-avatar-placeholder" aria-hidden="true"><?= e(preg_match('/\A\X/u', $name, $match) ? strtoupper($match[0]) : '?') ?></span>
+    <?php endif ?>
+    <?php
+}
+
 $apps = [
     'stromplaner' => ['Stromplaner', 'Stromverteilung und Lasten für Veranstaltungen planen.'],
     'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.'],
@@ -57,7 +76,8 @@ $accounts = [];
 $design = defaultDesign();
 $services = [];
 $hasLogo = false;
-$page = ($_GET['page'] ?? '') === 'system' ? 'system' : 'home';
+$requestedPage = $_GET['page'] ?? '';
+$page = in_array($requestedPage, ['system', 'team', 'profile'], true) ? $requestedPage : 'home';
 $_SESSION['csrf'] ??= token();
 
 try {
@@ -73,6 +93,10 @@ try {
             $user = null;
         }
     }
+    if ($user) {
+        initializeProfiles($db);
+        $user += profileFields($db, (int) $user['id']);
+    }
     $settings = portalSettings($db);
     $design = $settings['design'];
     $hasLogo = $settings['has_logo'];
@@ -85,12 +109,14 @@ try {
         }
         $_SESSION['request'] = [$app, $_GET['state'], $_GET['challenge'], time() + 600];
     }
-    if ($page === 'system' && empty($user['admin'])) {
-        throw new DomainException('Die Systemeinstellungen sind Administratoren vorbehalten.', 403);
+    if (in_array($page, ['system', 'team'], true) && empty($user['admin'])) {
+        throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
     }
-    if ($page === 'system') {
-        $accounts = $db->query('SELECT id, username, admin, active, stromplaner, "production-cloud"
-            FROM users ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    if ($page === 'team') {
+        $accounts = $db->query("SELECT users.id, username, admin, active, stromplaner, \"production-cloud\",
+            first_name, last_name, avatar_type FROM users LEFT JOIN portal_profiles ON user_id = users.id
+            ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
+            ->fetchAll(PDO::FETCH_ASSOC);
     }
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $csrf = $_POST['csrf'] ?? null;
@@ -128,6 +154,22 @@ try {
             $_SESSION['expires'] = time() + 1800;
             $_SESSION['credential'] = hash('sha256', $account['password']);
             $_SESSION['csrf'] = token();
+        } elseif ($action === 'profile' && $user) {
+            saveProfile($db, (int) $user['id'], $_POST, $_FILES['avatar'] ?? []);
+            $_SESSION['notice'] = 'Profil gespeichert.';
+            $destination .= '?page=profile';
+        } elseif ($action === 'remove_avatar' && $user) {
+            $db->prepare('UPDATE portal_profiles SET avatar = NULL, avatar_type = NULL WHERE user_id = ?')
+                ->execute([$user['id']]);
+            $_SESSION['notice'] = 'Profilbild entfernt.';
+            $destination .= '?page=profile';
+        } elseif ($action === 'password' && $user) {
+            $hash = changeProfilePassword($db, $user, $_POST);
+            session_regenerate_id(true);
+            $_SESSION['credential'] = hash('sha256', $hash);
+            $_SESSION['csrf'] = token();
+            $_SESSION['notice'] = 'Passwort geändert.';
+            $destination .= '?page=profile';
         } elseif ($action === 'design' && !empty($user['admin'])) {
             saveDesign($db, $_POST, $_FILES['logo'] ?? []);
             $_SESSION['notice'] = 'Design gespeichert.';
@@ -137,13 +179,14 @@ try {
             $_SESSION['notice'] = $action === 'service_delete' ? 'Dienst entfernt.' : 'Dienst gespeichert.';
             $destination .= '?page=system#services';
         } elseif ($action === 'account' && !empty($user['admin'])) {
-            $destination .= '?page=system#accounts';
+            $destination .= '?page=team';
             $name = username(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
             $hash = $password === '' ? null : passwordHash($password);
             $active = isset($_POST['active']) ? 1 : 0;
             $stromplaner = isset($_POST['stromplaner']) ? 1 : 0;
             $cloud = isset($_POST['production-cloud']) ? 1 : 0;
+            $db->beginTransaction();
             if (isset($_POST['id'])) {
                 $id = filter_var($_POST['id'], FILTER_VALIDATE_INT);
                 if (!$id) {
@@ -152,6 +195,9 @@ try {
                 $stmt = $db->prepare('UPDATE users SET password = COALESCE(?, password), active = ?,
                     stromplaner = ?, "production-cloud" = ? WHERE id = ? AND username = ? AND admin = 0');
                 $stmt->execute([$hash, $active, $stromplaner, $cloud, $id, $name]);
+                if ($stmt->rowCount() !== 1) {
+                    throw new DomainException('Dieses Konto kann hier nicht bearbeitet werden.', 403);
+                }
             } else {
                 if ($hash === null) {
                     throw new InvalidArgumentException('Für ein neues Konto ist ein Passwort erforderlich.');
@@ -163,6 +209,9 @@ try {
                     throw new InvalidArgumentException('Der Benutzername ist bereits vergeben.');
                 }
             }
+            $profileId = isset($_POST['id']) ? $id : (int) $db->lastInsertId();
+            saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));
+            $db->commit();
             $_SESSION['notice'] = 'Konto gespeichert.';
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
@@ -197,17 +246,28 @@ try {
         }
     }
 } catch (InvalidArgumentException $exception) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     http_response_code(422);
     $error = $exception->getMessage();
 } catch (DomainException $exception) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     http_response_code($exception->getCode());
     $error = $exception->getMessage();
 } catch (Throwable $exception) {
+    if (isset($db) && $db->inTransaction()) {
+        $db->rollBack();
+    }
     http_response_code(500);
     $error = 'Das Portal ist derzeit nicht verfügbar.';
     error_log('Production Portal: ' . get_class($exception));
 }
 $showSystem = $page === 'system' && !empty($user['admin']);
+$showTeam = $page === 'team' && !empty($user['admin']);
+$showProfile = $page === 'profile' && $user;
 $notice = $_SESSION['notice'] ?? null;
 unset($_SESSION['notice']);
 $cards = [];
@@ -227,8 +287,9 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e($showSystem ? 'System · ' . $title : $title) ?></title>
+<title><?= e(match (true) { $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . $title) ?></title>
 <script src="theme.js"></script>
+<?php if ($showProfile || $showTeam): ?><script src="account-ui.js" defer></script><?php endif ?>
 <?php if ($cards): ?><script src="services-menu.js" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">
@@ -260,6 +321,10 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     <span>Übersicht</span>
                 </a>
                 <?php if (!empty($user['admin'])): ?>
+                    <a class="nav-link <?= $showTeam ? 'active' : '' ?>" href="?page=team" <?= $showTeam ? 'aria-current="page"' : '' ?>>
+                        <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg>
+                        <span>Team</span>
+                    </a>
                     <a class="nav-link <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>
                         <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.8 2.4-2 .9-2.3-.9-1.6 2.8 1.7 1.8v2.3L3.3 14l1.6 2.8 2.3-.8 2 .9.8 2.4h3.2l.8-2.4 2-.9 2.3.8 1.6-2.8-1.7-1.7V10l1.7-1.8-1.6-2.8-2.3.9-2-.9-.8-2.4z"/><circle cx="11.6" cy="11.2" r="2.7"/></svg>
                         <span>System</span>
@@ -297,6 +362,9 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     <option value="dark">Dunkel</option>
                     </select>
                 </div>
+                <a class="nav-link px-2 <?= $showProfile ? 'active' : '' ?>" href="?page=profile" <?= $showProfile ? 'aria-current="page"' : '' ?>>
+                    <?php profileAvatar($user); ?><span>Profil</span>
+                </a>
                 <form method="post" action="index.php">
                     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                     <button class="nav-link px-2" name="action" value="logout" type="submit" aria-label="Abmelden" title="Abmelden">
@@ -307,7 +375,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <?php endif ?>
     </div>
 </nav>
-<main class="container <?= $user && !$showSystem ? 'portal-overview' : 'portal-container' ?> py-4">
+<main class="container <?= $user && $page === 'home' ? 'portal-overview' : 'portal-container' ?> py-4">
     <?php if ($error): ?><div role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
     <?php if ($notice): ?><div role="status" class="alert alert-success"><?= e($notice) ?></div><?php endif ?>
     <?php if (!$user): ?>
@@ -324,6 +392,10 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         </section>
     <?php elseif ($showSystem): ?>
         <?php require dirname(__DIR__) . '/src/system-view.php'; ?>
+    <?php elseif ($showTeam): ?>
+        <?php require dirname(__DIR__) . '/src/team-view.php'; ?>
+    <?php elseif ($showProfile): ?>
+        <?php require dirname(__DIR__) . '/src/profile-view.php'; ?>
     <?php else: ?>
         <h1 class="h3">Deine Anwendungen</h1>
         <p class="portal-account mb-4">Angemeldet als <?= e($user['username']) ?></p>
