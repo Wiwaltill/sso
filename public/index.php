@@ -31,6 +31,21 @@ function e(string $text): string
     return htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function serviceIcon(string $icon): void
+{
+    ?>
+    <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <?php if ($icon === 'stromplaner'): ?>
+            <path d="m13 2-9 12h7l-1 8 10-12h-7z"/>
+        <?php elseif ($icon === 'production-cloud'): ?>
+            <path d="M7 18a5 5 0 1 1 1.6-9.7 6 6 0 0 1 11.6 2 4 4 0 0 1-1.2 7.7Z"/>
+        <?php else: ?>
+            <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
+        <?php endif ?>
+    </svg>
+    <?php
+}
+
 $apps = [
     'stromplaner' => ['Stromplaner', 'Stromverteilung und Lasten für Veranstaltungen planen.'],
     'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.'],
@@ -195,6 +210,16 @@ try {
 $showSystem = $page === 'system' && !empty($user['admin']);
 $notice = $_SESSION['notice'] ?? null;
 unset($_SESSION['notice']);
+$cards = [];
+if ($user) {
+    foreach ($links as $key => $link) {
+        [$name, $description] = $apps[$key];
+        $cards[] = ['name' => $name, 'description' => $description, 'url' => $link, 'icon' => $key];
+    }
+    foreach ($services as $service) {
+        $cards[] = $service + ['icon' => 'website'];
+    }
+}
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
 ?>
 <!doctype html>
@@ -204,6 +229,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($showSystem ? 'System · ' . $title : $title) ?></title>
 <script src="theme.js"></script>
+<?php if ($cards): ?><script src="services-menu.js" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="portal.css">
 <style nonce="<?= e($styleNonce) ?>">
@@ -229,7 +255,27 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     <a class="nav-link <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>System</a>
                 <?php endif ?>
             </div>
-            <div class="d-flex align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
+                <?php if ($cards): ?>
+                    <details class="nav-item dropdown services-menu" id="services-menu">
+                        <summary class="nav-link dropdown-toggle px-2">
+                            <svg class="service-icon me-1" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                                <path d="M1 1h3v3H1zm5.5 0h3v3h-3zM12 1h3v3h-3zM1 6.5h3v3H1zm5.5 0h3v3h-3zm5.5 0h3v3h-3zM1 12h3v3H1zm5.5 0h3v3h-3zm5.5 0h3v3h-3z"/>
+                            </svg>
+                            Dienste
+                        </summary>
+                        <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Dienste">
+                            <?php foreach ($cards as $card): ?>
+                                <li>
+                                    <a class="dropdown-item d-flex align-items-start gap-2" href="<?= e($card['url']) ?>" target="_blank" rel="noopener noreferrer">
+                                        <?php serviceIcon($card['icon']); ?>
+                                        <span dir="auto"><?= e($card['name']) ?><span class="visually-hidden"> (öffnet in einem neuen Tab)</span></span>
+                                    </a>
+                                </li>
+                            <?php endforeach ?>
+                        </ul>
+                    </details>
+                <?php endif ?>
                 <label class="visually-hidden" for="personal-theme">Darstellung wählen</label>
                 <select class="form-select form-select-sm w-auto" id="personal-theme">
                     <option value="">Portalstandard</option>
@@ -265,16 +311,6 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
     <?php else: ?>
         <h1 class="h3">Deine Anwendungen</h1>
         <p class="text-body-secondary mb-4">Angemeldet als <?= e($user['username']) ?></p>
-        <?php
-        $cards = [];
-        foreach ($links as $key => $link) {
-            [$name, $description] = $apps[$key];
-            $cards[] = ['name' => $name, 'description' => $description, 'url' => $link, 'icon' => $key];
-        }
-        foreach ($services as $service) {
-            $cards[] = $service + ['icon' => 'website'];
-        }
-        ?>
         <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
         <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 row-cols-xl-6 mb-3 g-4">
             <?php foreach ($cards as $card): ?>
@@ -282,15 +318,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     <a class="card portal-service h-100" href="<?= e($card['url']) ?>" target="_blank" rel="noopener noreferrer">
                         <div class="card-body">
                             <h2 class="card-title h5 text-break" dir="auto">
-                                <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <?php if ($card['icon'] === 'stromplaner'): ?>
-                                        <path d="m13 2-9 12h7l-1 8 10-12h-7z"/>
-                                    <?php elseif ($card['icon'] === 'production-cloud'): ?>
-                                        <path d="M7 18a5 5 0 1 1 1.6-9.7 6 6 0 0 1 11.6 2 4 4 0 0 1-1.2 7.7Z"/>
-                                    <?php else: ?>
-                                        <circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>
-                                    <?php endif ?>
-                                </svg>
+                                <?php serviceIcon($card['icon']); ?>
                                 <?= e($card['name']) ?>
                                 <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M14 4h6v6m0-6-9 9m7-1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7"/>

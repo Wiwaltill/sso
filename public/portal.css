@@ -50,3 +50,23 @@ summary { cursor: pointer; }
     color: var(--portal-header-ink);
 }
 .brand-preview [hidden] { display: none; }
+
+.portal-nav-tools { position: relative; }
+.services-menu { position: static; }
+.services-menu > summary { list-style: none; }
+.services-menu > summary::-webkit-details-marker { display: none; }
+.portal-navbar .services-menu > .dropdown-menu {
+    position: absolute;
+    top: 100%;
+    width: min(20rem, calc(100vw - 2rem));
+    max-height: min(22rem, 55vh);
+    overflow-y: auto;
+}
+.services-menu[open] > summary { text-decoration: underline; text-underline-offset: .25em; }
+.services-menu[open] > .dropdown-menu { display: block; }
+.services-menu .dropdown-item { white-space: normal; overflow-wrap: anywhere; }
+.services-menu .dropdown-item .service-icon { flex: none; margin-top: .25em; }
+@media (max-width: 767.98px) {
+    .portal-nav-tools { width: 100%; }
+    .portal-navbar .services-menu > .dropdown-menu { right: auto; left: 0; }
+}
