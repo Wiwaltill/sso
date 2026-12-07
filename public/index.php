@@ -49,8 +49,8 @@ function serviceIcon(string $icon): void
         'website' => 'globe',
         default => $icon,
     };
-    $glyph = serviceIconOptions()[$icon][1] ?? serviceIconOptions()['globe'][1];
-    echo '<span class="service-icon service-font-icon" aria-hidden="true">&#' . $glyph . ';</span>';
+    $name = serviceIconOptions()[$icon][2] ?? 'globe';
+    echo '<i class="bi bi-' . e($name) . ' service-icon" aria-hidden="true"></i>';
 }
 
 function profileName(array $account): string
@@ -442,7 +442,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                 <?php if ($cards): ?>
                     <details class="nav-item dropdown services-menu" data-header-dropdown>
                         <summary class="nav-link dropdown-toggle px-2">
-                            <i class="bi bi-grid service-icon" aria-hidden="true"></i>
+                            <i class="bi bi-grid-3x3-gap-fill service-icon" aria-hidden="true"></i>
                             <span>Dienste</span>
                         </summary>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Dienste">

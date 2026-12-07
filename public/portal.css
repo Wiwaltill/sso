@@ -40,7 +40,6 @@ body { background: var(--bs-tertiary-bg); }
 .portal-service .card-title { display: flex; align-items: baseline; gap: .5em; }
 .portal-service-title { min-width: 0; overflow-wrap: anywhere; }
 .portal-service .card-title > .service-icon { flex: none; }
-.portal-service .card-title > .service-font-icon { width: 1.25em; text-align: center; }
 .portal-service:hover { border-color: var(--portal-primary); }
 .portal-service:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
 .service-icon { width: 1em; height: 1em; vertical-align: -.1em; }
