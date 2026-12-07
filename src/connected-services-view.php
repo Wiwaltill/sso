@@ -47,10 +47,10 @@
                             </label>
                         </details>
                         <div class="d-flex flex-wrap gap-2">
-                            <button class="btn btn-primary" name="action" value="client_save"><i class="bi bi-<?= $service ? 'floppy' : 'plus-lg' ?> service-icon me-1" aria-hidden="true"></i><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
+                            <button class="btn btn-primary" name="action" value="client_save"><i class="bi bi-<?= $service ? 'floppy-fill' : 'plus-lg' ?> service-icon me-1" aria-hidden="true"></i><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
                             <?php if ($service): ?>
-                                <button class="btn btn-outline-secondary" name="action" value="client_rotate" formnovalidate data-rotate-service><i class="bi bi-key service-icon me-1" aria-hidden="true"></i>Schlüssel ersetzen</button>
-                                <button class="btn btn-outline-danger" name="action" value="client_delete" formnovalidate data-remove-service><i class="bi bi-trash service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
+                                <button class="btn btn-outline-secondary" name="action" value="client_rotate" formnovalidate data-rotate-service><i class="bi bi-key-fill service-icon me-1" aria-hidden="true"></i>Schlüssel ersetzen</button>
+                                <button class="btn btn-outline-danger" name="action" value="client_delete" formnovalidate data-remove-service><i class="bi bi-trash-fill service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
                             <?php endif ?>
                         </div>
                     </form>

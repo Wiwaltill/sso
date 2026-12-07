@@ -103,6 +103,7 @@ $fields = [
 <title>Produktionsportal einrichten</title>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
 <link rel="stylesheet" href="portal.css">
 </head>
 <body>
@@ -133,7 +134,7 @@ $fields = [
                         </label>
                     <?php endforeach ?>
                     <label class="form-label mb-0">Administrator-Passwort<input class="form-control" type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="72"></label>
-                    <button class="btn btn-primary align-self-start" type="submit">Portal speichern und öffnen</button>
+                    <button class="btn btn-primary align-self-start" type="submit"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Portal speichern und öffnen</button>
                 </fieldset>
             </form>
         </div></div></section>

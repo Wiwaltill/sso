@@ -2,7 +2,7 @@
 <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
     <h1 class="h3 mb-0">Mein Profil</h1>
     <button class="btn btn-outline-primary" type="button" data-open-dialog="password-dialog">
-        <i class="bi bi-key service-icon" aria-hidden="true"></i>
+        <i class="bi bi-key-fill service-icon" aria-hidden="true"></i>
         Passwort ändern
     </button>
 </div>
@@ -15,7 +15,7 @@
                 <div>
                     <?php profileAvatar($user, true); ?>
                     <?php if (!empty($user['avatar_type'])): ?>
-                        <button class="btn btn-sm btn-link text-danger d-block px-0 mt-1" type="submit" form="remove-avatar-form">Bild löschen</button>
+                        <button class="btn btn-sm btn-link text-danger d-block px-0 mt-1" type="submit" form="remove-avatar-form"><i class="bi bi-trash-fill service-icon me-1" aria-hidden="true"></i>Bild löschen</button>
                     <?php endif ?>
                 </div>
                 <label class="form-label mb-0">Neues Profilbild
@@ -34,7 +34,7 @@
             <label class="form-label mb-0">Benutzername
                 <input class="form-control" value="<?= e($user['username']) ?>" autocomplete="username" readonly>
             </label>
-            <button class="btn btn-primary align-self-start">Profil speichern</button>
+            <button class="btn btn-primary align-self-start"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Profil speichern</button>
         </form>
     </div>
 </section>
@@ -62,6 +62,6 @@
         <label class="form-label mb-0">Neues Passwort wiederholen
             <input class="form-control" type="password" name="new_password_repeat" minlength="12" maxlength="72" autocomplete="new-password" required>
         </label>
-        <button class="btn btn-primary align-self-end">Passwort speichern</button>
+        <button class="btn btn-primary align-self-end"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Passwort speichern</button>
     </form>
 </dialog>

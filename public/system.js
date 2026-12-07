@@ -97,7 +97,7 @@ for (const field of brandForm.querySelectorAll('[data-color-field]')) {
             line.className = readable ? 'text-body-secondary' : 'text-warning-emphasis';
             line.textContent = `${name}: ${ratio.toFixed(2).replace('.', ',')}:1 – ${readable ? 'gut lesbar' : 'geringer Kontrast'}`;
             const symbol = document.createElement('i');
-            symbol.className = `bi ${readable ? 'bi-check-circle' : 'bi-exclamation-triangle'} me-1`;
+            symbol.className = `bi ${readable ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-1`;
             symbol.setAttribute('aria-hidden', 'true');
             line.prepend(symbol);
             status.append(line);

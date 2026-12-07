@@ -499,7 +499,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     <label class="form-label mb-0">Benutzername<input class="form-control" name="username" autocomplete="username" maxlength="64" required></label>
                     <label class="form-label mb-0">Passwort<input class="form-control" type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
                     <label class="form-check"><input class="form-check-input" type="checkbox" name="remember" value="1"><span class="form-check-label">Angemeldet bleiben (30 Tage)</span></label>
-                    <button class="btn btn-primary align-self-start" type="submit" name="action" value="login">Anmelden</button>
+                    <button class="btn btn-primary align-self-start" type="submit" name="action" value="login"><i class="bi bi-box-arrow-in-right service-icon me-1" aria-hidden="true"></i>Anmelden</button>
                 </form>
             </div>
         </section>
