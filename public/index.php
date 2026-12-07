@@ -529,7 +529,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                         <div class="card-body">
                             <h2 class="card-title h5 text-break" dir="auto">
                                 <?php serviceIcon($card['icon']); ?>
-                                <?= e($card['name']) ?>
+                                <span class="portal-service-title"><?= e($card['name']) ?></span>
                                 <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M14 4h6v6m0-6-9 9m7-1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7"/>
                                 </svg>
