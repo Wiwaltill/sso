@@ -510,7 +510,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <?php require dirname(__DIR__) . '/src/profile-view.php'; ?>
     <?php else: ?>
         <h1 class="h3">Deine Anwendungen</h1>
-        <p class="portal-account mb-4">Angemeldet als <?= e($user['username']) ?></p>
+        <p class="portal-account mb-4">Hallo <?= e(profileName($user)) ?>!</p>
         <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
         <?php if ($unassignedClients): ?>
             <aside class="alert alert-info">
@@ -522,7 +522,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                 </ul>
             </aside>
         <?php endif ?>
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-md-4 row-cols-xl-6 mb-3 g-4">
+        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 mb-3 g-4">
             <?php foreach ($cards as $card): ?>
                 <div class="col">
                     <a class="card portal-service h-100" href="<?= e($card['url']) ?>" target="_blank" rel="noopener noreferrer">
