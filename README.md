@@ -55,3 +55,11 @@ Teste in einem privaten Browserfenster den Login am Portal und die freigegebene 
 ## Von einer Auth0-Konfiguration wechseln
 
 Sichere die alte private `config.local.php` und verschiebe sie aus dem Portalverzeichnis, bevor du den neuen Assistenten startest. Lege deine Portalkonten lokal an und ersetze die bisherigen App-Konfigurationen durch Kopien der neuen Vorlage. Wenn die Apps bereits mit den früheren Patches eingerichtet wurden, ändere in beiden App-Einstiegspunkten den Include von `/src/oidc.php` auf `/src/local.php`. Ordne anschließend die neuen numerischen Portal-IDs den vorhandenen App-Konten zu.
+
+## Anmeldung und Sitzungsablauf
+
+Mit **Angemeldet bleiben (30 Tage)** bleibt die Anmeldung in diesem Browser auch nach einem Browserneustart erhalten. Das Portal speichert dafür einen zufälligen Token in einem Secure-/HttpOnly-/SameSite-Cookie und nur dessen Hash mit Ablaufzeit und Passwortbindung in der privaten SQLite-Datenbank. Ohne diese Auswahl endet die Portalsitzung weiterhin nach 30 Minuten. Abmelden widerruft den Token dieses Browsers; Passwortänderungen machen bestehende Tokens ungültig. Bei Deaktivierung über Team werden die dauerhaften Anmeldungen des Kontos entfernt. Bestehende Installationen erhalten die zusätzliche Tabelle automatisch.
+
+Nach einem Sitzungsablauf zeigt eine angeforderte Portalseite die Anmeldung. Nach erfolgreicher Anmeldung wird dieselbe Seite mit ihrer Auswahl und dem Abschnitt (z. B. `?page=system#design`) geöffnet. Nicht gespeicherte Formulare werden nicht automatisch erneut abgeschickt. Für Unterseiten in gekoppelten Anwendungen muss die jeweilige Anwendung ihr eigenes Rücksprungziel beim Start des SSO-Logins in ihrer Sitzung erhalten; der API-Vertrag bleibt unverändert.
+
+Authentifizierungs-Regressionsprüfungen: `php tests/auth.php` (PHP 8.2+ mit PDO SQLite).
