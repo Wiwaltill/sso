@@ -442,8 +442,8 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                 <?php if ($cards): ?>
                     <details class="nav-item dropdown services-menu" data-header-dropdown>
                         <summary class="nav-link dropdown-toggle px-2">
-                            <i class="bi bi-grid-3x3-gap service-icon" aria-hidden="true"></i>
-                            Dienste
+                            <i class="bi bi-grid service-icon" aria-hidden="true"></i>
+                            <span>Dienste</span>
                         </summary>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Dienste">
                             <?php foreach ($cards as $card): ?>
