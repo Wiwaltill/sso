@@ -429,13 +429,15 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                         <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg>
                         <span>Team</span>
                     </a>
-                    <a class="nav-link <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>
+                <?php endif ?>
+            </div>
+            <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
+                <?php if (!empty($user['admin'])): ?>
+                    <a class="nav-link px-2 <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>
                         <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 3-.8 2.4-2 .9-2.3-.9-1.6 2.8 1.7 1.8v2.3L3.3 14l1.6 2.8 2.3-.8 2 .9.8 2.4h3.2l.8-2.4 2-.9 2.3.8 1.6-2.8-1.7-1.7V10l1.7-1.8-1.6-2.8-2.3.9-2-.9-.8-2.4z"/><circle cx="11.6" cy="11.2" r="2.7"/></svg>
                         <span>System</span>
                     </a>
                 <?php endif ?>
-            </div>
-            <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
                 <?php if ($cards): ?>
                     <details class="nav-item dropdown services-menu" data-header-dropdown>
                         <summary class="nav-link dropdown-toggle px-2">
