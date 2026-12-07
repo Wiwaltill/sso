@@ -2,6 +2,10 @@
 
 Selbst gehostete Browser-Anmeldung für Production Cloud. Jeder Betreiber installiert seine eigene Portalinstanz. Das Portal speichert Konten, Passwort-Hashes und App-Freigaben in einer privaten SQLite-Datei. Die Rollen und Produktionsdaten bleiben in den jeweiligen Apps.
 
+## Integration weiterer Anwendungen
+
+Der [Integrationsleitfaden](integrations/README.md) beschreibt Einrichtung, Anmeldung, Kontozuordnung, Branding und Abnahme neuer Apps. Der [API-Vertrag v1](integrations/portal-api-v1.md) ist die verbindliche Schnittstellenreferenz. Neue HTTPS-API-Dienste benötigen keine gemeinsamen Serverpfade oder direkten Datenbankzugriff. Die folgenden lokalen Adapterhinweise betreffen die ältere Production-Cloud-Anbindung.
+
 ## Voraussetzungen
 
 - PHP 8.2 oder neuer mit PDO SQLite und SQLite ab 3.35.
