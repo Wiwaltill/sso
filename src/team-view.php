@@ -20,7 +20,7 @@
                 <?php if (!$account['admin']): ?>
                     <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'active', 'production-cloud'])); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
-                            data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>">Bearbeiten</button>
+                            data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
                     <a class="btn btn-sm btn-outline-primary" href="?page=profile">Mein Profil</a>
                 <?php endif ?>
@@ -58,7 +58,7 @@
                                 </label>
                             <?php endforeach ?>
                         </fieldset>
-                        <button class="btn btn-primary align-self-start" type="submit">Freigaben speichern</button>
+                        <button class="btn btn-primary align-self-start" type="submit"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Freigaben speichern</button>
                     </form>
                 </details>
             <?php endforeach ?>
@@ -91,6 +91,6 @@
                 <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($ssoServices[$key]['name'] ?? $name) ?></label>
             <?php endforeach ?>
         </fieldset>
-        <button class="btn btn-primary align-self-start" data-account-save>Konto anlegen</button>
+        <button class="btn btn-primary align-self-start" data-account-save><i class="bi bi-person-plus-fill service-icon me-1" aria-hidden="true"></i><span data-account-save-label>Konto anlegen</span></button>
     </form>
 </dialog>

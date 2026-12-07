@@ -1,8 +1,8 @@
 <?php declare(strict_types=1); ?>
 <h1 class="h3">System</h1>
 <nav class="d-flex flex-wrap gap-2 my-3" aria-label="Systembereiche">
-    <a class="btn btn-sm btn-outline-secondary" href="#design"><i class="bi bi-palette service-icon me-1" aria-hidden="true"></i>Corporate Design</a>
-    <a class="btn btn-sm btn-outline-secondary" href="#services"><i class="bi bi-grid-3x3-gap service-icon me-1" aria-hidden="true"></i>Dienste</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#design"><i class="bi bi-palette-fill service-icon me-1" aria-hidden="true"></i>Corporate Design</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#services"><i class="bi bi-grid-3x3-gap-fill service-icon me-1" aria-hidden="true"></i>Dienste</a>
     <a class="btn btn-sm btn-outline-secondary" href="#connected-services"><i class="bi bi-link-45deg service-icon me-1" aria-hidden="true"></i>Dienste koppeln</a>
 </nav>
 
@@ -81,7 +81,7 @@
                     <span class="btn btn-primary btn-sm">Beispielbutton</span>
                 </div>
             </div>
-            <button class="btn btn-primary align-self-start" name="action" value="design"><i class="bi bi-floppy service-icon me-1" aria-hidden="true"></i>Design speichern</button>
+            <button class="btn btn-primary align-self-start" name="action" value="design"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Design speichern</button>
         </form>
     </div>
 </section>
@@ -110,8 +110,8 @@
                         <?php require __DIR__ . '/service-fields.php'; ?>
                         <div class="small text-body-secondary text-break">SSO-Rücksprungadresse · <?= e($callback) ?></div>
                         <div class="d-flex gap-2 flex-wrap">
-                            <button class="btn btn-primary" name="action" value="sso_service"><i class="bi bi-floppy service-icon me-1" aria-hidden="true"></i>Dienst speichern</button>
-                            <button class="btn btn-outline-danger" name="action" value="sso_remove" formnovalidate data-remove-service><i class="bi bi-trash service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
+                            <button class="btn btn-primary" name="action" value="sso_service"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Dienst speichern</button>
+                            <button class="btn btn-outline-danger" name="action" value="sso_remove" formnovalidate data-remove-service><i class="bi bi-trash-fill service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
                         </div>
                     </form>
                 </details>
@@ -135,9 +135,9 @@
                         <?php if ($service): ?><input type="hidden" name="id" value="<?= (int) $service['id'] ?>"><?php endif ?>
                         <?php require __DIR__ . '/service-fields.php'; ?>
                         <div class="d-flex gap-2 flex-wrap">
-                            <button class="btn btn-primary" name="action" value="service"><i class="bi bi-floppy service-icon me-1" aria-hidden="true"></i>Dienst speichern</button>
+                            <button class="btn btn-primary" name="action" value="service"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Dienst speichern</button>
                             <?php if ($service): ?>
-                                <button class="btn btn-outline-danger" name="action" value="service_delete" formnovalidate data-remove-service><i class="bi bi-trash service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
+                                <button class="btn btn-outline-danger" name="action" value="service_delete" formnovalidate data-remove-service><i class="bi bi-trash-fill service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
                             <?php endif ?>
                         </div>
                     </form>

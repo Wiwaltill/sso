@@ -17,7 +17,7 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             }
             dialog.querySelector('h2').textContent = account ? 'Teamkonto bearbeiten' : 'Konto anlegen';
             dialog.querySelector('[data-account-password-label]').textContent = account ? 'Neues Passwort (optional)' : 'Passwort';
-            dialog.querySelector('[data-account-save]').textContent = account ? 'Änderungen speichern' : 'Konto anlegen';
+            dialog.querySelector('[data-account-save-label]').textContent = account ? 'Änderungen speichern' : 'Konto anlegen';
         }
         dialog.showModal();
     });
