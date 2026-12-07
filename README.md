@@ -41,7 +41,7 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 ## 3. Portal als Administrator verwalten
 
 - **System → Corporate Design** verwaltet Firmenname, Logo, Hauptfarbe, Headerfarbe und die Standarddarstellung. Die Vorschau zeigt Änderungen vor dem Speichern. Angemeldete Benutzer können im Header eine eigene Darstellung für ihren Browser wählen.
-- **System → Dienste** verwaltet Namen, Beschreibungen und Startadressen der SSO-Anwendungen. Entfernte Dienste verschwinden aus dem Portal. Pro Dienst kann ein Font-Awesome-Symbol gewählt werden. Production Cloud verwendet die Rücksprungadresse aus der privaten `config.local.php`. Zusätzliche HTTPS-Dienste lassen sich hier für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
+- **System → Dienste** verwaltet Namen, Beschreibungen und Startadressen der SSO-Anwendungen. Entfernte Dienste verschwinden aus dem Portal. Pro Dienst kann ein Bootstrap-Icon gewählt werden. Production Cloud verwendet die Rücksprungadresse aus der privaten `config.local.php`. Zusätzliche HTTPS-Dienste lassen sich hier für alle angemeldeten Benutzer hinzufügen, bearbeiten und entfernen. Ein Dienst braucht eine eigene SSO-Integration, damit er die Portalanmeldung verwenden kann.
 - **Team** verwaltet Benutzer und ihre SSO-Freigaben. Unter **Profil** können angemeldete Benutzer ihren Namen und ihr Profilbild bearbeiten und ihr Passwort ändern.
 
 Beim Update einer bestehenden Installation genügen die aktualisierten Portaldateien. Beim nächsten Aufruf legt das Portal die Tabellen für Design, Logo und Dienste in der vorhandenen `portal.sqlite` an. Bootstrap wird lokal ausgeliefert.
@@ -63,3 +63,5 @@ Mit **Angemeldet bleiben (30 Tage)** bleibt die Anmeldung in diesem Browser auch
 Nach einem Sitzungsablauf zeigt eine angeforderte Portalseite die Anmeldung. Nach erfolgreicher Anmeldung wird dieselbe Seite mit ihrer Auswahl und dem Abschnitt (z. B. `?page=system#design`) geöffnet. Nicht gespeicherte Formulare werden nicht automatisch erneut abgeschickt. Für Unterseiten in gekoppelten Anwendungen muss die jeweilige Anwendung ihr eigenes Rücksprungziel beim Start des SSO-Logins in ihrer Sitzung erhalten; der API-Vertrag bleibt unverändert.
 
 Authentifizierungs-Regressionsprüfungen: `php tests/auth.php` (PHP 8.2+ mit PDO SQLite).
+
+Alle Oberflächensymbole stammen aus lokal ausgelieferten Bootstrap Icons (1.11.3). Bestehende Dienstsymbol-Kennungen bleiben erhalten und werden auf passende Bootstrap-Glyphen abgebildet.

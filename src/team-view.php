@@ -1,7 +1,7 @@
 <?php declare(strict_types=1); ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Team</h1>
-    <button class="btn btn-primary" type="button" data-open-dialog="team-dialog">＋ Konto</button>
+    <button class="btn btn-primary" type="button" data-open-dialog="team-dialog"><i class="bi bi-plus-lg service-icon me-1" aria-hidden="true"></i>Konto</button>
 </div>
 <div class="vstack gap-2">
     <?php foreach ($accounts as $account): ?>

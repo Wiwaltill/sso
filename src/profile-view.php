@@ -2,7 +2,7 @@
 <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
     <h1 class="h3 mb-0">Mein Profil</h1>
     <button class="btn btn-outline-primary" type="button" data-open-dialog="password-dialog">
-        <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="7" cy="8" r="4"/><path d="m10 11 10 10m-3-3 3-3"/></svg>
+        <i class="bi bi-key service-icon" aria-hidden="true"></i>
         Passwort ändern
     </button>
 </div>

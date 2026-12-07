@@ -400,6 +400,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <?php if ($showProfile || $showTeam): ?><script src="account-ui.js" defer></script><?php endif ?>
 <?php if ($user): ?><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
+<link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
 <link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">
 <style nonce="<?= e($styleNonce) ?>">
 :root {
@@ -421,12 +422,12 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <?php if ($user): ?>
             <div class="navbar-nav me-auto">
                 <a class="nav-link <?= $page === 'home' ? 'active' : '' ?>" href="index.php" <?= $page === 'home' ? 'aria-current="page"' : '' ?>>
-                    <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v12h5v-6h4v6h5V9"/></svg>
+                    <i class="bi bi-house service-icon" aria-hidden="true"></i>
                     <span>Übersicht</span>
                 </a>
                 <?php if (!empty($user['admin'])): ?>
                     <a class="nav-link <?= $showTeam ? 'active' : '' ?>" href="?page=team" <?= $showTeam ? 'aria-current="page"' : '' ?>>
-                        <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="7" r="3"/><path d="M3 20v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 3a5 5 0 0 1 3 4v3"/></svg>
+                        <i class="bi bi-person-gear service-icon" aria-hidden="true"></i>
                         <span>Team</span>
                     </a>
                 <?php endif ?>
@@ -434,19 +435,14 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
             <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
                 <?php if (!empty($user['admin'])): ?>
                     <a class="nav-link px-2 <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>
-                        <svg fill="currentColor" class="service-icon" aria-hidden="true" viewBox="0 0 16 16">
-  <path d="M8 4.754a3.246 3.246 0 1 0 0 6.492 3.246 3.246 0 0 0 0-6.492M5.754 8a2.246 2.246 0 1 1 4.492 0 2.246 2.246 0 0 1-4.492 0"/>
-  <path d="M9.796 1.343c-.527-1.79-3.065-1.79-3.592 0l-.094.319a.873.873 0 0 1-1.255.52l-.292-.16c-1.64-.892-3.433.902-2.54 2.541l.159.292a.873.873 0 0 1-.52 1.255l-.319.094c-1.79.527-1.79 3.065 0 3.592l.319.094a.873.873 0 0 1 .52 1.255l-.16.292c-.892 1.64.901 3.434 2.541 2.54l.292-.159a.873.873 0 0 1 1.255.52l.094.319c.527 1.79 3.065 1.79 3.592 0l.094-.319a.873.873 0 0 1 1.255-.52l.292.16c1.64.893 3.434-.902 2.54-2.541l-.159-.292a.873.873 0 0 1 .52-1.255l.319-.094c1.79-.527 1.79-3.065 0-3.592l-.319-.094a.873.873 0 0 1-.52-1.255l.16-.292c.893-1.64-.902-3.433-2.541-2.54l-.292.159a.873.873 0 0 1-1.255-.52zm-2.633.283c.246-.835 1.428-.835 1.674 0l.094.319a1.873 1.873 0 0 0 2.693 1.115l.291-.16c.764-.415 1.6.42 1.184 1.185l-.159.292a1.873 1.873 0 0 0 1.116 2.692l.318.094c.835.246.835 1.428 0 1.674l-.319.094a1.873 1.873 0 0 0-1.115 2.693l.16.291c.415.764-.42 1.6-1.185 1.184l-.291-.159a1.873 1.873 0 0 0-2.693 1.116l-.094.318c-.246.835-1.428.835-1.674 0l-.094-.319a1.873 1.873 0 0 0-2.692-1.115l-.292.16c-.764.415-1.6-.42-1.184-1.185l.159-.291A1.873 1.873 0 0 0 1.945 8.93l-.319-.094c-.835-.246-.835-1.428 0-1.674l.319-.094A1.873 1.873 0 0 0 3.06 4.377l-.16-.292c-.415-.764.42-1.6 1.185-1.184l.292.159a1.873 1.873 0 0 0 2.692-1.115z"/>
-</svg>
+                        <i class="bi bi-gear service-icon" aria-hidden="true"></i>
                         <span>System</span>
                     </a>
                 <?php endif ?>
                 <?php if ($cards): ?>
                     <details class="nav-item dropdown services-menu" data-header-dropdown>
                         <summary class="nav-link dropdown-toggle px-2">
-                            <svg class="service-icon me-1" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                                <path d="M1 1h3v3H1zm5.5 0h3v3h-3zM12 1h3v3h-3zM1 6.5h3v3H1zm5.5 0h3v3h-3zm5.5 0h3v3h-3zM1 12h3v3H1zm5.5 0h3v3h-3zm5.5 0h3v3h-3z"/>
-                            </svg>
+                            <i class="bi bi-grid-3x3-gap service-icon" aria-hidden="true"></i>
                             Dienste
                         </summary>
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Dienste">
@@ -482,7 +478,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                 <form method="post" action="index.php">
                     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                     <button class="nav-link px-2" name="action" value="logout" type="submit" aria-label="Abmelden" title="Abmelden">
-                        <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17v3H4V4h6v3m4 1 4 4-4 4m4-4H8"/></svg>
+                        <i class="bi bi-box-arrow-right service-icon" aria-hidden="true"></i>
                     </button>
                 </form>
             </div>
@@ -535,9 +531,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                             <h2 class="card-title h5 text-break" dir="auto">
                                 <?php serviceIcon($card['icon']); ?>
                                 <span class="portal-service-title"><?= e($card['name']) ?></span>
-                                <svg class="service-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M14 4h6v6m0-6-9 9m7-1v7a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h7"/>
-                                </svg>
+                                <i class="bi bi-box-arrow-up-right service-icon" aria-hidden="true"></i>
                                 <span class="visually-hidden">(öffnet in einem neuen Tab)</span>
                             </h2>
                             <?php if ($card['description'] !== ''): ?>
