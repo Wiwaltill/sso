@@ -4,7 +4,10 @@ declare(strict_types=1);
 use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 use function ProductionPortal\{initializeConnectedServices, connectedServices, saveConnectedService, saveConnectedServiceAccess, changeConnectedServiceKey, connectedServiceCallback, issueConnectedGrant, connectedApi};
 
+use function ProductionPortal\{initializeRememberedLogins, rememberedAccount, rememberLogin, forgetRememberedLogin, loginReturnTarget};
+
 require dirname(__DIR__) . '/src/local.php';
+require dirname(__DIR__) . '/src/auth.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
 require dirname(__DIR__) . '/src/connected-services.php';
@@ -96,12 +99,19 @@ try {
         throw new DomainException('Die Konfiguration stammt aus einer älteren Installation. Siehe README zur Umstellung.', 503);
     }
     $db = portalDb(dirname(__DIR__));
+    initializeRememberedLogins($db);
     if (($_SESSION['expires'] ?? 0) > time()) {
         $user = portalUser($db, $_SESSION['user_id']);
         if (!$user || !hash_equals($_SESSION['credential'] ?? '', hash('sha256', $user['password']))) {
             unset($_SESSION['user_id'], $_SESSION['expires'], $_SESSION['credential']);
             $user = null;
         }
+    }
+    if (!$user && ($user = rememberedAccount($db))) {
+        session_regenerate_id(true);
+        $_SESSION['user_id'] = (int) $user['id'];
+        $_SESSION['expires'] = time() + 1800;
+        $_SESSION['credential'] = hash('sha256', $user['password']);
     }
     if ($user) {
         initializeProfiles($db);
@@ -135,20 +145,21 @@ try {
         }
         $_SESSION['request'] = [$app, $_GET['state'], $_GET['challenge'], time() + 600];
     }
-    if (in_array($page, ['system', 'team'], true) && empty($user['admin'])) {
+    if (in_array($page, ['system', 'team'], true) && $user && empty($user['admin'])) {
         throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
     }
-    if (in_array($page, ['system', 'team'], true)) {
+    if ($user && in_array($page, ['system', 'team'], true)) {
         $managedClients = connectedServices($db, (int) $user['id'], true);
     }
-    if ($page === 'team') {
+    if ($user && $page === 'team') {
         $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
             first_name, last_name, avatar_type FROM users LEFT JOIN portal_profiles ON user_id = users.id
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+        && ($user || in_array($_POST['action'] ?? '', ['login', 'logout'], true))) {
         $csrf = $_POST['csrf'] ?? null;
         if (!validToken($csrf) || !hash_equals($_SESSION['csrf'], $csrf)) {
             throw new DomainException('Bitte lade das Portal neu und versuche es erneut.', 403);
@@ -156,6 +167,7 @@ try {
         $action = $_POST['action'] ?? '';
         $destination = 'index.php';
         if ($action === 'logout') {
+            forgetRememberedLogin($db);
             $_SESSION = [];
             session_regenerate_id(true);
         } elseif ($action === 'login') {
@@ -184,6 +196,12 @@ try {
             $_SESSION['expires'] = time() + 1800;
             $_SESSION['credential'] = hash('sha256', $account['password']);
             $_SESSION['csrf'] = token();
+            if (($_POST['remember'] ?? '') === '1') {
+                rememberLogin($db, $account);
+            } else {
+                forgetRememberedLogin($db);
+            }
+            $destination = loginReturnTarget($_POST['return_to'] ?? null);
         } elseif ($action === 'profile' && $user) {
             saveProfile($db, (int) $user['id'], $_POST, $_FILES['avatar'] ?? []);
             $_SESSION['notice'] = 'Profil gespeichert.';
@@ -195,6 +213,8 @@ try {
             $destination .= '?page=profile';
         } elseif ($action === 'password' && $user) {
             $hash = changeProfilePassword($db, $user, $_POST);
+            $db->prepare('DELETE FROM portal_remembered_logins WHERE user_id = ?')->execute([$user['id']]);
+            forgetRememberedLogin($db);
             session_regenerate_id(true);
             $_SESSION['credential'] = hash('sha256', $hash);
             $_SESSION['csrf'] = token();
@@ -270,6 +290,9 @@ try {
                 if ($stmt->rowCount() === 0) {
                     throw new InvalidArgumentException('Der Benutzername ist bereits vergeben.');
                 }
+            }
+            if (isset($id) && !$active) {
+                $db->prepare('DELETE FROM portal_remembered_logins WHERE user_id = ?')->execute([$id]);
             }
             $profileId = isset($_POST['id']) ? $id : (int) $db->lastInsertId();
             saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));
@@ -468,10 +491,13 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         <section class="card shadow-sm mx-auto portal-login">
             <div class="card-body p-4">
                 <h1 class="h4 mb-3">Anmelden</h1>
+                <script src="login-return.js" defer></script>
                 <form method="post" action="index.php" class="vstack gap-3">
                     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                    <input type="hidden" name="return_to" id="login-return" value="<?= e(loginReturnTarget($_POST['return_to'] ?? ('index.php' . (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '')))) ?>">
                     <label class="form-label mb-0">Benutzername<input class="form-control" name="username" autocomplete="username" maxlength="64" required></label>
                     <label class="form-label mb-0">Passwort<input class="form-control" type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
+                    <label class="form-check"><input class="form-check-input" type="checkbox" name="remember" value="1"><span class="form-check-label">Angemeldet bleiben (30 Tage)</span></label>
                     <button class="btn btn-primary align-self-start" type="submit" name="action" value="login">Anmelden</button>
                 </form>
             </div>
