@@ -29,7 +29,7 @@ if (!isset($icons[$selected])) {
         <span class="service-font-icon" data-icon-preview aria-hidden="true">&#<?= $icons[$selected][1] ?>;</span>
         <span>Dienstsymbol</span>
         <span class="text-body-secondary ms-auto" data-icon-label><?= e($icons[$selected][0]) ?></span>
-        <svg class="service-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+        <i class="bi bi-chevron-down service-icon" aria-hidden="true"></i>
     </summary>
     <fieldset class="service-icon-grid border rounded p-2 mt-2">
         <legend class="visually-hidden">Dienstsymbol auswählen</legend>

@@ -95,7 +95,11 @@ for (const field of brandForm.querySelectorAll('[data-color-field]')) {
             const readable = ratio >= 4.5;
             const line = document.createElement('div');
             line.className = readable ? 'text-body-secondary' : 'text-warning-emphasis';
-            line.textContent = `${readable ? '✓' : '⚠'} ${name}: ${ratio.toFixed(2).replace('.', ',')}:1 – ${readable ? 'gut lesbar' : 'geringer Kontrast'}`;
+            line.textContent = `${name}: ${ratio.toFixed(2).replace('.', ',')}:1 – ${readable ? 'gut lesbar' : 'geringer Kontrast'}`;
+            const symbol = document.createElement('i');
+            symbol.className = `bi ${readable ? 'bi-check-circle' : 'bi-exclamation-triangle'} me-1`;
+            symbol.setAttribute('aria-hidden', 'true');
+            line.prepend(symbol);
             status.append(line);
         }
         if (results.some(([, ratio]) => ratio < 4.5)) {

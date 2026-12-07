@@ -203,18 +203,12 @@ summary { cursor: pointer; }
     --bs-btn-active-border-color: var(--portal-primary);
 }
 
-@font-face {
-    font-family: "Portal Service Icons";
-    src: url("assets/fontawesome/fa-solid-900.woff2") format("woff2");
-    font-style: normal;
-    font-weight: 900;
-    font-display: block;
-}
+
 .service-font-icon {
     display: inline-block;
-    font-family: "Portal Service Icons";
+    font-family: "bootstrap-icons";
     font-style: normal;
-    font-weight: 900;
+    font-weight: normal;
     text-align: center;
 }
 
@@ -225,7 +219,7 @@ summary { cursor: pointer; }
     list-style: none;
 }
 .service-icon-picker > summary::-webkit-details-marker { display: none; }
-.service-icon-picker[open] > summary svg { transform: rotate(180deg); }
+.service-icon-picker[open] > summary .bi-chevron-down { transform: rotate(180deg); }
 .service-icon-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
@@ -257,3 +251,5 @@ summary { cursor: pointer; }
     outline: 2px solid currentColor;
     outline-offset: 2px;
 }
+
+.bi.service-icon { display: inline-block; flex-shrink: 0; line-height: 1; }
