@@ -439,7 +439,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e(match (true) { $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . $title) ?></title>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
-<?php if ($showProfile || $showTeam): ?><script src="account-ui.js" defer></script><?php endif ?>
+<?php if ($showProfile || $showTeam): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
 <?php if ($user): ?><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
