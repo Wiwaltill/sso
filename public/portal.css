@@ -253,3 +253,55 @@ summary { cursor: pointer; }
 }
 
 .bi.service-icon { display: inline-block; flex-shrink: 0; line-height: 1; }
+
+/* Motion is optional; the unanimated interface is the default fallback. */
+@media (prefers-reduced-motion: no-preference) {
+    main > :not(dialog):not(script) { animation: portal-content-in 240ms ease-out; }
+    .portal-service {
+        transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+    }
+    .btn {
+        transition: transform 140ms ease, box-shadow 140ms ease,
+            background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .portal-navbar .nav-link, .dropdown-item {
+        transition: background-color 140ms ease, color 140ms ease;
+    }
+    .service-icon-tile, .brand-swatch {
+        transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+    }
+    .services-menu[open] > .dropdown-menu,
+    .service-icon-picker[open] > .service-icon-grid {
+        animation: portal-menu-in 160ms ease-out;
+    }
+    .service-icon-picker > summary .bi-chevron-down { transition: transform 160ms ease; }
+    .account-dialog[open] { animation: portal-dialog-in 200ms ease-out; }
+    .account-drawer[open] { animation-name: portal-drawer-in; }
+    .account-dialog[open]::backdrop { animation: portal-backdrop-in 200ms ease-out; }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    .portal-service:hover { transform: translateY(-4px); box-shadow: var(--bs-box-shadow); }
+    .btn:not(:disabled):not(.disabled):hover { transform: translateY(-1px); }
+    .btn:not(:disabled):not(.disabled):active { transform: translateY(0); }
+    .service-icon-option:hover .service-icon-tile, .brand-swatch:hover { transform: translateY(-2px); }
+}
+@keyframes portal-content-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes portal-menu-in {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+@keyframes portal-dialog-in {
+    from { opacity: 0; transform: translateY(10px) scale(.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes portal-drawer-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: translateX(0); }
+}
+@keyframes portal-backdrop-in {
+    from { background: rgb(0 0 0 / 0%); }
+    to { background: rgb(0 0 0 / 50%); }
+}
