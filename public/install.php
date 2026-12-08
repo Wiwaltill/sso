@@ -104,7 +104,7 @@ $fields = [
 <script src="theme.js"></script>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
-<link rel="stylesheet" href="portal.css">
+<link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">
 </head>
 <body>
 <header class="navbar sticky-top shadow-sm portal-navbar"><div class="container portal-container"><span class="navbar-brand">Produktionsportal</span></div></header>
