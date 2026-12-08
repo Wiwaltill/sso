@@ -34,6 +34,12 @@
             <label class="form-label mb-0">Benutzername
                 <input class="form-control" value="<?= e($user['username']) ?>" autocomplete="username" readonly>
             </label>
+            <label class="form-label mb-0">E-Mail für die Passwortzurücksetzung
+                <input class="form-control" type="email" name="email" maxlength="254" autocomplete="email" value="<?= e($user['email'] ?? '') ?>">
+            </label>
+            <label class="form-label mb-0">Aktuelles Passwort (nur bei Änderung der E-Mail-Adresse)
+                <input class="form-control" type="password" name="email_password" autocomplete="current-password" maxlength="72">
+            </label>
             <button class="btn btn-primary align-self-start"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Profil speichern</button>
         </form>
     </div>

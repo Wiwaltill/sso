@@ -13,14 +13,21 @@
                         <strong><?= e(profileName($account)) ?></strong>
                         <?php if (!$account['active']): ?><span class="badge text-bg-secondary">Inaktiv</span><?php endif ?>
                         <div class="text-body-secondary small">
-                            <?= e($account['username']) ?> · ID <?= (int) $account['id'] ?> · <?= $account['admin'] ? 'Administrator' : 'Teammitglied' ?>
+                            <?= e($account['username']) ?><?= $account['email'] !== '' ? ' · ' . e($account['email']) : ' · E-Mail fehlt' ?> · ID <?= (int) $account['id'] ?> · <?= $account['admin'] ? 'Administrator' : 'Teammitglied' ?>
                         </div>
                     </div>
                 </div>
                 <?php if (!$account['admin']): ?>
-                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'active', 'production-cloud'])); ?>
+                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'production-cloud'])); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
+                    <?php if ($account['active'] && $account['email'] !== ''): ?>
+                        <form method="post" action="?page=team" class="ms-2">
+                            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                            <input type="hidden" name="id" value="<?= (int) $account['id'] ?>">
+                            <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Passwort-E-Mail senden</button>
+                        </form>
+                    <?php endif ?>
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
                     <a class="btn btn-sm btn-outline-primary" href="?page=profile">Mein Profil</a>
                 <?php endif ?>
@@ -78,10 +85,8 @@
         <label class="form-label mb-0">Vorname<input class="form-control" name="first_name" maxlength="120"></label>
         <label class="form-label mb-0">Nachname<input class="form-control" name="last_name" maxlength="120"></label>
         <label class="form-label mb-0">Benutzername<input class="form-control" name="username" maxlength="64" required></label>
-        <label class="form-label mb-0">
-            <span data-account-password-label>Passwort</span>
-            <input class="form-control" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required>
-        </label>
+        <label class="form-label mb-0">E-Mail<input class="form-control" type="email" name="email" maxlength="254" autocomplete="email" required></label>
+        <p class="small text-body-secondary mb-0">Neue aktive Konten erhalten per E-Mail einen Link und vergeben ihr Passwort selbst. Bestehende Konten können eine Passwort-E-Mail erhalten.</p>
         <label class="form-check">
             <input class="form-check-input" type="checkbox" name="active" checked> Aktiv
         </label>

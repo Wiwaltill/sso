@@ -6,8 +6,11 @@ use function ProductionPortal\{initializeConnectedServices, connectedServices, s
 
 use function ProductionPortal\{initializeRememberedLogins, rememberedAccount, rememberLogin, forgetRememberedLogin, loginReturnTarget};
 
+use function ProductionPortal\{initializeEmail, accountEmail, saveAccountEmail, emailAddress, mailSettings, saveMailSettings, sendPortalEmail, deliverPasswordLink, allowEmailRequest};
+
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/auth.php';
+require dirname(__DIR__) . '/src/email.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
 require dirname(__DIR__) . '/src/connected-services.php';
@@ -100,6 +103,8 @@ try {
     }
     $db = portalDb(dirname(__DIR__));
     initializeRememberedLogins($db);
+    initializeEmail($db);
+    initializeProfiles($db);
     if (($_SESSION['expires'] ?? 0) > time()) {
         $user = portalUser($db, $_SESSION['user_id']);
         if (!$user || !hash_equals($_SESSION['credential'] ?? '', hash('sha256', $user['password']))) {
@@ -114,6 +119,7 @@ try {
         $_SESSION['credential'] = hash('sha256', $user['password']);
     }
     if ($user) {
+        $user['email'] = accountEmail($db, (int) $user['id']);
         initializeProfiles($db);
         $user += profileFields($db, (int) $user['id']);
     }
@@ -154,7 +160,7 @@ try {
     if ($user && $page === 'team') {
         $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
-            first_name, last_name, avatar_type FROM users LEFT JOIN portal_profiles ON user_id = users.id
+            first_name, last_name, avatar_type, COALESCE(e.email, '') AS email FROM users LEFT JOIN portal_profiles ON portal_profiles.user_id = users.id LEFT JOIN portal_account_emails e ON e.user_id = users.id
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -203,7 +209,17 @@ try {
             }
             $destination = loginReturnTarget($_POST['return_to'] ?? null);
         } elseif ($action === 'profile' && $user) {
+            $email = emailAddress($_POST['email'] ?? '', true);
+            if ($email !== $user['email']) {
+                $current = $_POST['email_password'] ?? null;
+                if (!is_string($current) || strlen($current) > 72 || str_contains($current, chr(0)) || !password_verify($current, $user['password'])) {
+                    throw new InvalidArgumentException('Zum Ändern der E-Mail-Adresse ist dein aktuelles Passwort erforderlich.');
+                }
+            }
+            $db->beginTransaction();
+            saveAccountEmail($db, (int) $user['id'], $email);
             saveProfile($db, (int) $user['id'], $_POST, $_FILES['avatar'] ?? []);
+            $db->commit();
             $_SESSION['notice'] = 'Profil gespeichert.';
             $destination .= '?page=profile';
         } elseif ($action === 'remove_avatar' && $user) {
@@ -261,11 +277,32 @@ try {
             saveConnectedServiceAccess($db, $_POST);
             $_SESSION['notice'] = 'Kontofreigaben gespeichert.';
             $destination .= '?page=team#service-access';
+        } elseif ($action === 'mail_settings' && !empty($user['admin'])) {
+            saveMailSettings($db, $_POST);
+            $_SESSION['notice'] = 'E-Mail-Einstellungen gespeichert.';
+            $destination .= '?page=system#email';
+        } elseif ($action === 'mail_test' && !empty($user['admin'])) {
+            if (!allowEmailRequest($db, 'test:' . $user['id'], 5)) throw new InvalidArgumentException('Bitte später erneut versuchen.');
+            try {
+                sendPortalEmail($db, emailAddress($user['email']), 'Testnachricht des Produktionsportals', 'Der E-Mail-Versand des Produktionsportals funktioniert.');
+            } catch (Throwable $e) { throw new InvalidArgumentException('Testmail fehlgeschlagen. Prüfe SMTP-Einstellungen und deine Profil-E-Mail-Adresse.'); }
+            $_SESSION['notice'] = 'Testmail an deine Profil-E-Mail-Adresse versendet.';
+            $destination .= '?page=system#email';
+        } elseif ($action === 'invite_resend' && !empty($user['admin'])) {
+            $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
+            $target = $id ? portalUser($db, $id) : null;
+            if (!$target || !empty($target['admin'])) throw new InvalidArgumentException('Bitte ein aktives Teamkonto wählen.');
+            if (!allowEmailRequest($db, 'invite:' . $id, 3)) throw new InvalidArgumentException('Für dieses Konto wurden bereits mehrere E-Mails gesendet. Bitte später erneut versuchen.');
+            try { deliverPasswordLink($db, $config, $id, 'invite'); }
+            catch (RuntimeException $e) { throw new InvalidArgumentException($e->getMessage()); }
+            $_SESSION['notice'] = 'E-Mail zur Passwortvergabe versendet.';
+            $destination .= '?page=team';
         } elseif ($action === 'account' && !empty($user['admin'])) {
             $destination .= '?page=team';
             $name = username(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');
-            $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
-            $hash = $password === '' ? null : passwordHash($password);
+            $email = emailAddress($_POST['email'] ?? '', isset($_POST['id']));
+            if (!isset($_POST['id']) && trim(ProductionPortal\settingsText($_POST, 'first_name', 120) . ' ' . ProductionPortal\settingsText($_POST, 'last_name', 120)) === '') throw new InvalidArgumentException('Bitte den Namen des neuen Kontos eingeben.');
+            if (!isset($_POST['id']) && mailSettings($db)['host'] === '') throw new InvalidArgumentException('Bitte zuerst unter System → E-Mail den SMTP-Versand einrichten.');
             $active = isset($_POST['active']) ? 1 : 0;
             $cloud = in_array('production-cloud', $disabledSso, true) ? null : (int) isset($_POST['production-cloud']);
             $db->beginTransaction();
@@ -274,16 +311,14 @@ try {
                 if (!$id) {
                     throw new DomainException('Ungültiges Konto.', 400);
                 }
-                $stmt = $db->prepare('UPDATE users SET password = COALESCE(?, password), active = ?,
+                $stmt = $db->prepare('UPDATE users SET active = ?,
                     "production-cloud" = COALESCE(?, "production-cloud") WHERE id = ? AND username = ? AND admin = 0');
-                $stmt->execute([$hash, $active, $cloud, $id, $name]);
+                $stmt->execute([$active, $cloud, $id, $name]);
                 if ($stmt->rowCount() !== 1) {
                     throw new DomainException('Dieses Konto kann hier nicht bearbeitet werden.', 403);
                 }
             } else {
-                if ($hash === null) {
-                    throw new InvalidArgumentException('Für ein neues Konto ist ein Passwort erforderlich.');
-                }
+                $hash = passwordHash(token());
                 $stmt = $db->prepare('INSERT INTO users (username, password, active, "production-cloud")
                     VALUES (?, ?, ?, ?) ON CONFLICT(username) DO NOTHING');
                 $stmt->execute([$name, $hash, $active, $cloud ?? 0]);
@@ -291,13 +326,19 @@ try {
                     throw new InvalidArgumentException('Der Benutzername ist bereits vergeben.');
                 }
             }
-            if (isset($id) && !$active) {
+            if (isset($_POST['id']) && !$active) {
                 $db->prepare('DELETE FROM portal_remembered_logins WHERE user_id = ?')->execute([$id]);
+                $db->prepare('DELETE FROM portal_password_links WHERE user_id = ?')->execute([$id]);
             }
             $profileId = isset($_POST['id']) ? $id : (int) $db->lastInsertId();
+            saveAccountEmail($db, $profileId, $email);
             saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));
             $db->commit();
             $_SESSION['notice'] = 'Konto gespeichert.';
+            if (!isset($_POST['id']) && $active) {
+                try { deliverPasswordLink($db, $config, $profileId, 'invite'); $_SESSION['notice'] = 'Konto angelegt und Einladung per E-Mail versendet.'; }
+                catch (RuntimeException $e) { $_SESSION['notice_warning'] = true; $_SESSION['notice'] = 'Konto angelegt. Der E-Mail-Versand ist fehlgeschlagen. Bitte SMTP prüfen und die Einladung unter Team erneut senden.'; }
+            }
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
@@ -373,7 +414,8 @@ $showSystem = $page === 'system' && !empty($user['admin']);
 $showTeam = $page === 'team' && !empty($user['admin']);
 $showProfile = $page === 'profile' && $user;
 $notice = $_SESSION['notice'] ?? null;
-unset($_SESSION['notice']);
+$noticeWarning = !empty($_SESSION['notice_warning']);
+unset($_SESSION['notice'], $_SESSION['notice_warning']);
 $cards = [];
 if ($user) {
     foreach ($links as $key => $link) {
@@ -487,7 +529,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 </nav>
 <main class="container <?= $user && $page === 'home' ? 'portal-overview' : 'portal-container' ?> py-4">
     <?php if ($error): ?><div role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
-    <?php if ($notice): ?><div role="status" class="alert alert-success"><?= e($notice) ?></div><?php endif ?>
+    <?php if ($notice): ?><div role="status" class="alert <?= $noticeWarning ? 'alert-warning' : 'alert-success' ?>"><?= e($notice) ?></div><?php endif ?>
     <?php if (!$user): ?>
         <section class="card shadow-sm mx-auto portal-login">
             <div class="card-body p-4">
@@ -501,6 +543,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                     <label class="form-check"><input class="form-check-input" type="checkbox" name="remember" value="1"><span class="form-check-label">Angemeldet bleiben (30 Tage)</span></label>
                     <button class="btn btn-primary align-self-start" type="submit" name="action" value="login"><i class="bi bi-box-arrow-in-right service-icon me-1" aria-hidden="true"></i>Anmelden</button>
                 </form>
+                <a class="d-inline-block mt-3" href="password.php">Passwort vergessen?</a>
             </div>
         </section>
     <?php elseif ($showSystem): ?>

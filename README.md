@@ -48,7 +48,7 @@ Beim Update einer bestehenden Installation genügen die aktualisierten Portaldat
 
 ## 4. Benutzer freischalten
 
-Lege die Benutzer nach der Anmeldung als Administrator unter **Team** an und wähle ihre Apps. Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. Für Änderungen an App-Freigaben oder ein neues Passwort kannst du das Portalkonto erneut öffnen.
+Lege die Benutzer nach der Anmeldung als Administrator unter **Team** an und wähle ihre Apps. Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. App-Freigaben verwaltest du weiterhin unter Team. Passwörter vergeben die Benutzer selbst über den per E-Mail versendeten Einmal-Link.
 
 Teste in einem privaten Browserfenster den Login am Portal und die freigegebene App ohne erneute Passworteingabe. Prüfe den Fall einer fehlenden oder inaktiven lokalen Kontozuordnung. Der Passwort-Login der Apps bleibt verfügbar. Die Abmeldung am Portal beendet seine Sitzung. Bereits bestehende App-Sitzungen werden in den Apps separat beendet.
 
@@ -65,3 +65,17 @@ Nach einem Sitzungsablauf zeigt eine angeforderte Portalseite die Anmeldung. Nac
 Authentifizierungs-Regressionsprüfungen: `php tests/auth.php` (PHP 8.2+ mit PDO SQLite).
 
 Alle Oberflächensymbole stammen aus lokal ausgelieferten Bootstrap Icons (1.11.3). Bestehende Dienstsymbol-Kennungen bleiben erhalten und werden auf passende Bootstrap-Glyphen abgebildet.
+
+## E-Mail, Einladungen und Passwort vergessen
+
+1. Unter **Profil** die eigene E-Mail-Adresse hinterlegen. Zum Ändern der Adresse ist das aktuelle Passwort erforderlich. Bestehende Konten behalten ihre IDs, Passwörter und Freigaben; fehlende E-Mail-Adressen verhindern die bisherige Anmeldung nicht.
+2. Unter **System → E-Mail** SMTP-Server, Port, Verschlüsselung, Benutzername, Passwort und Absender eintragen. Unterstützt sind STARTTLS (typisch 587) und direktes TLS (typisch 465), jeweils mit Zertifikatsprüfung. PHP benötigt OpenSSL und ausgehenden Zugriff zum SMTP-Server. Ein leeres Passwortfeld behält das gespeicherte Geheimnis bei. **Testmail an meine Profiladresse senden** prüft die gespeicherten Einstellungen.
+3. Unter **Team** ein Konto mit Benutzername, Vor-/Nachname und eindeutiger E-Mail-Adresse anlegen. Ein aktives neues Konto erhält automatisch eine Einladung zur eigenen Passwortvergabe, gültig für 24 Stunden. Administratoren vergeben hier kein Passwort mehr. Ohne eingerichteten SMTP-Versand können keine neuen Konten angelegt werden.
+4. Bei Versandfehlern bleibt das Konto erhalten. Nach Korrektur der Einstellungen unter Team **Passwort-E-Mail senden** verwenden. Das gilt auch für abgelaufene Einladungen oder später aktivierte Konten.
+5. **Passwort vergessen?** an der Anmeldung versendet einen Link mit einer Stunde Gültigkeit. Die Antwort verrät nicht, ob eine Adresse vorhanden oder ein Konto aktiv ist. Anfragen sind pro IP und Adresse begrenzt. Bestehende Konten ohne E-Mail müssen ihre Adresse zuerst im Profil oder durch einen Administrator unter Team hinterlegen lassen.
+
+Links sind einmalig verwendbar; das Portal speichert nur Token-Hashes. Änderungen der Adresse oder des Passworts entwerten alte Links. Nach der Passwortvergabe werden weitere Links, dauerhafte Anmeldungen und offene SSO-Anmeldecodes des Kontos gelöscht. Bestehende Portalsitzungen werden beim nächsten Zugriff über die Passwortbindung ungültig. Bereits eröffnete Sitzungen in externen Apps verwalten diese selbst.
+
+SMTP-Zugangsdaten liegen ausschließlich in der privaten `portal.sqlite`; Datenbank und Backups entsprechend schützen. Das Portal liefert PHPMailer lokal unter `src/vendor/phpmailer` mit (Version und Quelle in `VERSION`, Lizenz in `LICENSE`), ein Composer-Aufruf auf dem Server ist nicht erforderlich. Es werden keine E-Mail-Adressen an gekoppelte Dienste übertragen; der API-v1-Vertrag bleibt unverändert.
+
+Zusätzliche Regressionstests: `php tests/email.php`. Die Tests prüfen Migration, Adressvalidierung, Ablauf und Einmalverwendung, Widerruf, Versandfehler und Begrenzung ohne echte E-Mails zu versenden. Nach dem Hochladen aller neuen Dateien die SMTP-Einrichtung und Testmail auf der eigenen Installation durchführen.

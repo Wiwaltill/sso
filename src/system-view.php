@@ -4,6 +4,7 @@
     <a class="btn btn-sm btn-outline-secondary" href="#design"><i class="bi bi-palette-fill service-icon me-1" aria-hidden="true"></i>Corporate Design</a>
     <a class="btn btn-sm btn-outline-secondary" href="#services"><i class="bi bi-grid-3x3-gap-fill service-icon me-1" aria-hidden="true"></i>Dienste</a>
     <a class="btn btn-sm btn-outline-secondary" href="#connected-services"><i class="bi bi-link-45deg service-icon me-1" aria-hidden="true"></i>Dienste koppeln</a>
+    <a class="btn btn-sm btn-outline-secondary" href="#email"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>E-Mail</a>
 </nav>
 
 <section id="design" class="card shadow-sm mb-4 settings-anchor">
@@ -150,3 +151,5 @@
 <?php require __DIR__ . '/connected-services-view.php'; ?>
 
 <script src="system.js?v=<?= (int) filemtime(dirname(__DIR__) . '/public/system.js') ?>" defer></script>
+
+<?php require __DIR__ . '/email-view.php'; ?>
