@@ -15,6 +15,11 @@ session_name('production_portal');
 session_start(['use_strict_mode'=>1,'cookie_secure'=>1,'cookie_httponly'=>1,'cookie_samesite'=>'Lax']);
 $_SESSION['csrf'] ??= token();
 function e(string $value): string { return htmlspecialchars($value,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
+$async = ($_SERVER['HTTP_X_PORTAL_ASYNC'] ?? '') === '1' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+function passwordReply(int $status, array $data): never {
+    http_response_code($status); header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_THROW_ON_ERROR); exit;
+}
 $error=null; $notice=null; $link=null;
 try {
     $config = require $file;
@@ -33,6 +38,7 @@ try {
             redeemPasswordLink($db,$_SESSION['password_link'] ?? null,$_POST);
             unset($_SESSION['password_link']);
             $_SESSION['notice']='Passwort gespeichert. Du kannst dich jetzt anmelden.';
+            if ($async) passwordReply(200, ['message'=>$_SESSION['notice'],'navigate'=>true,'destination'=>'index.php']);
             header('Location: index.php',true,303); exit;
         } elseif (($_POST['action'] ?? '')==='request') {
             // Same response for missing, inactive, rate-limited accounts and delivery errors.
@@ -51,9 +57,10 @@ try {
     }
 } catch (InvalidArgumentException $e) { $error=$e->getMessage(); http_response_code(422); }
 catch (Throwable $e) { $error='Das Portal ist derzeit nicht verfügbar.'; http_response_code(503); error_log('Production Portal password: '.get_class($e)); }
+if ($async) passwordReply($error ? (http_response_code() ?: 422) : 200, ['message'=>$error ?? $notice ?? 'Anfrage verarbeitet.','csrf'=>$_SESSION['csrf'],'navigate'=>false]);
 ?>
 <!doctype html>
-<html lang="de" data-default-theme="system"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Passwort vergeben · Produktionsportal</title><script src="theme.js"></script><link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css"><link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>"></head>
+<html lang="de" data-default-theme="system"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Passwort vergeben · Produktionsportal</title><script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script><script src="theme.js"></script><link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css"><link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>"></head>
 <body><main class="container py-5"><section class="card shadow-sm mx-auto portal-login"><div class="card-body p-4">
 <h1 class="h4 mb-3"><?= $link ? 'Passwort festlegen' : 'Passwort vergessen?' ?></h1>
 <?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif ?>

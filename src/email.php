@@ -51,7 +51,7 @@ function mailSettings(PDO $db): array
         'host'=>'', 'port'=>587, 'security'=>'tls', 'username'=>'', 'password'=>'', 'from'=>'', 'name'=>'Produktionsportal',
     ];
 }
-function saveMailSettings(PDO $db, array $input): void
+function validatedMailSettings(PDO $db, array $input): array
 {
     $settings = mailSettings($db);
     $settings['host'] = settingsText($input, 'mail_host', 253);
@@ -66,11 +66,16 @@ function saveMailSettings(PDO $db, array $input): void
     if (!is_string($password) || strlen($password) > 2048 || preg_match('/[\r\n\x00]/', $password)) throw new InvalidArgumentException('Bitte SMTP-Passwort prüfen.');
     if ($password !== '') $settings['password'] = $password;
     if ($settings['username'] === '' || $settings['password'] === '') throw new InvalidArgumentException('SMTP-Benutzername und Passwort sind erforderlich.');
+    return $settings;
+}
+function saveMailSettings(PDO $db, array $input): void
+{
+    $settings = validatedMailSettings($db, $input);
     $db->prepare('INSERT INTO portal_mail_settings VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings')->execute([json_encode($settings, JSON_THROW_ON_ERROR)]);
 }
-function sendPortalEmail(PDO $db, string $to, string $subject, string $body): void
+function sendPortalEmail(PDO $db, string $to, string $subject, string $body, ?array $settings = null): void
 {
-    $settings = mailSettings($db);
+    $settings ??= mailSettings($db);
     if ($settings['host'] === '') throw new \RuntimeException('SMTP ist nicht eingerichtet.');
     foreach (['Exception','SMTP','PHPMailer'] as $class) require_once __DIR__ . '/vendor/phpmailer/' . $class . '.php';
     $mail = new \PHPMailer\PHPMailer\PHPMailer(true);
@@ -88,7 +93,11 @@ function sendPortalEmail(PDO $db, string $to, string $subject, string $body): vo
     $mail->addAddress(emailAddress($to));
     $mail->Subject = $subject;
     $mail->Body = $body;
-    $mail->send();
+    // SMTP may be slow; other portal requests must not wait on this session lock.
+    $resumeSession = session_status() === PHP_SESSION_ACTIVE;
+    if ($resumeSession) session_write_close();
+    try { $mail->send(); }
+    finally { if ($resumeSession) session_start(); }
 }
 function allowEmailRequest(PDO $db, string $bucket, int $maximum): bool
 {

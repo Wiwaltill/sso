@@ -15,10 +15,7 @@
         <label class="form-label mb-0">Absenderadresse<input class="form-control" type="email" name="mail_from" maxlength="254" required value="<?= e($mail['from']) ?>"></label>
         <label class="form-label mb-0">Absendername<input class="form-control" name="mail_name" maxlength="120" value="<?= e($mail['name']) ?>"></label>
         <button class="btn btn-primary align-self-start" name="action" value="mail_settings"><i class="bi bi-floppy-fill me-1" aria-hidden="true"></i>E-Mail-Einstellungen speichern</button>
-    </form>
-    <form method="post" action="?page=system#email" class="mt-3">
-        <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-        <button class="btn btn-outline-secondary" name="action" value="mail_test"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Testmail an meine Profiladresse senden</button>
+        <button class="btn btn-outline-secondary" name="action" value="mail_test"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Testmail mit diesen Einstellungen senden</button>
     </form>
 </div>
 </section>

@@ -1,4 +1,8 @@
+const systemBindings = new WeakSet();
+function initBrandUI() {
 const brandForm = document.getElementById('brand-form');
+if (!brandForm || systemBindings.has(brandForm)) return;
+systemBindings.add(brandForm);
 const preview = document.getElementById('brand-preview');
 const previewLogo = preview.querySelector('img');
 const savedLogo = previewLogo.getAttribute('src');
@@ -140,13 +144,20 @@ logoInput.addEventListener('change', () => {
         : null;
     updatePreview();
 });
+
+}
+function initSystemActions() {
 for (const button of document.querySelectorAll('[data-remove-service]')) {
+    if (systemBindings.has(button)) continue;
+    systemBindings.add(button);
     button.addEventListener('click', event => {
         if (!confirm('Diesen Dienst aus dem Portal entfernen?')) event.preventDefault();
     });
 }
 
 for (const picker of document.querySelectorAll('[data-service-icon-picker]')) {
+    if (systemBindings.has(picker)) continue;
+    systemBindings.add(picker);
     picker.addEventListener('change', event => {
         const tile = event.target.closest('.service-icon-option');
         if (!tile) return;
@@ -156,7 +167,14 @@ for (const picker of document.querySelectorAll('[data-service-icon-picker]')) {
 }
 
 for (const button of document.querySelectorAll('[data-rotate-service]')) {
+    if (systemBindings.has(button)) continue;
+    systemBindings.add(button);
     button.addEventListener('click', event => {
         if (!confirm('Schlüssel ersetzen? Der bisherige Schlüssel wird sofort ungültig.')) event.preventDefault();
     });
 }
+
+}
+function initSystemUI() { initBrandUI(); initSystemActions(); }
+initSystemUI();
+document.addEventListener('portal:updated', initSystemUI);

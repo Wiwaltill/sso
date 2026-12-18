@@ -22,6 +22,15 @@ header('X-Content-Type-Options: nosniff');
 $styleNonce = base64_encode(random_bytes(18));
 header("Content-Security-Policy: style-src 'self' 'nonce-$styleNonce'; img-src 'self' blob: data:; default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 
+$async = ($_SERVER['HTTP_X_PORTAL_ASYNC'] ?? '') === '1' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+function asyncReply(int $status, array $data): never
+{
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($data, JSON_THROW_ON_ERROR);
+    exit;
+}
+
 $file = dirname(__DIR__) . '/config.local.php';
 if (!file_exists($file) && !is_link($file)) {
     header('Location: install.php', true, 303);
@@ -164,6 +173,9 @@ try {
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
+    if ($async && !$user && !in_array($_POST['action'] ?? '', ['login', 'logout'], true)) {
+        asyncReply(401, ['message'=>'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an. Deine Eingaben bleiben bis dahin in dieser Seite erhalten.']);
+    }
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
         && ($user || in_array($_POST['action'] ?? '', ['login', 'logout'], true))) {
         $csrf = $_POST['csrf'] ?? null;
@@ -283,8 +295,9 @@ try {
             $destination .= '?page=system#email';
         } elseif ($action === 'mail_test' && !empty($user['admin'])) {
             if (!allowEmailRequest($db, 'test:' . $user['id'], 5)) throw new InvalidArgumentException('Bitte später erneut versuchen.');
+            $testSettings = ProductionPortal\validatedMailSettings($db, $_POST);
             try {
-                sendPortalEmail($db, emailAddress($user['email']), 'Testnachricht des Produktionsportals', 'Der E-Mail-Versand des Produktionsportals funktioniert.');
+                sendPortalEmail($db, emailAddress($user['email']), 'Testnachricht des Produktionsportals', 'Der E-Mail-Versand des Produktionsportals funktioniert.', $testSettings);
             } catch (Throwable $e) { throw new InvalidArgumentException('Testmail fehlgeschlagen. Prüfe SMTP-Einstellungen und deine Profil-E-Mail-Adresse.'); }
             $_SESSION['notice'] = 'Testmail an deine Profil-E-Mail-Adresse versendet.';
             $destination .= '?page=system#email';
@@ -341,6 +354,12 @@ try {
             }
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
+        }
+        if ($async) {
+            $message = $_SESSION['notice'] ?? 'Gespeichert.';
+            $warning = !empty($_SESSION['notice_warning']);
+            unset($_SESSION['notice'], $_SESSION['notice_warning']);
+            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout'], true)]);
         }
         header('Location: ' . $destination, true, 303);
         exit;
@@ -410,6 +429,7 @@ try {
     $error = 'Das Portal ist derzeit nicht verfügbar.';
     error_log('Production Portal: ' . get_class($exception));
 }
+if ($async && $error !== null) asyncReply(http_response_code() ?: 500, ['message'=>$error]);
 $showSystem = $page === 'system' && !empty($user['admin']);
 $showTeam = $page === 'team' && !empty($user['admin']);
 $showProfile = $page === 'profile' && $user;
@@ -438,6 +458,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e(match (true) { $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . $title) ?></title>
+<script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
 <?php if ($showProfile || $showTeam): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
 <?php if ($user): ?><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>

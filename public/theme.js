@@ -15,9 +15,11 @@
     }
     apply();
     media.addEventListener('change', apply);
-    document.addEventListener('DOMContentLoaded', () => {
+    const boundPickers = new WeakSet();
+    function initPicker() {
         const picker = document.getElementById('personal-theme');
-        if (!picker) return;
+        if (!picker || boundPickers.has(picker)) return;
+        boundPickers.add(picker);
         const icon = picker.querySelector('summary [data-theme-icon]');
         const choices = picker.querySelectorAll('[data-theme-choice]');
         function updatePicker() {
@@ -42,5 +44,7 @@
                 updatePicker();
             });
         }
-    });
+    }
+    document.addEventListener('DOMContentLoaded', initPicker);
+    document.addEventListener('portal:updated', () => { apply(); initPicker(); });
 })();

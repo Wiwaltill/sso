@@ -1,0 +1,102 @@
+(() => {
+    const pending = new WeakSet();
+    const drafts = new WeakSet();
+    for (const type of ['input','change']) document.addEventListener(type, event => {
+        if (event.target.form) drafts.add(event.target.form);
+    });
+    const hasDraft = form => drafts.has(form) || pending.has(form) || [...form.elements].some(input => {
+        if (input.type === 'file') return input.files?.length > 0;
+        if (['checkbox','radio'].includes(input.type)) return input.checked !== input.defaultChecked;
+        return 'defaultValue' in input && input.value !== input.defaultValue;
+    });
+    const structural = new Set(['account','client_access','client_save','client_rotate','client_delete','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
+    const key = form => JSON.stringify([
+        form.getAttribute('action'), form.id,
+        ...[...form.querySelectorAll('input[type="hidden"]')].filter(el => ['id','client_id','action','app'].includes(el.name) && !(el.name === 'id' && form.querySelector('input[name="action"]')?.value === 'account')).map(el => [el.name,el.value]),
+        ...[...form.querySelectorAll('button[name="action"]')].map(el => el.value),
+    ]);
+    function feedback(form, text, danger = false, warning = false) {
+        let box = form.querySelector('[data-async-feedback]');
+        if (!box) { box = document.createElement('div'); box.dataset.asyncFeedback = ''; form.prepend(box); }
+        box.className = `alert ${danger ? 'alert-danger' : warning ? 'alert-warning' : 'alert-success'} mb-2`;
+        box.setAttribute('role', danger ? 'alert' : 'status');
+        box.textContent = text;
+    }
+    async function refresh(destination, submitted, action) {
+        const response = await fetch(destination, { credentials: 'same-origin', cache: 'no-store' });
+        if (!response.ok) throw Error('Gespeichert. Die Ansicht konnte nicht aktualisiert werden. Bitte später neu laden.');
+        const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
+        const next = fresh.querySelector('main');
+        if (!next || fresh.querySelector('input[autocomplete="current-password"][name="password"]')) throw Error('Gespeichert. Bitte neu anmelden, um die Ansicht zu aktualisieren.');
+        // Move untouched form nodes, retaining inputs, file selections and event listeners.
+        const openDialogs = [...document.querySelectorAll('dialog[open]')].filter(el => !el.contains(submitted)).map(el => el.id);
+        const retained = new Map([...document.querySelectorAll('main form')].filter(f => f !== submitted && hasDraft(f)).map(f => [key(f), f]));
+        for (const form of next.querySelectorAll('form')) {
+            const old = retained.get(key(form));
+            if (old) {
+                if (old.closest('details')?.open && form.closest('details')) form.closest('details').open = true;
+                const oldAvatar = old.querySelector('.profile-avatar');
+                const newAvatar = form.querySelector('.profile-avatar');
+                if (oldAvatar && newAvatar) oldAvatar.replaceWith(newAvatar);
+                const identity = key(form); form.replaceWith(old); retained.delete(identity);
+            }
+        }
+        const opened = new Set([...document.querySelectorAll('main details[open]')].map(el => el.id).filter(Boolean));
+        const scroll = window.scrollY;
+        document.querySelector('main').replaceWith(next);
+        document.title = fresh.title;
+        if (fresh.documentElement.dataset.defaultTheme) document.documentElement.dataset.defaultTheme = fresh.documentElement.dataset.defaultTheme;
+        const nav = fresh.querySelector('nav.portal-navbar');
+        if (nav) document.querySelector('nav.portal-navbar')?.replaceWith(nav);
+        for (const id of opened) { const el = document.getElementById(id); if (el) el.open = true; }
+        const style = document.querySelector('style[nonce]');
+        if (style && fresh.querySelector('style')) style.textContent = fresh.querySelector('style').textContent;
+        document.dispatchEvent(new Event('portal:updated'));
+        for (const id of openDialogs) document.getElementById(id)?.showModal();
+        window.scrollTo({ top: scroll, behavior: 'instant' });
+        return [...next.querySelectorAll('form')].find(f => key(f) === key(submitted));
+    }
+    document.addEventListener('submit', async event => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
+        const url = new URL(form.action, location.href);
+        if (url.origin !== location.origin || !['index.php','password.php'].includes(url.pathname.split('/').pop())) return;
+        event.preventDefault();
+        if (pending.has(form)) return;
+        const button = event.submitter;
+        const data = new FormData(form);
+        if (button?.name) data.set(button.name, button.value);
+        const action = data.get('action');
+        pending.add(form);
+        form.setAttribute('aria-busy','true');
+        feedback(form, 'Wird verarbeitet …');
+        form.querySelector('[data-async-feedback]').className = 'alert alert-info mb-2';
+        const buttons = [...form.querySelectorAll('button[type="submit"],button:not([type])')];
+        const disabled = buttons.map(b => b.disabled);
+        buttons.forEach(b => { b.disabled = true; });
+        let output = form;
+        try {
+            const response = await fetch(url, { method:'POST', body:data, credentials:'same-origin', headers:{ 'X-Portal-Async':'1', 'Accept':'application/json' } });
+            if (!(response.headers.get('content-type') || '').includes('application/json')) throw Error('Die Antwort konnte nicht verarbeitet werden. Deine Eingaben bleiben erhalten. Bitte vor erneutem Speichern den Status prüfen.');
+            const result = await response.json();
+            if (!response.ok) throw Error(result.message || 'Die Anfrage ist fehlgeschlagen.');
+            if (result.navigate) { location.assign(result.destination); return; }
+            for (const csrf of document.querySelectorAll('input[name="csrf"]')) csrf.value = result.csrf;
+            if (structural.has(action)) {
+                try { output = await refresh(result.destination, form, action) || document.querySelector('main'); }
+                catch (error) { feedback(form, error.message, true); return; }
+            }
+            feedback(output, result.message, false, result.warning);
+            if (action === 'password') form.querySelectorAll('input[type="password"]').forEach(input => { input.value = ''; });
+            if (action === 'mail_settings') {
+                form.elements.mail_password.required = false;
+            }
+        } catch (error) {
+            feedback(output, error.message || 'Verbindungsfehler. Deine Eingaben bleiben erhalten. Bitte vor erneutem Speichern den Status prüfen.', true);
+        } finally {
+            pending.delete(form);
+            form.removeAttribute('aria-busy');
+            buttons.forEach((b,i) => { b.disabled = disabled[i]; });
+        }
+    });
+})();

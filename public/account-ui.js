@@ -1,4 +1,27 @@
+const accountBindings = new WeakSet();
+const closingDialogs = new WeakSet();
+function closeAccountDialog(dialog) {
+    if (!dialog.open || closingDialogs.has(dialog)) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) {
+        dialog.close();
+        return;
+    }
+    closingDialogs.add(dialog);
+    const drawer = dialog.classList.contains('account-drawer');
+    const animation = dialog.animate([
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: drawer ? 'translateX(24px)' : 'translateY(8px) scale(.98)' },
+    ], { duration: 140, easing: 'ease-in' });
+    animation.finished.catch(() => {}).finally(() => {
+        dialog.close();
+        closingDialogs.delete(dialog);
+    });
+}
+
+function initAccountUI() {
 for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
+    if (accountBindings.has(trigger)) continue;
+    accountBindings.add(trigger);
     trigger.addEventListener('click', () => {
         const dialog = document.getElementById(trigger.dataset.openDialog);
         if (dialog.id === 'team-dialog') {
@@ -22,31 +45,21 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
     });
 }
 
-const closingDialogs = new WeakSet();
-function closeAccountDialog(dialog) {
-    if (!dialog.open || closingDialogs.has(dialog)) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) {
-        dialog.close();
-        return;
-    }
-    closingDialogs.add(dialog);
-    const drawer = dialog.classList.contains('account-drawer');
-    const animation = dialog.animate([
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform: drawer ? 'translateX(24px)' : 'translateY(8px) scale(.98)' },
-    ], { duration: 140, easing: 'ease-in' });
-    animation.finished.catch(() => {}).finally(() => {
-        dialog.close();
-        closingDialogs.delete(dialog);
-    });
-}
 for (const close of document.querySelectorAll('[data-close-dialog]')) {
+    if (accountBindings.has(close)) continue;
+    accountBindings.add(close);
     close.addEventListener('click', () => closeAccountDialog(close.closest('dialog')));
 }
 for (const dialog of document.querySelectorAll('.account-dialog')) {
+    if (accountBindings.has(dialog)) continue;
+    accountBindings.add(dialog);
     dialog.addEventListener('cancel', event => {
         event.preventDefault();
         closeAccountDialog(dialog);
     });
 }
 document.querySelector('[data-reopen]')?.showModal();
+
+}
+initAccountUI();
+document.addEventListener?.('portal:updated', initAccountUI);

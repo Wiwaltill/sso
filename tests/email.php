@@ -4,7 +4,7 @@ require __DIR__.'/../src/local.php';
 require __DIR__.'/../src/settings.php';
 require __DIR__.'/../src/auth.php';
 require __DIR__.'/../src/email.php';
-use function ProductionPortal\{initializeEmail, initializeRememberedLogins, saveAccountEmail, accountEmail, createPasswordLink, passwordLinkAccount, redeemPasswordLink, deliverPasswordLink, allowEmailRequest, emailAddress, saveMailSettings, mailSettings};
+use function ProductionPortal\{initializeEmail, initializeRememberedLogins, saveAccountEmail, accountEmail, createPasswordLink, passwordLinkAccount, redeemPasswordLink, deliverPasswordLink, allowEmailRequest, emailAddress, saveMailSettings, mailSettings, validatedMailSettings};
 function verify(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
 function fails(callable $fn): void { try { $fn(); } catch (Throwable $e) { return; } throw new RuntimeException('Expected failure'); }
 $db=new PDO('sqlite::memory:');
@@ -53,4 +53,7 @@ verify(!allowEmailRequest($db,'test',1),'Rate limit enforced');
 saveMailSettings($db,['mail_host'=>'smtp.example.org','mail_port'=>'587','mail_security'=>'tls','mail_from'=>'portal@example.org','mail_name'=>'Portal','mail_username'=>'portal','mail_password'=>'secret']);
 saveMailSettings($db,['mail_host'=>'smtp.example.org','mail_port'=>'465','mail_security'=>'ssl','mail_from'=>'portal@example.org','mail_name'=>'Portal','mail_username'=>'portal','mail_password'=>'']);
 verify(mailSettings($db)['password']==='secret','Blank password retains stored SMTP credential');
+$draft = validatedMailSettings($db,['mail_host'=>'smtp.draft.example','mail_port'=>'587','mail_security'=>'tls','mail_from'=>'draft@example.org','mail_name'=>'Draft','mail_username'=>'draft','mail_password'=>'draft-secret']);
+verify($draft['host']==='smtp.draft.example' && $draft['password']==='draft-secret','Test mail validates the submitted SMTP draft');
+verify(mailSettings($db)['host']==='smtp.example.org' && mailSettings($db)['password']==='secret','Testing a draft must not overwrite saved SMTP settings');
 echo "Email and password-link regression checks passed.\n";

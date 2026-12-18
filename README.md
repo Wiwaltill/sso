@@ -79,3 +79,11 @@ Links sind einmalig verwendbar; das Portal speichert nur Token-Hashes. Änderung
 SMTP-Zugangsdaten liegen ausschließlich in der privaten `portal.sqlite`; Datenbank und Backups entsprechend schützen. Das Portal liefert PHPMailer lokal unter `src/vendor/phpmailer` mit (Version und Quelle in `VERSION`, Lizenz in `LICENSE`), ein Composer-Aufruf auf dem Server ist nicht erforderlich. Es werden keine E-Mail-Adressen an gekoppelte Dienste übertragen; der API-v1-Vertrag bleibt unverändert.
 
 Zusätzliche Regressionstests: `php tests/email.php`. Die Tests prüfen Migration, Adressvalidierung, Ablauf und Einmalverwendung, Widerruf, Versandfehler und Begrenzung ohne echte E-Mails zu versenden. Nach dem Hochladen aller neuen Dateien die SMTP-Einrichtung und Testmail auf der eigenen Installation durchführen.
+
+## Asynchrone Formulare
+
+Verwaltungs-, Profil- und Passwortformulare senden Änderungen ohne vollständiges Neuladen und zeigen den Status direkt am Formular. Bei Fehlern bleiben die Eingaben erhalten; Mehrfachklicks während einer laufenden Anfrage werden abgefangen. Nach Änderungen an Konten, Freigaben oder Diensten werden die Ansichten aktualisiert, während andere offene Formulare ihre Eingaben und Dateiauswahl behalten. Anmeldung und Abmeldung führen nach erfolgreicher Verarbeitung zur Zielseite.
+
+Die SMTP-Testmail nutzt die Werte im selben Einstellungsformular, einschließlich eines neu eingegebenen Passworts. Sie speichert diese Werte nicht automatisch. Erst **E-Mail-Einstellungen speichern** übernimmt sie dauerhaft. Während SMTP sendet, wird die PHP-Sitzungssperre freigegeben, damit andere Portal-Anfragen weiterlaufen können. Zugangsdaten bleiben im Formular und werden nicht im Browser-Speicher abgelegt.
+
+Async-Regressionstests mit einer separat installierten Happy-DOM-Testumgebung: `node tests/async-forms.mjs /pfad/zu/node_modules/happy-dom/lib/index.js`. Happy DOM wird für den Produktivbetrieb nicht benötigt.

@@ -1,9 +1,13 @@
+let menuListeners;
+function initServicesMenu() {
+menuListeners?.abort();
+menuListeners = new AbortController();
 for (const dropdown of document.querySelectorAll('[data-header-dropdown]')) {
     const toggle = dropdown.querySelector('summary');
 
     document.addEventListener('click', event => {
         if (!dropdown.contains(event.target)) dropdown.open = false;
-    });
+    }, { signal: menuListeners.signal });
 
     dropdown.addEventListener('focusout', event => {
         if (event.relatedTarget && !dropdown.contains(event.relatedTarget)) dropdown.open = false;
@@ -23,3 +27,7 @@ for (const dropdown of document.querySelectorAll('[data-header-dropdown]')) {
         }
     });
 }
+
+}
+initServicesMenu();
+document.addEventListener('portal:updated', initServicesMenu);

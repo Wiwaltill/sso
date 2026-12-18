@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+// Optional module path allows running with isolated test dependencies outside the repository.
+const { Window } = await import(process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : 'happy-dom');
+for(const success of [false,true]) {
+ const w=new Window({url:'https://portal.example/index.php?page=system#email'});
+ w.document.body.innerHTML='<main><form method="post" action="?page=system#email"><input name="csrf" value="csrf"><input name="mail_host" value="smtp.new.example"><input type="password" name="mail_password" value="not-forgotten"><button name="action" value="mail_test">Test</button></form><form><input name="other" value="unsaved"></form></main>';
+ let calls=0;let sent;
+ w.fetch=async (url,options)=>{calls++;sent=options.body;await new Promise(r=>setTimeout(r,5));return {ok:success,headers:{get:()=> 'application/json'},json:async()=>({message:success?'Testmail versendet':'Testmail fehlgeschlagen',csrf:'new',navigate:false})};};
+ w.eval(fs.readFileSync('public/async-forms.js','utf8'));
+ const form=w.document.querySelector('form');const button=form.querySelector('button');
+ form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:button}));
+ form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:button}));
+ await new Promise(r=>setTimeout(r,25));
+ if(calls!==1||sent.get('action')!=='mail_test'||sent.get('mail_host')!=='smtp.new.example')throw Error('Wrong async submission');
+ if(form.elements.mail_password.value!=='not-forgotten'||w.document.querySelector('[name=other]').value!=='unsaved')throw Error('Draft inputs lost');
+ if(button.disabled||form.hasAttribute('aria-busy'))throw Error('Form remained blocked');
+ if(!form.textContent.includes(success?'Testmail versendet':'Testmail fehlgeschlagen'))throw Error('Missing local feedback');
+ console.log('PASS SMTP '+(success?'success':'failure')+' preserves fields and prevents duplicate submission');
+}
+{
+ const w=new Window({url:'https://portal.example/index.php?page=system'});
+ w.scrollTo=()=>{};
+ w.document.body.innerHTML='<nav class="portal-navbar">Old</nav><main><form method="post" action="?page=system#services"><input name="csrf"><button name="action" value="service_delete">Delete</button></form><section id="email"><form method="post" action="?page=system#email"><input name="mail_host" value="unsaved-server"><input type="password" name="mail_password" value="unsaved-password"><button name="action" value="mail_settings">Save</button></form></section></main>';
+ const old=w.document.querySelector('#email form');
+ w.fetch=async (url,options)=>options?.method==='POST'?{ok:true,headers:{get:()=> 'application/json'},json:async()=>({message:'Deleted',destination:'index.php?page=system#services',csrf:'new'})}:{ok:true,text:async()=>'<nav class="portal-navbar">Updated</nav><main><section id="email"><form method="post" action="?page=system#email"><input name="mail_host" value="saved-server"><input type="password" name="mail_password"><button name="action" value="mail_settings">Save</button></form></section></main>'};
+ w.eval(fs.readFileSync('public/async-forms.js','utf8'));
+ old.elements.mail_host.dispatchEvent(new w.Event('input',{bubbles:true}));
+ const form=w.document.querySelector('form');
+ form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:form.querySelector('button')}));
+ await new Promise(r=>setTimeout(r,25));
+ if(w.document.querySelector('#email form')!==old||old.elements.mail_host.value!=='unsaved-server'||old.elements.mail_password.value!=='unsaved-password')throw Error('Structural update destroyed another form draft');
+ if(w.document.querySelector('nav').textContent!=='Updated'||!w.document.querySelector('main').textContent.includes('Deleted'))throw Error('Missing updated navigation or feedback');
+ console.log('PASS service deletion refresh preserves another form node and password');
+}
