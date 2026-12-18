@@ -60,11 +60,12 @@ catch (Throwable $e) { $error='Das Portal ist derzeit nicht verfügbar.'; http_r
 if ($async) passwordReply($error ? (http_response_code() ?: 422) : 200, ['message'=>$error ?? $notice ?? 'Anfrage verarbeitet.','csrf'=>$_SESSION['csrf'],'navigate'=>false]);
 ?>
 <!doctype html>
-<html lang="de" data-default-theme="system"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Passwort vergeben · Produktionsportal</title><script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script><script src="theme.js"></script><link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css"><link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>"></head>
+<html lang="de" data-default-theme="system"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Passwort vergeben · Produktionsportal</title><script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
+<script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script><script src="theme.js"></script><link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css"><link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>"></head>
 <body><main class="container py-5"><section class="card shadow-sm mx-auto portal-login"><div class="card-body p-4">
 <h1 class="h4 mb-3"><?= $link ? 'Passwort festlegen' : 'Passwort vergessen?' ?></h1>
-<?php if ($error): ?><div class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif ?>
-<?php if ($notice): ?><div class="alert alert-success" role="status"><?= e($notice) ?></div><?php endif ?>
+<?php if ($error): ?><div data-initial-toast data-type="danger" class="alert alert-danger" role="alert"><?= e($error) ?></div><?php endif ?>
+<?php if ($notice): ?><div data-initial-toast data-type="success" class="alert alert-success" role="status"><?= e($notice) ?></div><?php endif ?>
 <?php if ($link): ?>
 <form method="post" action="password.php?set=1" class="vstack gap-3">
 <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="set">

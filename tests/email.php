@@ -4,7 +4,7 @@ require __DIR__.'/../src/local.php';
 require __DIR__.'/../src/settings.php';
 require __DIR__.'/../src/auth.php';
 require __DIR__.'/../src/email.php';
-use function ProductionPortal\{initializeEmail, initializeRememberedLogins, saveAccountEmail, accountEmail, createPasswordLink, passwordLinkAccount, redeemPasswordLink, deliverPasswordLink, allowEmailRequest, emailAddress, saveMailSettings, mailSettings, validatedMailSettings};
+use function ProductionPortal\{initializeEmail, initializeRememberedLogins, saveAccountEmail, accountEmail, createPasswordLink, passwordLinkAccount, redeemPasswordLink, deliverPasswordLink, allowEmailRequest, emailAddress, saveMailSettings, mailSettings, validatedMailSettings, portalEmail, passwordEmail};
 function verify(bool $ok, string $message): void { if (!$ok) throw new RuntimeException($message); }
 function fails(callable $fn): void { try { $fn(); } catch (Throwable $e) { return; } throw new RuntimeException('Expected failure'); }
 $db=new PDO('sqlite::memory:');
@@ -56,4 +56,12 @@ verify(mailSettings($db)['password']==='secret','Blank password retains stored S
 $draft = validatedMailSettings($db,['mail_host'=>'smtp.draft.example','mail_port'=>'587','mail_security'=>'tls','mail_from'=>'draft@example.org','mail_name'=>'Draft','mail_username'=>'draft','mail_password'=>'draft-secret']);
 verify($draft['host']==='smtp.draft.example' && $draft['password']==='draft-secret','Test mail validates the submitted SMTP draft');
 verify(mailSettings($db)['host']==='smtp.example.org' && mailSettings($db)['password']==='secret','Testing a draft must not overwrite saved SMTP settings');
+$message = portalEmail($db, 'Willkommen', 'Hallo Test Person,', ['Dein Zugang ist bereit.'], ['Benutzername'=>'<script>alert(1)</script>'], 'Passwort festlegen', 'https://portal.example.org/password.php?token=example', '24 Stunden gültig.');
+verify(str_contains($message['html'],'Hallo Test Person,') && str_contains($message['text'],'Hallo Test Person,'),'HTML and plain text contain the personal greeting');
+verify(!str_contains($message['html'],'<script>') && str_contains($message['html'],'&lt;script&gt;'),'Email template escapes account values');
+verify(str_contains($message['html'],'Passwort festlegen') && str_contains($message['text'],'https://portal.example.org/password.php?token=example'),'HTML and plain text contain the action link');
+$inviteMessage = passwordEmail($db, $config, 7, 'invite', ['email'=>'test@example.org','url'=>'https://portal.example.org/password.php?token=example']);
+$resetMessage = passwordEmail($db, $config, 7, 'reset', ['email'=>'test@example.org','url'=>'https://portal.example.org/password.php?token=example']);
+verify(str_contains($inviteMessage['text'],'zentraler Einstieg') && str_contains($inviteMessage['text'],'24 Stunden'),'Invitation explains onboarding and expiry');
+verify(str_contains($resetMessage['text'],'eine Stunde') && str_contains($resetMessage['text'],'unverändert'),'Reset mail explains expiry and unexpected requests');
 echo "Email and password-link regression checks passed.\n";

@@ -458,6 +458,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e(match (true) { $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . $title) ?></title>
+<script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
 <?php if ($showProfile || $showTeam): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
@@ -549,8 +550,8 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
     </div>
 </nav>
 <main class="container <?= $user && $page === 'home' ? 'portal-overview' : 'portal-container' ?> py-4">
-    <?php if ($error): ?><div role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
-    <?php if ($notice): ?><div role="status" class="alert <?= $noticeWarning ? 'alert-warning' : 'alert-success' ?>"><?= e($notice) ?></div><?php endif ?>
+    <?php if ($error): ?><div data-initial-toast data-type="danger" role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
+    <?php if ($notice): ?><div data-initial-toast data-type="<?= $noticeWarning ? 'warning' : 'success' ?>" role="status" class="alert <?= $noticeWarning ? 'alert-warning' : 'alert-success' ?>"><?= e($notice) ?></div><?php endif ?>
     <?php if (!$user): ?>
         <section class="card shadow-sm mx-auto portal-login">
             <div class="card-body p-4">

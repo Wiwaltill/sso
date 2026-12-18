@@ -1,0 +1,18 @@
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
+const { Window } = await import(process.argv[2] ? pathToFileURL(resolve(process.argv[2])).href : 'happy-dom');
+const window = new Window({ url:'https://portal.example.org/index.php' });
+window.document.body.innerHTML = '<div data-initial-toast data-type="success">Gespeichert.</div>';
+window.eval(fs.readFileSync('public/toast.js','utf8'));
+if (window.document.querySelector('[data-initial-toast]')) throw Error('Initial message was not consumed');
+const host = window.document.querySelector('[data-toast-container]');
+if (!host.classList.contains('position-fixed')) throw Error('Notifications must float above the page');
+if (!host.textContent.includes('Gespeichert.')) throw Error('Initial message not visible');
+window.PortalToast('<script>untrusted</script>','danger');
+if (host.querySelector('script')) throw Error('Notification text must not execute markup');
+if (!host.querySelector('[role="alert"]')) throw Error('Error message missing alert semantics');
+for (const button of [...host.querySelectorAll('button')]) button.click();
+if (window.document.querySelector('[data-toast-container]')) throw Error('Dismissed notifications were not removed');
+window.close();
+console.log('PASS floating notifications, initial messages, safe text and dismiss');

@@ -3,6 +3,7 @@ declare(strict_types=1);
 namespace ProductionPortal;
 use PDO;
 use InvalidArgumentException;
+require_once __DIR__ . '/email-template.php';
 
 function initializeEmail(PDO $db): void
 {
@@ -73,7 +74,7 @@ function saveMailSettings(PDO $db, array $input): void
     $settings = validatedMailSettings($db, $input);
     $db->prepare('INSERT INTO portal_mail_settings VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET settings=excluded.settings')->execute([json_encode($settings, JSON_THROW_ON_ERROR)]);
 }
-function sendPortalEmail(PDO $db, string $to, string $subject, string $body, ?array $settings = null): void
+function sendPortalEmail(PDO $db, string $to, string $subject, string $body, ?array $settings = null, ?array $content = null): void
 {
     $settings ??= mailSettings($db);
     if ($settings['host'] === '') throw new \RuntimeException('SMTP ist nicht eingerichtet.');
@@ -92,7 +93,11 @@ function sendPortalEmail(PDO $db, string $to, string $subject, string $body, ?ar
     $mail->setFrom($settings['from'], $settings['name']);
     $mail->addAddress(emailAddress($to));
     $mail->Subject = $subject;
-    $mail->Body = $body;
+    $content ??= portalEmail($db, $subject, 'Hallo,', [$body]);
+    $mail->isHTML(true);
+    $mail->Body = $content['html'];
+    $mail->AltBody = $content['text'];
+    if ($content['logo']) $mail->addStringEmbeddedImage($content['logo']['logo'], 'portal-logo', 'logo', 'base64', $content['logo']['logo_type']);
     // SMTP may be slow; other portal requests must not wait on this session lock.
     $resumeSession = session_status() === PHP_SESSION_ACTIVE;
     if ($resumeSession) session_write_close();
@@ -125,15 +130,42 @@ function createPasswordLink(PDO $db, array $config, int $id, string $purpose): a
     $url = 'https://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '') . $path;
     return ['hash'=>hash('sha256',$value), 'email'=>$email, 'url'=>withQuery($url,['token'=>$value]), 'expires'=>$expires];
 }
+function passwordEmail(PDO $db, array $config, int $id, string $purpose, array $link): array
+{
+    $invite = $purpose === 'invite';
+    $subject = $invite ? 'Willkommen in deinem Produktionsportal' : 'Dein Passwort zurücksetzen';
+    $account = portalUser($db, $id);
+    $username = $account['username'] ?? '';
+    $name = $username;
+    $exists = $db->query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portal_profiles'")->fetchColumn();
+    if ($exists) {
+        $stmt = $db->prepare('SELECT first_name, last_name FROM portal_profiles WHERE user_id=?');
+        $stmt->execute([$id]); $profile = $stmt->fetch(PDO::FETCH_ASSOC); $stmt->closeCursor();
+        if ($profile) $name = trim($profile['first_name'].' '.$profile['last_name']) ?: $username;
+    }
+    $paragraphs = $invite ? [
+        'für dich wurde ein Zugang zum Produktionsportal eingerichtet. Schön, dass du dabei bist!',
+        'Das Produktionsportal ist dein zentraler Einstieg zu den Anwendungen deines Teams. Du meldest dich einmal an und öffnest anschließend die für dich freigegebenen Dienste über die Übersicht oder das Dienste-Menü.',
+        'So startest du: Lege über den Button unten dein persönliches Passwort fest. Melde dich danach mit deinem Benutzernamen am Portal an und prüfe unter Profil deinen Namen und dein Profilbild.',
+        'Falls dir noch eine Anwendung fehlt, wende dich an die Administration deines Teams. Die Freigaben werden dort verwaltet.',
+    ] : [
+        'für dein Konto wurde ein Link zum Zurücksetzen des Passworts angefordert.',
+        'Über den Button unten kannst du ein neues persönliches Passwort festlegen. Danach meldest du dich mit deinem Benutzernamen und dem neuen Passwort wieder am Portal an.',
+    ];
+    $footer = $invite
+        ? 'Dein persönlicher Link ist 24 Stunden gültig und kann nur einmal verwendet werden. Teile ihn nicht mit anderen. Ist er abgelaufen, kann die Administration dir eine neue Einladung senden. Falls du diese Einladung nicht erwartet hast, kontaktiere dein Team.'
+        : 'Dieser Link ist eine Stunde gültig und kann nur einmal verwendet werden. Falls du kein neues Passwort angefordert hast, ignoriere diese Nachricht. Dein Passwort bleibt dann unverändert. Teile diesen Link nicht mit anderen.';
+    $content = portalEmail($db, $subject, 'Hallo '.$name.',', $paragraphs,
+        ['Benutzername'=>$username, 'E-Mail'=>$link['email'], 'Portal'=>httpsUrl($config['portal_url'])],
+        $invite ? 'Mein Passwort festlegen' : 'Neues Passwort festlegen', $link['url'], $footer);
+    return ['subject'=>$subject] + $content;
+}
 function deliverPasswordLink(PDO $db, array $config, int $id, string $purpose): void
 {
     $link = createPasswordLink($db,$config,$id,$purpose);
     try {
-        $subject = $purpose === 'invite' ? 'Dein Zugang zum Produktionsportal' : 'Passwort für das Produktionsportal zurücksetzen';
-        $duration = $purpose === 'invite' ? '24 Stunden' : 'eine Stunde';
-        $account = portalUser($db, $id);
-        $username = $account['username'] ?? '';
-        sendPortalEmail($db,$link['email'],$subject,"Hallo,\n\ndein Benutzername: $username\n\nÜber diesen Link kannst du dein Passwort selbst festlegen:\n\n".$link['url']."\n\nDer Link ist $duration gültig und kann nur einmal verwendet werden.\nFalls du diese E-Mail nicht erwartet hast, kannst du sie ignorieren.\n");
+        $content = passwordEmail($db, $config, $id, $purpose, $link);
+        sendPortalEmail($db, $link['email'], $content['subject'], $content['text'], null, $content);
     } catch (\Throwable $error) {
         $db->prepare('DELETE FROM portal_password_links WHERE token_hash=?')->execute([$link['hash']]);
         throw new \RuntimeException('Die E-Mail konnte nicht versendet werden. Bitte SMTP-Einstellungen prüfen und erneut senden.');

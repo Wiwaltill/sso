@@ -16,11 +16,7 @@
         ...[...form.querySelectorAll('button[name="action"]')].map(el => el.value),
     ]);
     function feedback(form, text, danger = false, warning = false) {
-        let box = form.querySelector('[data-async-feedback]');
-        if (!box) { box = document.createElement('div'); box.dataset.asyncFeedback = ''; form.prepend(box); }
-        box.className = `alert ${danger ? 'alert-danger' : warning ? 'alert-warning' : 'alert-success'} mb-2`;
-        box.setAttribute('role', danger ? 'alert' : 'status');
-        box.textContent = text;
+        window.PortalToast(text, danger ? 'danger' : warning ? 'warning' : 'success');
     }
     async function refresh(destination, submitted, action) {
         const response = await fetch(destination, { credentials: 'same-origin', cache: 'no-store' });
@@ -69,8 +65,11 @@
         const action = data.get('action');
         pending.add(form);
         form.setAttribute('aria-busy','true');
-        feedback(form, 'Wird verarbeitet …');
-        form.querySelector('[data-async-feedback]').className = 'alert alert-info mb-2';
+        const progress = document.createElement('div');
+        progress.className = 'small text-body-secondary';
+        progress.setAttribute('role','status');
+        progress.textContent = 'Wird verarbeitet …';
+        form.append(progress);
         const buttons = [...form.querySelectorAll('button[type="submit"],button:not([type])')];
         const disabled = buttons.map(b => b.disabled);
         buttons.forEach(b => { b.disabled = true; });
@@ -94,6 +93,7 @@
         } catch (error) {
             feedback(output, error.message || 'Verbindungsfehler. Deine Eingaben bleiben erhalten. Bitte vor erneutem Speichern den Status prüfen.', true);
         } finally {
+            progress.remove();
             pending.delete(form);
             form.removeAttribute('aria-busy');
             buttons.forEach((b,i) => { b.disabled = disabled[i]; });

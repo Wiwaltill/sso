@@ -101,6 +101,7 @@ $fields = [
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Produktionsportal einrichten</title>
+<script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
@@ -122,7 +123,7 @@ $fields = [
         <section class="col-md-7" aria-labelledby="auth-title"><div class="card shadow-sm"><div class="card-body">
             <h2 class="h5" id="auth-title">Anmeldung und Anwendungen</h2>
             <p>Lege das erste Administratorkonto an und trage die SSO-Adressen der beiden Apps ein.</p>
-            <?php if ($error): ?><p role="alert" class="alert alert-danger"><?= e($error) ?></p><?php endif ?>
+            <?php if ($error): ?><p data-initial-toast data-type="danger" role="alert" class="alert alert-danger"><?= e($error) ?></p><?php endif ?>
             <?php if (!$ready): ?><p>Die Eingabe wird verfügbar, sobald die Serverprüfung abgeschlossen ist.</p><?php endif ?>
             <form method="post" action="install.php">
                 <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">

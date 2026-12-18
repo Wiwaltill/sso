@@ -305,3 +305,20 @@ summary { cursor: pointer; }
     from { background: rgb(0 0 0 / 0%); }
     to { background: rgb(0 0 0 / 50%); }
 }
+
+.portal-toasts {
+    z-index: 2000;
+    inset: 0 auto auto 50%;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    width: max-content;
+    max-width: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+.portal-toasts .toast { pointer-events: auto; max-width: calc(100vw - 2rem); box-shadow: var(--bs-box-shadow); }
+@media (prefers-reduced-motion: no-preference) {
+    .portal-toasts .toast { animation: portal-menu-in 160ms ease-out; }
+}

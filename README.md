@@ -82,8 +82,16 @@ Zusätzliche Regressionstests: `php tests/email.php`. Die Tests prüfen Migratio
 
 ## Asynchrone Formulare
 
-Verwaltungs-, Profil- und Passwortformulare senden Änderungen ohne vollständiges Neuladen und zeigen den Status direkt am Formular. Bei Fehlern bleiben die Eingaben erhalten; Mehrfachklicks während einer laufenden Anfrage werden abgefangen. Nach Änderungen an Konten, Freigaben oder Diensten werden die Ansichten aktualisiert, während andere offene Formulare ihre Eingaben und Dateiauswahl behalten. Anmeldung und Abmeldung führen nach erfolgreicher Verarbeitung zur Zielseite.
+Verwaltungs-, Profil- und Passwortformulare senden Änderungen ohne vollständiges Neuladen und zeigen den Status als schwebende Benachrichtigung wie in CrewDispo. Bei Fehlern bleiben die Eingaben erhalten; Mehrfachklicks während einer laufenden Anfrage werden abgefangen. Nach Änderungen an Konten, Freigaben oder Diensten werden die Ansichten aktualisiert, während andere offene Formulare ihre Eingaben und Dateiauswahl behalten. Anmeldung und Abmeldung führen nach erfolgreicher Verarbeitung zur Zielseite.
 
 Die SMTP-Testmail nutzt die Werte im selben Einstellungsformular, einschließlich eines neu eingegebenen Passworts. Sie speichert diese Werte nicht automatisch. Erst **E-Mail-Einstellungen speichern** übernimmt sie dauerhaft. Während SMTP sendet, wird die PHP-Sitzungssperre freigegeben, damit andere Portal-Anfragen weiterlaufen können. Zugangsdaten bleiben im Formular und werden nicht im Browser-Speicher abgelegt.
 
 Async-Regressionstests mit einer separat installierten Happy-DOM-Testumgebung: `node tests/async-forms.mjs /pfad/zu/node_modules/happy-dom/lib/index.js`. Happy DOM wird für den Produktivbetrieb nicht benötigt.
+
+## Benachrichtigungen und E-Mail-Gestaltung
+
+Erfolgsmeldungen, Warnungen und Fehler erscheinen als schließbare Toasts mittig über der Seite. Die Anzeigedauer beträgt je nach Typ 3,5 bis 7 Sekunden und pausiert bei Maus- oder Tastaturfokus. Die Meldungen sind auch über geöffneten Kontodialogen sichtbar. Dauerhafte Informationen wie einmalig angezeigte Kopplungsdaten bleiben in ihrem jeweiligen Bereich erhalten.
+
+Einladungen, Passwortzurücksetzungen und Testmails werden als HTML im Corporate Design mit passender Textalternative versendet. Firmenname und Farben kommen aus System → Corporate Design; ein hinterlegtes Logo wird eingebettet. Einladungen enthalten eine persönliche Ansprache, eine Einführung in das Portal, die Zugangsdaten ohne Passwort, die nächsten Schritte und den zeitlich begrenzten Link zur Passwortvergabe. Es werden keine Passwörter per E-Mail verschickt.
+
+Toast-Regressionstest mit derselben separaten Happy-DOM-Testumgebung: `node tests/toast.mjs /pfad/zu/node_modules/happy-dom/lib/index.js`.
