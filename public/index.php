@@ -306,9 +306,9 @@ try {
             $target = $id ? portalUser($db, $id) : null;
             if (!$target || !empty($target['admin'])) throw new InvalidArgumentException('Bitte ein aktives Teamkonto wählen.');
             if (!allowEmailRequest($db, 'invite:' . $id, 3)) throw new InvalidArgumentException('Für dieses Konto wurden bereits mehrere E-Mails gesendet. Bitte später erneut versuchen.');
-            try { deliverPasswordLink($db, $config, $id, 'invite'); }
+            try { deliverPasswordLink($db, $config, $id, 'reset'); }
             catch (RuntimeException $e) { throw new InvalidArgumentException($e->getMessage()); }
-            $_SESSION['notice'] = 'E-Mail zur Passwortvergabe versendet.';
+            $_SESSION['notice'] = 'Link zum Passwortzurücksetzen versendet.';
             $destination .= '?page=team';
         } elseif ($action === 'account' && !empty($user['admin'])) {
             $destination .= '?page=team';

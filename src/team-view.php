@@ -25,7 +25,7 @@
                         <form method="post" action="?page=team" class="ms-2">
                             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                             <input type="hidden" name="id" value="<?= (int) $account['id'] ?>">
-                            <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Passwort-E-Mail senden</button>
+                            <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Link zum Passwortzurücksetzen senden</button>
                         </form>
                     <?php endif ?>
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
@@ -86,7 +86,7 @@
         <label class="form-label mb-0">Nachname<input class="form-control" name="last_name" maxlength="120"></label>
         <label class="form-label mb-0">Benutzername<input class="form-control" name="username" maxlength="64" required></label>
         <label class="form-label mb-0">E-Mail<input class="form-control" type="email" name="email" maxlength="254" autocomplete="email" required></label>
-        <p class="small text-body-secondary mb-0">Neue aktive Konten erhalten per E-Mail einen Link und vergeben ihr Passwort selbst. Bestehende Konten können eine Passwort-E-Mail erhalten.</p>
+        <p class="small text-body-secondary mb-0">Neue aktive Konten erhalten per E-Mail einen Link und vergeben ihr Passwort selbst. Für bestehende Konten kann ein Link zum Passwortzurücksetzen gesendet werden.</p>
         <label class="form-check">
             <input class="form-check-input" type="checkbox" name="active" checked> Aktiv
         </label>
