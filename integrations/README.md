@@ -67,3 +67,7 @@ Zeige Verbindungsfehler im Administrationsbereich und Anmeldefehler im Loginabla
 6. Freigabeentzug, Kontodeaktivierung, Schlüsselrotation, Dienstlöschung und Portal-Ausfall prüfen. Bestehende lokale Sitzungen entsprechend der eigenen Sitzungsregeln behandeln.
 
 Änderungen an diesem Protokoll müssen mit dem API-Vertrag und bestehenden Installationen abgeglichen werden. Eine Integration ist erst vollständig, wenn Einrichtung, Rotation und Kontozuordnung ohne gemeinsame Serverpfade möglich sind.
+
+## Gemeinsamer Footer der Portal-Tools
+
+Produktionsportal, Stromplaner, Production Cloud und vCard CMS verwenden denselben Footer: eine dezente obere Trennlinie, 1 rem vertikaler Abstand und einen Bootstrap-Container mit kleiner, sekundärer Schrift. Links steht „© aktuelle Jahreszahl TiLL Esser · Toolname“, rechts der GitHub-Link mit dem Bootstrap-GitHub-Symbol. Die Elemente umbrechen auf schmalen Bildschirmen; Farben folgen dem Hell-/Dunkelmodus. Zusätzliche Versions- und Updatehinweise stehen in einer separaten zweiten Zeile. Im Druck wird der Footer ausgeblendet. Es sind keine gemeinsamen Serverpfade oder Laufzeitabhängigkeiten zwischen den Tools nötig.
