@@ -9,7 +9,7 @@
         if (['checkbox','radio'].includes(input.type)) return input.checked !== input.defaultChecked;
         return 'defaultValue' in input && input.value !== input.defaultValue;
     });
-    const structural = new Set(['account','client_access','client_save','client_rotate','client_delete','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
+    const structural = new Set(['account_delete','account','client_access','client_save','client_rotate','client_delete','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
     const key = form => JSON.stringify([
         form.getAttribute('action'), form.id,
         ...[...form.querySelectorAll('input[type="hidden"]')].filter(el => ['id','client_id','action','app'].includes(el.name) && !(el.name === 'id' && form.querySelector('input[name="action"]')?.value === 'account')).map(el => [el.name,el.value]),
@@ -59,8 +59,10 @@
         if (url.origin !== location.origin || !['index.php','password.php'].includes(url.pathname.split('/').pop())) return;
         event.preventDefault();
         if (pending.has(form)) return;
+        if (form.hasAttribute('data-delete-account') && !window.confirm(`Konto „${form.dataset.deleteAccount}“ endgültig löschen? Profil, E-Mail, Freigaben und Anmeldelinks werden entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Daten in externen Tools bleiben erhalten.`)) return;
         const button = event.submitter;
         const data = new FormData(form);
+        if (form.hasAttribute('data-delete-account')) data.set('confirm_delete','1');
         if (button?.name) data.set(button.name, button.value);
         const action = data.get('action');
         pending.add(form);

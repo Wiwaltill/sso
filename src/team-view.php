@@ -29,6 +29,12 @@
                             <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Link zum Passwortzurücksetzen senden</button>
                         </form>
                     <?php endif ?>
+                    <form method="post" action="?page=team" data-delete-account="<?= e(profileName($account)) ?>">
+                        <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                        <input type="hidden" name="id" value="<?= (int) $account['id'] ?>">
+                        <input type="hidden" name="confirm_delete" value="0">
+                        <button class="btn btn-sm btn-outline-danger" name="action" value="account_delete"><i class="bi bi-trash-fill me-1" aria-hidden="true"></i>Löschen</button>
+                    </form>
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
                     <a class="btn btn-sm btn-outline-primary" href="?page=profile">Mein Profil</a>
                 <?php endif ?>

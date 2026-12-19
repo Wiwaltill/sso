@@ -38,3 +38,14 @@ for(const success of [false,true]) {
  console.log('PASS service deletion refresh preserves another form node and password');
  w.close();
 }
+{
+ const w=new Window({url:'https://portal.example/index.php?page=team'});
+ w.document.body.innerHTML='<form method="post" action="?page=team" data-delete-account="Test Person"><input name="id" value="2"><input name="confirm_delete" value="0"><button name="action" value="account_delete">Löschen</button></form>';
+ let calls=0;let question='';w.confirm=text=>{question=text;return false;};w.fetch=async()=>{calls++;throw Error('Cancelled deletion must never submit');};
+ w.eval(fs.readFileSync('public/async-forms.js','utf8'));
+ const form=w.document.querySelector('form');
+ form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:form.querySelector('button')}));
+ if(calls!==0||!question.includes('Test Person')||!question.includes('nicht rückgängig'))throw Error('Missing cancellable deletion confirmation');
+ if(form.elements.confirm_delete.value!=='0')throw Error('Cancelled delete changed confirmation');
+ console.log('PASS cancelling account deletion prevents submission');w.close();
+}

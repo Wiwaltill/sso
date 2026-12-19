@@ -95,3 +95,5 @@ Erfolgsmeldungen, Warnungen und Fehler erscheinen als schließbare Toasts mittig
 Einladungen, Passwortzurücksetzungen und Testmails werden als HTML im Corporate Design mit passender Textalternative versendet. Firmenname und Farben kommen aus System → Corporate Design; ein hinterlegtes Logo wird eingebettet. Einladungen enthalten eine persönliche Ansprache, eine Einführung in das Portal, die Zugangsdaten ohne Passwort, die nächsten Schritte und den zeitlich begrenzten Link zur Passwortvergabe. Es werden keine Passwörter per E-Mail verschickt.
 
 Toast-Regressionstest mit derselben separaten Happy-DOM-Testumgebung: `node tests/toast.mjs /pfad/zu/node_modules/happy-dom/lib/index.js`.
+
+Unter **Team → Löschen** können Administratoren andere Konten nach einer Sicherheitsabfrage entfernen. Das eigene Konto und der letzte aktive Administrator sind geschützt. Profil, E-Mail, Dienstfreigaben, Anmeldelinks und offene Codes werden entfernt; eine anonymisierte, inaktive Zeile reserviert die bisherige Portal-ID dauerhaft. Konten und Produktionsdaten in externen Tools werden nicht gelöscht.

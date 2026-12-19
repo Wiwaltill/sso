@@ -113,6 +113,7 @@ try {
     }
     $db = portalDb(dirname(__DIR__));
     initializeRememberedLogins($db);
+    ProductionPortal\initializeTeam($db);
     initializeEmail($db);
     initializeProfiles($db);
     if (($_SESSION['expires'] ?? 0) > time()) {
@@ -171,6 +172,7 @@ try {
         $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
             first_name, last_name, avatar_type, COALESCE(e.email, '') AS email FROM users LEFT JOIN portal_profiles ON portal_profiles.user_id = users.id LEFT JOIN portal_account_emails e ON e.user_id = users.id
+            WHERE NOT EXISTS (SELECT 1 FROM portal_deleted_accounts d WHERE d.user_id=users.id)
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -310,6 +312,12 @@ try {
             try { deliverPasswordLink($db, $config, $id, 'reset'); }
             catch (RuntimeException $e) { throw new InvalidArgumentException($e->getMessage()); }
             $_SESSION['notice'] = 'Link zum Passwortzurücksetzen versendet.';
+            $destination .= '?page=team';
+        } elseif ($action === 'account_delete' && !empty($user['admin'])) {
+            $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options'=>['min_range'=>1]]);
+            if (!$id || ($_POST['confirm_delete'] ?? '') !== '1') throw new InvalidArgumentException('Bitte das Löschen des Kontos bestätigen.');
+            ProductionPortal\deleteTeamAccount($db, $id, (int) $user['id']);
+            $_SESSION['notice'] = 'Konto und zugehörige Portaldaten gelöscht.';
             $destination .= '?page=team';
         } elseif ($action === 'account' && !empty($user['admin'])) {
             $destination .= '?page=team';
