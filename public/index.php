@@ -13,6 +13,7 @@ require dirname(__DIR__) . '/src/auth.php';
 require dirname(__DIR__) . '/src/email.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
+require dirname(__DIR__) . '/src/team.php';
 require dirname(__DIR__) . '/src/connected-services.php';
 require dirname(__DIR__) . '/src/connected-api.php';
 ini_set('display_errors', '0');
@@ -304,7 +305,7 @@ try {
         } elseif ($action === 'invite_resend' && !empty($user['admin'])) {
             $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
             $target = $id ? portalUser($db, $id) : null;
-            if (!$target || !empty($target['admin'])) throw new InvalidArgumentException('Bitte ein aktives Teamkonto wählen.');
+            if (!$target) throw new InvalidArgumentException('Bitte ein aktives Teamkonto wählen.');
             if (!allowEmailRequest($db, 'invite:' . $id, 3)) throw new InvalidArgumentException('Für dieses Konto wurden bereits mehrere E-Mails gesendet. Bitte später erneut versuchen.');
             try { deliverPasswordLink($db, $config, $id, 'reset'); }
             catch (RuntimeException $e) { throw new InvalidArgumentException($e->getMessage()); }
@@ -324,9 +325,8 @@ try {
                 if (!$id) {
                     throw new DomainException('Ungültiges Konto.', 400);
                 }
-                $stmt = $db->prepare('UPDATE users SET active = ?,
-                    "production-cloud" = COALESCE(?, "production-cloud") WHERE id = ? AND username = ? AND admin = 0');
-                $stmt->execute([$active, $cloud, $id, $name]);
+                $stmt = $db->prepare('UPDATE users SET "production-cloud" = COALESCE(?, "production-cloud") WHERE id = ? AND username = ?');
+                $stmt->execute([$cloud, $id, $name]);
                 if ($stmt->rowCount() !== 1) {
                     throw new DomainException('Dieses Konto kann hier nicht bearbeitet werden.', 403);
                 }
@@ -344,6 +344,9 @@ try {
                 $db->prepare('DELETE FROM portal_password_links WHERE user_id = ?')->execute([$id]);
             }
             $profileId = isset($_POST['id']) ? $id : (int) $db->lastInsertId();
+            $role = isset($_POST['role_present']) ? isset($_POST['admin']) : (bool) ($db->query('SELECT admin FROM users WHERE id=' . $profileId)->fetchColumn());
+            ProductionPortal\saveAccountRole($db, $profileId, $role, (bool) $active, (int) $user['id']);
+            if (isset($_POST['tools_present'])) ProductionPortal\saveAccountTools($db, $profileId, $_POST['tools'] ?? []);
             saveAccountEmail($db, $profileId, $email);
             saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));
             $db->commit();

@@ -17,8 +17,9 @@
                         </div>
                     </div>
                 </div>
-                <?php if (!$account['admin']): ?>
-                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'production-cloud'])); ?>
+                <?php if ((int) $account['id'] !== (int) $user['id']): ?>
+                    <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'admin', 'production-cloud'])); ?>
+                    <?php $payload['tools'] = array_values(array_filter(array_column($managedClients, 'id'), static fn(string $id): bool => in_array((string) $account['id'], array_map('strval', $clientAccess[$id] ?? []), true))); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
                     <?php if ($account['active'] && $account['email'] !== ''): ?>
@@ -73,7 +74,7 @@
     </div>
 </section>
 <?php endif ?>
-<dialog class="account-dialog account-drawer shadow" id="team-dialog" aria-labelledby="team-dialog-title">
+<dialog class="account-dialog team-modal shadow" id="team-dialog" aria-labelledby="team-dialog-title">
     <div class="d-flex justify-content-between align-items-center border-bottom p-3">
         <h2 class="h5 mb-0" id="team-dialog-title">Konto anlegen</h2>
         <button class="btn-close" type="button" aria-label="Schließen" data-close-dialog></button>
@@ -90,8 +91,16 @@
         <label class="form-check">
             <input class="form-check-input" type="checkbox" name="active" checked> Aktiv
         </label>
+        <input type="hidden" name="role_present" value="1">
+        <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label>
+        <small class="text-body-secondary">Administratoren verwalten Konten, Dienstfreigaben und Systemeinstellungen. Tool-Freigaben werden separat ausgewählt.</small>
+        <input type="hidden" name="tools_present" value="1">
         <fieldset>
-            <legend class="h6">SSO-Freigaben</legend>
+            <legend class="h6">Tools freigeben</legend>
+            <?php foreach ($managedClients as $client): ?>
+                <label class="form-check"><input class="form-check-input" type="checkbox" name="tools[]" value="<?= e($client['id']) ?>"> <?= e($client['name']) ?></label>
+            <?php endforeach ?>
+            <?php if (!$managedClients && !$apps): ?><p class="small text-body-secondary">Noch keine Tools gekoppelt.</p><?php endif ?>
             <?php foreach (array_diff_key($apps, array_fill_keys($disabledSso, true)) as $key => [$name]): ?>
                 <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($ssoServices[$key]['name'] ?? $name) ?></label>
             <?php endforeach ?>

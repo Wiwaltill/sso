@@ -34,10 +34,11 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             fields.username.readOnly = Boolean(account);
             fields.email.required = !account;
             for (const name of ['first_name', 'last_name', 'username', 'email']) fields[name].value = account?.[name] ?? '';
-            for (const name of ['active', 'stromplaner', 'production-cloud']) {
+            for (const name of ['active', 'admin', 'stromplaner', 'production-cloud']) {
                 if (!fields[name]) continue;
                 fields[name].checked = account ? Boolean(Number(account[name])) : name === 'active';
             }
+            for (const tool of form.querySelectorAll('input[name="tools[]"]')) tool.checked = account?.tools?.includes(tool.value) ?? false;
             dialog.querySelector('h2').textContent = account ? 'Teamkonto bearbeiten' : 'Konto anlegen';
             dialog.querySelector('[data-account-save-label]').textContent = account ? 'Änderungen speichern' : 'Konto anlegen';
         }
