@@ -41,6 +41,7 @@ for(const success of [false,true]) {
 {
  const w=new Window({url:'https://portal.example/index.php?page=team'});
  w.document.body.innerHTML='<form method="post" action="?page=team" data-delete-account="Test Person"><input name="id" value="2"><input name="confirm_delete" value="0"><button name="action" value="account_delete">Löschen</button></form>';
+ w.eval(fs.readFileSync('public/account-ui.js','utf8'));
  let calls=0;let question='';w.PortalConfirm=async(title,text)=>{question=text;return false;};w.fetch=async()=>{calls++;throw Error('Cancelled deletion must never submit');};
  w.eval(fs.readFileSync('public/async-forms.js','utf8'));
  const form=w.document.querySelector('form');

@@ -1,6 +1,5 @@
 (() => {
     const pending = new WeakSet();
-    const confirming = new WeakSet();
     const drafts = new WeakSet();
     for (const type of ['input','change']) document.addEventListener(type, event => {
         if (event.target.form) drafts.add(event.target.form);
@@ -59,21 +58,15 @@
         const url = new URL(form.action, location.href);
         if (url.origin !== location.origin || !['index.php','password.php'].includes(url.pathname.split('/').pop())) return;
         event.preventDefault();
-        if (pending.has(form) || confirming.has(form)) return;
-        if (form.hasAttribute('data-delete-account')) {
-            if (!window.PortalConfirm) { feedback(form, 'Die Sicherheitsabfrage konnte nicht geladen werden. Bitte die Seite neu laden.', true); return; }
-            confirming.add(form);
-            let approved;
-            try {
-                approved = await window.PortalConfirm('Konto löschen?', `Konto „${form.dataset.deleteAccount}“ endgültig löschen? Profil, E-Mail, Freigaben und Anmeldelinks werden entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Daten in externen Tools bleiben erhalten.`, 'Endgültig löschen');
-            } finally { confirming.delete(form); }
-            if (!approved || !form.isConnected) return;
-        }
+        if (pending.has(form)) return;
         const button = event.submitter;
         const data = new FormData(form);
-        if (form.hasAttribute('data-delete-account')) data.set('confirm_delete','1');
         if (button?.name) data.set(button.name, button.value);
         const action = data.get('action');
+        if (action === 'account_delete' && data.get('confirm_delete') !== '1') {
+            feedback(form, 'Die Sicherheitsabfrage ist noch nicht geladen. Bitte lade die Teamseite neu.', true);
+            return;
+        }
         pending.add(form);
         form.setAttribute('aria-busy','true');
         const progress = document.createElement('div');

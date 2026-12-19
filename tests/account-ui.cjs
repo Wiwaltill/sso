@@ -6,7 +6,7 @@ for(const account of [null,{id:7,username:'test',first_name:'Test',last_name:'Pe
  const tools=[{value:'planner'},{value:'cloud'}];
  const dialog={id:'team-dialog',showModal(){opened=true},querySelector(s){return s==='form'?{elements:fields,reset(){},querySelectorAll(){return tools}}:s==='h2'?title:label}};
  const trigger={dataset:{openDialog:'team-dialog',...(account?{account:JSON.stringify(account)}:{})},addEventListener(e,fn){click=fn}};
- vm.runInNewContext(fs.readFileSync('public/account-ui.js','utf8'),{document:{getElementById:()=>dialog,querySelectorAll:s=>s==='[data-open-dialog]'?[trigger]:[],querySelector:()=>null}});
+ vm.runInNewContext(fs.readFileSync('public/account-ui.js','utf8'),{window:{},document:{getElementById:()=>dialog,querySelectorAll:s=>s==='[data-open-dialog]'?[trigger]:[],querySelector:()=>null}});
  click();if(!opened)throw Error('Dialog did not open');
  if(fields.admin.checked!==Boolean(account?.admin))throw Error('Wrong administrator role');
  if(tools[0].checked!==Boolean(account?.tools?.includes('planner'))||tools[1].checked)throw Error('Wrong tool assignments');
