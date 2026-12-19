@@ -17,13 +17,14 @@
                         </div>
                     </div>
                 </div>
+                <div class="d-flex align-items-center flex-wrap gap-2">
                 <?php if ((int) $account['id'] !== (int) $user['id']): ?>
                     <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'admin', 'production-cloud'])); ?>
                     <?php $payload['tools'] = array_values(array_filter(array_column($managedClients, 'id'), static fn(string $id): bool => in_array((string) $account['id'], array_map('strval', $clientAccess[$id] ?? []), true))); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
                     <?php if ($account['active'] && $account['email'] !== ''): ?>
-                        <form method="post" action="?page=team" class="ms-2">
+                        <form method="post" action="?page=team">
                             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                             <input type="hidden" name="id" value="<?= (int) $account['id'] ?>">
                             <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Passwort zurücksetzen</button>
@@ -38,6 +39,7 @@
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
                     <a class="btn btn-sm btn-outline-primary" href="?page=profile">Mein Profil</a>
                 <?php endif ?>
+                </div>
             </div>
         </article>
     <?php endforeach ?>
