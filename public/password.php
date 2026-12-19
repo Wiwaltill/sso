@@ -2,6 +2,7 @@
 declare(strict_types=1);
 use function ProductionPortal\{portalDb, token, validToken, initializeRememberedLogins, initializeEmail, emailAddress, allowEmailRequest, deliverPasswordLink, passwordLinkAccount, redeemPasswordLink};
 require dirname(__DIR__) . '/src/local.php';
+require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/auth.php';
 require dirname(__DIR__) . '/src/email.php';
 header('Cache-Control: no-store');
