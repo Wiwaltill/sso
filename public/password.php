@@ -83,4 +83,5 @@ if ($async) passwordReply($error ? (http_response_code() ?: 422) : 200, ['messag
 </form>
 <?php endif ?>
 <a class="d-inline-block mt-3" href="index.php">Zur Anmeldung</a>
-</div></section></main></body></html>
+</div></section></main><?php require dirname(__DIR__) . '/src/footer.php'; ?>
+</body></html>

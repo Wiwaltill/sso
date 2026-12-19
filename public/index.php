@@ -620,5 +620,6 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
         </div>
     <?php endif ?>
 </main>
+<?php require dirname(__DIR__) . '/src/footer.php'; ?>
 </body>
 </html>

@@ -141,5 +141,6 @@ $fields = [
         </div></div></section>
     </div>
 </main>
+<?php require dirname(__DIR__) . '/src/footer.php'; ?>
 </body>
 </html>
