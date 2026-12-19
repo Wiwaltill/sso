@@ -324,3 +324,4 @@ summary { cursor: pointer; }
 }
 
 .team-modal { width: min(42rem, calc(100% - 2rem)); margin: auto; border-radius: 1rem; }
+.portal-confirm { width: min(32rem, calc(100% - 2rem)); margin: auto; border-radius: 1rem; }

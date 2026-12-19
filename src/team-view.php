@@ -26,7 +26,7 @@
                         <form method="post" action="?page=team" class="ms-2">
                             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                             <input type="hidden" name="id" value="<?= (int) $account['id'] ?>">
-                            <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Link zum Passwortzurücksetzen senden</button>
+                            <button class="btn btn-sm btn-outline-secondary" name="action" value="invite_resend"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>Passwort zurücksetzen</button>
                         </form>
                     <?php endif ?>
                     <form method="post" action="?page=team" data-delete-account="<?= e(profileName($account)) ?>">
