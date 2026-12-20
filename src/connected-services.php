@@ -5,6 +5,7 @@ namespace ProductionPortal;
 
 use InvalidArgumentException;
 use PDO;
+require_once __DIR__.'/notifications.php';
 
 function initializeConnectedServices(PDO $db): void
 {
@@ -12,6 +13,11 @@ function initializeConnectedServices(PDO $db): void
         id TEXT PRIMARY KEY NOT NULL, secret_hash TEXT NOT NULL, name TEXT NOT NULL,
         description TEXT NOT NULL, url TEXT NOT NULL, callback TEXT NOT NULL, icon TEXT NOT NULL
     )');
+    $columns=$db->query('PRAGMA table_info(portal_clients)')->fetchAll(PDO::FETCH_COLUMN,1);
+    if(!in_array('require_admin',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN require_admin INTEGER NOT NULL DEFAULT 0');
+    if(!in_array('launch_uri',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN launch_uri TEXT');
+    if(!in_array('application_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN application_id TEXT');
+    migrateConnectedAdminLaunches($db);
     $db->exec('CREATE TABLE IF NOT EXISTS portal_client_status (
         client_id TEXT PRIMARY KEY NOT NULL, callback TEXT NOT NULL, confirmed_at INTEGER NOT NULL
     )');
@@ -24,9 +30,35 @@ function initializeConnectedServices(PDO $db): void
     )');
 }
 
+// Repair older CMS connections before rendering tiles or handling API requests.
+function migrateConnectedAdminLaunches(PDO $db): void
+{
+    $rows=$db->query('SELECT id,name,callback,launch_uri,application_id FROM portal_clients')->fetchAll(PDO::FETCH_ASSOC);
+    $update=$db->prepare('UPDATE portal_clients SET application_id=?,launch_uri=? WHERE id=? AND callback=?');
+    foreach($rows as $row){
+        $callback=$row['callback']??'';
+        if(!is_string($callback)||!str_ends_with($callback,'/portal-login'))continue;
+        $parts=parse_url($callback);
+        if(($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['query'])||isset($parts['fragment']))continue;
+        $isCms=($row['application_id']??'')==='vcard-cms'
+            ||strtolower($parts['host']??'')==='vc.example.org'
+            ||preg_match('/\bvcard(?:[\s_-]*cms)?\b/i',$row['name']??'')===1;
+        if(!$isCms)continue;
+        $target=substr($callback,0,-strlen('portal-login')).'admin';
+        if(($row['application_id']??'')!=='vcard-cms'||($row['launch_uri']??'')!==$target)$update->execute(['vcard-cms',$target,$row['id'],$callback]);
+    }
+}
+function registerConnectedApplication(PDO $db,string $id,string $hash,string $callback,mixed $application): bool
+{
+    if($application!=='vcard-cms'||!str_ends_with($callback,'/portal-login'))return false;
+    $target=substr($callback,0,-strlen('portal-login')).'admin';
+    $stmt=$db->prepare('UPDATE portal_clients SET application_id=?,launch_uri=? WHERE id=? AND secret_hash=? AND callback=?');
+    $stmt->execute(['vcard-cms',$target,$id,$hash,$callback]);return $stmt->rowCount()===1;
+}
+
 function connectedServices(PDO $db, int $userId, bool $all = false): array
 {
-    $stmt = $db->prepare('SELECT c.id, c.name, c.description, c.url, c.callback, c.icon, s.confirmed_at
+    $stmt = $db->prepare('SELECT c.id, c.name, c.description, COALESCE(c.launch_uri, c.url) AS url, c.callback, c.icon, s.confirmed_at
         FROM portal_clients c LEFT JOIN portal_client_status s ON s.client_id = c.id AND s.callback = c.callback
         WHERE ? OR EXISTS (
         SELECT 1 FROM portal_client_users a WHERE a.client_id = c.id AND a.user_id = ?)
@@ -60,10 +92,12 @@ function saveConnectedService(PDO $db, array $input): ?array
     if ($id === '') {
         $id = token();
         $secret = token();
-        $db->prepare('INSERT INTO portal_clients VALUES (?, ?, ?, ?, ?, ?, ?)')
+        $db->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([$id, hash('sha256', $secret), $name, $description, $url, $callback, $icon]);
         $credentials = ['id' => $id, 'secret' => $secret];
     } else {
+        $stmt = $db->prepare('UPDATE portal_clients SET launch_uri = CASE WHEN callback = ? THEN launch_uri ELSE NULL END WHERE id = ?');
+        $stmt->execute([$callback,$id]);
         $stmt = $db->prepare('UPDATE portal_clients SET name = ?, description = ?, url = ?, callback = ?, icon = ? WHERE id = ?');
         $stmt->execute([$name, $description, $url, $callback, $icon, $id]);
         if ($stmt->rowCount() !== 1) {
@@ -96,12 +130,20 @@ function saveConnectedServiceAccess(PDO $db, array $input): void
     if (connectedServiceCallback($db, $id) === null) {
         throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
     }
+    $required=$db->prepare('SELECT require_admin FROM portal_clients WHERE id = ?');$required->execute([$id]);
+    if((int)$required->fetchColumn()===1){
+        $ids=array_values(array_unique($users));
+        $count=0;
+        if($ids){$admins=$db->prepare('SELECT COUNT(*) FROM users WHERE active = 1 AND admin = 1 AND id IN ('.implode(',',array_fill(0,count($ids),'?')).')');$admins->execute($ids);$count=(int)$admins->fetchColumn();}
+        if($count<1)throw new InvalidArgumentException('Für diesen Dienst muss mindestens ein aktiver Administrator freigegeben bleiben.');
+    }
     $db->prepare('DELETE FROM portal_client_users WHERE client_id = ? AND user_id IN (SELECT id FROM users WHERE active = 1)')->execute([$id]);
     $grant = $db->prepare('INSERT INTO portal_client_users SELECT ?, id FROM users WHERE id = ? AND active = 1
         ON CONFLICT(client_id, user_id) DO NOTHING');
     foreach ($users as $user) {
         $grant->execute([$id, (int) $user]);
     }
+    queueConnectedNotification($db,$id);
     $db->commit();
 }
 

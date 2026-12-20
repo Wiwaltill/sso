@@ -44,6 +44,11 @@ if (isset($_GET['api'])) {
     connectedApi(dirname(__DIR__), $file, $_GET['api']);
 }
 
+register_shutdown_function(static function()use($file){
+    if(!file_exists($file))return;
+    try{$cfg=require $file;$db=portalDb(dirname(__DIR__));if($db->inTransaction())return;ProductionPortal\dispatchConnectedNotifications($db,httpsUrl($cfg['portal_url']));}catch(Throwable $e){}
+});
+
 session_name('production_portal');
 session_start([
     'use_strict_mode' => 1,
@@ -369,6 +374,7 @@ try {
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
+        if(in_array($action,['profile','remove_avatar','account','design'],true))ProductionPortal\queueConnectedNotification($db);
         if ($async) {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);

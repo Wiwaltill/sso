@@ -45,3 +45,33 @@ Freigaben werden bei Ausgabe und Einlösung des Codes geprüft. Das Ersetzen des
 ## Personalisierung
 
 Der Connection-Endpunkt liefert unter `branding` den Firmennamen (`company_name`), die Haupt- und Headerfarbe (`primary_color`, `header_color`), die Darstellungspräferenz (`theme` mit `system`, `light` oder `dark`) und die absolute HTTPS-Adresse des Logos (`logo_url` oder `null`). Die Anwendung kann die Werte bei der Kopplung und später regelmäßig abrufen. Sie behandelt Firmennamen als Text, validiert Farben als sechsstellige Hex-Werte und lädt das Logo ohne Kopplungsschlüssel von der Portalinstanz. Vorübergehende Abruffehler können mit der zuletzt gültigen Personalisierung überbrückt werden.
+
+## Profildaten für Kontaktentwürfe
+
+`accounts` liefert zusätzlich `first_name`, `last_name`, `email` und `avatar_available` (0/1). Fehlende Profildaten bleiben leer. Discovery nennt außerdem `profile_endpoint`.
+
+`POST ?api=v1/profile` mit `client_id`, `X-Portal-Key` und `sub` liefert `issuer`, `client_id`, `sub`, `first_name`, `last_name`, `email` und `avatar` (wie beim Avatar-Endpunkt: `type` und Base64-`data`, oder `null`). Der authentifizierte Dienst darf nur Profile aktiver, aktuell für ihn freigegebener Konten abrufen; andernfalls HTTP 403 `account_not_granted`. Ein Login-Ticket ist für diesen serverseitigen Provisionierungsabruf nicht nötig. Schlüssel dürfen deshalb ausschließlich im Backend verbleiben. Antworten sind `no-store`; Bilder sind auf 5 MiB beschränkt und werden einzeln abgerufen, nicht in der Kontoliste übertragen.
+
+Mit einer Dienstfreigabe können gekoppelte Anwendungen diese Daten zur Erstellung eines Kontaktentwurfs übernehmen. Sie prüfen Issuer, Dienst-ID, Konto-ID, Bildtyp, Größe und Bildinhalt. Das vCard CMS übernimmt das Bild einmalig als eigenständige Mitarbeiterfoto-Kopie; Entwürfe bleiben unveröffentlicht. Vorhandene Karten und spätere manuelle Änderungen werden nicht automatisch überschrieben. Das private Kontomenü verwendet weiterhin den ticketgeschützten Avatar-Endpunkt.
+
+## Administratorrolle
+
+Der authentifizierte Accounts-Endpunkt liefert zusätzlich `is_admin` als Zahl 0 oder 1 aus der zentralen Benutzerverwaltung. Die Angabe gilt ausschließlich für aktive, für den anfragenden Dienst freigegebene Konten. Das vCard CMS prüft Issuer und Dienst-ID und akzeptiert nur boolesche Werte oder die Zahlen 0/1. Ein bestätigter SSO-Admin erhält vollständige CMS-Adminrechte; nach Entzug gelten wieder seine lokalen Rechte. Die Anwendung prüft Änderungen spätestens bei der nächsten Sitzungsprüfung nach 60 Sekunden und verlangt bei geänderter Rolle eine neue Anmeldung. Browserparameter oder Anzeigenamen vergeben keine Rechte.
+
+## SSO-Einstieg über die Dienstekachel
+
+Beim authentifizierten Connection-Aufruf kann die Anwendung optional `launch_uri` übermitteln. Zulässig sind die bereits registrierte Rücksprungadresse und der danebenliegende `/admin`-Einstieg (bei Callback `/portal-login`); andere Werte liefern HTTP 400 `invalid_launch_uri`. Das Portal speichert das Ziel separat in `portal_clients.launch_uri`, bevorzugt es für Dienstekacheln und Dienstemenüs und bestätigt es als `launch_uri` in der Antwort. Die öffentliche Basisadresse bleibt erhalten. Ohne Parameter bleibt die Startadresse unverändert. Damit können Anwendungen mit öffentlicher Startseite die Dienstekachel direkt zur geschützten Anmeldung führen, ohne die bestehende Rücksprungadresse zu ändern. Das vCard CMS registriert `/admin`. Dieser geschützte Einstieg startet bei Bedarf die SSO-Anmeldung über `/portal-login`; der Callback bleibt unverändert. Das CMS verlangt die ausdrückliche Bestätigung des registrierten Ziels.
+
+## Letzten Administrator erhalten
+
+Ein Client kann beim Connection-Aufruf `require_admin=1` senden. Das Portal aktiviert den Schutz nur, wenn mindestens ein aktiver zentraler Admin für diesen Dienst freigegeben ist; andernfalls HTTP 400 `admin_required`. Danach darf die Freigabeverwaltung dieses Dienstes nicht ohne einen aktiven Admin gespeichert werden. Die Prüfung und Änderung erfolgen in derselben Transaktion. Das Merkmal `portal_clients.require_admin` wird bei bestehenden Datenbanken automatisch mit dem Standardwert 0 ergänzt; Dienste ohne diese Anforderung ändern ihr Verhalten nicht.
+
+## Änderungsbenachrichtigungen
+
+Connection akzeptiert optional `notify_uri` und `notify_token` (64 zufällige Hex-Zeichen). Zulässig ist ausschließlich der registrierte Callback-Pfad mit `portal-sync` statt `portal-login`; die akzeptierte URI wird als `notify_uri` bestätigt. Meldungen werden dauerhaft vorgemerkt und als HTTPS-POST mit `Content-Type: application/json`, Header `X-Portal-Notify` und JSON `issuer`, `client_id`, `event` (64 Hex-Zeichen) zugestellt. Der Empfänger prüft alle Angaben und antwortet 202 auch bei einer bereits verarbeiteten Event-ID. Die Nachricht ist ausschließlich ein Änderungshinweis; aktuelle Berechtigungen müssen separat über Accounts gelesen werden. Sie enthält keine Rechte oder Profildaten. Der Empfänger muss vor einer API-Rückfrage antworten, damit ein einzelner SSO-PHP-Worker nicht blockiert wird.
+
+Gescheiterte Meldungen bleiben vorgemerkt; erneut versucht wird nach 60 Sekunden bei weiteren Portalaufrufen oder über `php scripts/dispatch_notifications.php`. Der Dispatcher sendet höchstens drei Meldungen je Aufruf, mit gültigem HTTPS, öffentlicher IP-Prüfung, DNS-Pinning und ohne Redirects. Dienste ohne registrierten Benachrichtigungsempfänger bleiben unverändert.
+
+### Automatische Migration von CMS-Verbindungen
+
+Das CMS sendet bei der Connection zusätzlich `application_id=vcard-cms`. Das Portal speichert diese Kennung nach Client-Authentifizierung und setzt den danebenliegenden `/admin`-Einstieg. Bei der Initialisierung werden bestehende Verbindungen mit dieser Kennung, eindeutigem vCard-Dienstnamen oder der bekannten Instanz `vc.example.org` automatisch entsprechend nachgezogen. Voraussetzung ist der registrierte HTTPS-Callback `/portal-login`; Basisadresse und Callback bleiben unverändert. Andere Dienste werden nicht umgestellt. Die Migration ist idempotent und erfordert keine erneute Kopplung.

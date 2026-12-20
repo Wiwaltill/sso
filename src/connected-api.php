@@ -4,15 +4,72 @@ declare(strict_types=1);
 namespace ProductionPortal;
 
 use PDO;
+require_once __DIR__.'/notifications.php';
 
 function connectedServicesSignature(string $clientId, string $keyHash, string $subject, int $expires, string $passwordHash): string
 {
     return hash_hmac('sha256', "portal-services-v1\0$clientId\0$keyHash\0$subject\0$expires", $passwordHash);
 }
 
+// Called only after client authentication; restrict data to active service grants.
+function connectedProfile(PDO $db, string $clientId, string $subject): ?array
+{
+    initializeProfiles($db);
+    initializeEmail($db);
+    $stmt = $db->prepare("SELECT COALESCE(e.email, '') AS email, p.first_name, p.last_name, p.avatar, p.avatar_type
+        FROM users u JOIN portal_client_users a ON u.id = a.user_id
+        LEFT JOIN portal_profiles p ON u.id = p.user_id
+        LEFT JOIN portal_account_emails e ON u.id = e.user_id
+        WHERE a.client_id = ? AND u.id = ? AND u.active = 1");
+    $stmt->execute([$clientId, $subject]);
+    $row = $stmt->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return null;
+    $avatar = null;
+    if (in_array($row['avatar_type'], ['image/png', 'image/jpeg', 'image/webp'], true)
+        && is_string($row['avatar']) && $row['avatar'] !== '' && strlen($row['avatar']) <= 5 * 1024 * 1024) {
+        $avatar = ['type' => $row['avatar_type'], 'data' => base64_encode($row['avatar'])];
+    }
+    return ['first_name' => $row['first_name'] ?? '', 'last_name' => $row['last_name'] ?? '',
+        'email' => $row['email'] ?? '', 'avatar' => $avatar];
+}
+
+function connectedAccounts(PDO $db, string $clientId, string $keyHash): array
+{
+    initializeProfiles($db);
+    initializeEmail($db);
+    $stmt = $db->prepare("SELECT CAST(u.id AS TEXT) AS sub, u.username, u.admin AS is_admin,
+        COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.username) AS name, p.first_name, p.last_name, COALESCE(e.email, '') AS email,
+        CASE WHEN p.avatar IS NOT NULL AND LENGTH(p.avatar) > 0 THEN 1 ELSE 0 END AS avatar_available
+        FROM portal_clients c JOIN portal_client_users a ON c.id = a.client_id
+        JOIN users u ON a.user_id = u.id LEFT JOIN portal_profiles p ON u.id = p.user_id
+        LEFT JOIN portal_account_emails e ON u.id = e.user_id
+        WHERE c.id = ? AND c.secret_hash = ? AND u.active = 1 ORDER BY u.id");
+    $stmt->execute([$clientId, $keyHash]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+// A client may register its SSO callback or the adjacent admin entry as launch target.
+// This cannot register a new redirect target or alter another service.
+function connectedLaunch(PDO $db, string $id, string $hash, string $callback, mixed $launch): bool
+{
+    $admin=str_ends_with($callback,'/portal-login')?substr($callback,0,-strlen('portal-login')).'admin':null;
+    if (!is_string($launch) || ($launch !== $callback && $launch !== $admin)) return false;
+    $stmt = $db->prepare('UPDATE portal_clients SET launch_uri = ? WHERE id = ? AND secret_hash = ? AND callback = ?');
+    $stmt->execute([$launch, $id, $hash, $callback]);
+    return $stmt->rowCount() === 1;
+}
+
+function connectedRequireAdmin(PDO $db,string $id,string $hash): bool
+{
+    $stmt=$db->prepare('UPDATE portal_clients SET require_admin = 1 WHERE id = ? AND secret_hash = ?
+        AND EXISTS (SELECT 1 FROM portal_client_users a JOIN users u ON a.user_id = u.id WHERE a.client_id = portal_clients.id AND u.active = 1 AND u.admin = 1)');
+    $stmt->execute([$id,$hash]);return $stmt->rowCount()===1;
+}
+
 function connectedApi(string $root, string $file, mixed $endpoint): never
 {
     header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
     $reply = static function (int $status, array $data): never {
         http_response_code($status);
         echo json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
@@ -37,9 +94,10 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'accounts_endpoint' => withQuery($issuer, ['api' => 'v1/accounts']),
                 'services_endpoint' => withQuery($issuer, ['api' => 'v1/services']),
                 'avatar_endpoint' => withQuery($issuer, ['api' => 'v1/avatar']),
+                'profile_endpoint' => withQuery($issuer, ['api' => 'v1/profile']),
             ]);
         }
-        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services', 'v1/avatar'], true)) {
+        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services', 'v1/avatar', 'v1/profile'], true)) {
             $reply(404, ['error' => 'unknown_endpoint']);
         }
         if ($method !== 'POST') {
@@ -62,16 +120,18 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             $reply(401, ['error' => 'invalid_client']);
         }
         if ($endpoint === 'v1/accounts') {
-            initializeProfiles($db);
-            $stmt = $db->prepare("SELECT CAST(u.id AS TEXT) AS sub, u.username,
-                COALESCE(NULLIF(TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')), ''), u.username) AS name
-                FROM portal_clients c JOIN portal_client_users a ON c.id = a.client_id
-                JOIN users u ON a.user_id = u.id LEFT JOIN portal_profiles p ON u.id = p.user_id
-                WHERE c.id = ? AND c.secret_hash = ? AND u.active = 1 ORDER BY u.id");
-            $stmt->execute([$id, $hash]);
-            $accounts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $accounts = connectedAccounts($db, $id, $hash);
             confirmConnectedService($db, $id, $hash, $client['callback']);
             $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'accounts' => $accounts]);
+        }
+        if ($endpoint === 'v1/profile') {
+            $subject = $_POST['sub'] ?? null;
+            if (!is_string($subject) || !preg_match('/\A[1-9][0-9]{0,18}\z/', $subject)) {
+                $reply(403, ['error' => 'account_not_granted']);
+            }
+            $profile = connectedProfile($db, $id, $subject);
+            if ($profile === null) $reply(403, ['error' => 'account_not_granted']);
+            $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'sub' => $subject] + $profile);
         }
         if (in_array($endpoint, ['v1/services', 'v1/avatar'], true)) {
             $subject = $_POST['sub'] ?? null;
@@ -140,11 +200,20 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'username' => $account['username'], 'services_ticket' => $ticket, 'services_expires' => $expires]);
         }
 
+        if(isset($_POST['application_id'])&&!registerConnectedApplication($db,$id,$hash,$client['callback'],$_POST['application_id']))$reply(400,['error'=>'invalid_application']);
+        if(isset($_POST['notify_uri'])&&!registerConnectedNotification($db,$id,$client['callback'],$_POST['notify_uri'],$_POST['notify_token']??null))$reply(400,['error'=>'invalid_notify_uri']);
+        if(($_POST['require_admin']??'')==='1'&&!connectedRequireAdmin($db,$id,$hash))$reply(400,['error'=>'admin_required']);
+        if (array_key_exists('launch_uri', $_POST)
+            && !connectedLaunch($db, $id, $hash, $client['callback'], $_POST['launch_uri'])) {
+            $reply(400, ['error' => 'invalid_launch_uri']);
+        }
         $settings = portalSettings($db);
         $design = $settings['design'];
         confirmConnectedService($db, $id, $hash, $client['callback']);
         $reply(200, [
             'version' => 1, 'issuer' => $issuer, 'client_id' => $id, 'redirect_uri' => $client['callback'],
+            'notify_uri' => isset($_POST['notify_uri']) ? $_POST['notify_uri'] : null,
+            'launch_uri' => $_POST['launch_uri'] ?? null,
             'branding' => [
                 'company_name' => $design['company_name'],
                 'primary_color' => $design['primary_color'],
