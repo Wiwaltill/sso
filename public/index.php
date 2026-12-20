@@ -8,6 +8,8 @@ use function ProductionPortal\{initializeRememberedLogins, rememberedAccount, re
 
 use function ProductionPortal\{initializeEmail, accountEmail, saveAccountEmail, emailAddress, mailSettings, saveMailSettings, sendPortalEmail, deliverPasswordLink, allowEmailRequest};
 
+require_once dirname(__DIR__) . '/src/portal-updater/maintenance.php';
+PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', (($_GET['page'] ?? '')==='updates' || ($_POST['action'] ?? '')==='login'), 'index.php?page=updates');
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/auth.php';
 require dirname(__DIR__) . '/src/email.php';
@@ -103,7 +105,7 @@ $disabledSso = [];
 $serviceIcons = [];
 $hasLogo = false;
 $requestedPage = $_GET['page'] ?? '';
-$page = in_array($requestedPage, ['system', 'team', 'profile'], true) ? $requestedPage : 'home';
+$page = in_array($requestedPage, ['system', 'team', 'profile', 'updates'], true) ? $requestedPage : 'home';
 $_SESSION['csrf'] ??= token();
 
 try {
@@ -162,9 +164,10 @@ try {
         }
         $_SESSION['request'] = [$app, $_GET['state'], $_GET['challenge'], time() + 600];
     }
-    if (in_array($page, ['system', 'team'], true) && $user && empty($user['admin'])) {
+    if (in_array($page, ['system', 'team', 'updates'], true) && $user && empty($user['admin'])) {
         throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
     }
+    if ($page === 'updates' && $user) require dirname(__DIR__) . '/src/updater.php';
     if ($user && in_array($page, ['system', 'team'], true)) {
         $managedClients = connectedServices($db, (int) $user['id'], true);
     }
@@ -179,7 +182,7 @@ try {
     if ($async && !$user && !in_array($_POST['action'] ?? '', ['login', 'logout'], true)) {
         asyncReply(401, ['message'=>'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an. Deine Eingaben bleiben bis dahin in dieser Seite erhalten.']);
     }
-    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+    if ($page !== 'updates' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
         && ($user || in_array($_POST['action'] ?? '', ['login', 'logout'], true))) {
         $csrf = $_POST['csrf'] ?? null;
         if (!validToken($csrf) || !hash_equals($_SESSION['csrf'], $csrf)) {
@@ -441,6 +444,7 @@ try {
     error_log('Production Portal: ' . get_class($exception));
 }
 if ($async && $error !== null) asyncReply(http_response_code() ?: 500, ['message'=>$error]);
+$showUpdates = $page === 'updates' && !empty($user['admin']);
 $showSystem = $page === 'system' && !empty($user['admin']);
 $showTeam = $page === 'team' && !empty($user['admin']);
 $showProfile = $page === 'profile' && $user;
@@ -579,6 +583,9 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
                 <a class="d-inline-block mt-3" href="password.php">Passwort vergessen?</a>
             </div>
         </section>
+    <?php elseif ($showUpdates): ?>
+        <?php PortalSuiteUpdater\render($updateState); ?>
+        <script src="updater-ui.js?v=<?= (int) filemtime(__DIR__ . '/updater-ui.js') ?>" defer></script>
     <?php elseif ($showSystem): ?>
         <?php require dirname(__DIR__) . '/src/system-view.php'; ?>
     <?php elseif ($showTeam): ?>

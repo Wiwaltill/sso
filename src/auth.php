@@ -72,7 +72,7 @@ function loginReturnTarget(mixed $value): string
         || isset($parts['scheme']) || isset($parts['host']) || isset($parts['user'])) return 'index.php';
     parse_str($parts['query'] ?? '', $query);
     $page = $query['page'] ?? '';
-    if (!in_array($page, ['profile', 'team', 'system'], true)) return 'index.php';
+    if (!in_array($page, ['profile', 'team', 'system', 'updates'], true)) return 'index.php';
     $params = ['page' => $page];
     foreach (['edit', 'access'] as $key) {
         if (isset($query[$key]) && is_string($query[$key]) && preg_match('/\A[a-zA-Z0-9_-]{1,128}\z/', $query[$key])) {

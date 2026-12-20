@@ -5,6 +5,7 @@
     <a class="btn btn-sm btn-outline-secondary" href="#services"><i class="bi bi-grid-3x3-gap-fill service-icon me-1" aria-hidden="true"></i>Dienste</a>
     <a class="btn btn-sm btn-outline-secondary" href="#connected-services"><i class="bi bi-link-45deg service-icon me-1" aria-hidden="true"></i>Dienste koppeln</a>
     <a class="btn btn-sm btn-outline-secondary" href="#email"><i class="bi bi-envelope-fill me-1" aria-hidden="true"></i>E-Mail</a>
+<a class="btn btn-sm btn-outline-secondary" href="?page=updates"><i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Updates</a>
 </nav>
 
 <section id="design" class="card shadow-sm mb-4 settings-anchor">

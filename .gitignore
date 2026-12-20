@@ -4,3 +4,5 @@
 /.portal-setup-*
 /portal.sqlite*
 /.portal-install.lock
+
+/.portal-updater/

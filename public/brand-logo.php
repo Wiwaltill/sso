@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/src/portal-updater/maintenance.php';
+PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', false, 'index.php?page=updates');
+
 
 use function ProductionPortal\portalDb;
 

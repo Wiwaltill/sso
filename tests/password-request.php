@@ -5,13 +5,15 @@ declare(strict_types=1);
 $root = sys_get_temp_dir().'/portal-password-test-'.bin2hex(random_bytes(6));
 mkdir($root.'/public',0700,true);
 mkdir($root.'/src/vendor/phpmailer',0700,true);
+mkdir($root.'/src/portal-updater',0700,true);
+copy(__DIR__.'/../src/portal-updater/maintenance.php',$root.'/src/portal-updater/maintenance.php');
 register_shutdown_function(static function () use ($root): void {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST) as $path) {
         $path->isDir() ? rmdir($path->getPathname()) : unlink($path->getPathname());
     }
     rmdir($root);
 });
-foreach (['local.php','auth.php','email.php','email-template.php','settings.php'] as $name) copy(__DIR__.'/../src/'.$name,$root.'/src/'.$name);
+foreach (['local.php','auth.php','email.php','email-template.php','settings.php','footer.php'] as $name) copy(__DIR__.'/../src/'.$name,$root.'/src/'.$name);
 foreach (['password.php','toast.js','async-forms.js','portal.css'] as $name) copy(__DIR__.'/../public/'.$name,$root.'/public/'.$name);
 file_put_contents($root.'/config.local.php',"<?php return ['portal_url'=>'https://portal.example.org/index.php'];");
 define('PORTAL_TEST_CAPTURE',$root.'/capture.json');
