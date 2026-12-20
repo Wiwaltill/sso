@@ -51,3 +51,18 @@ for(const success of [false,true]) {
  if(form.elements.confirm_delete.value!=='0')throw Error('Cancelled delete changed confirmation');
  console.log('PASS cancelling account deletion prevents submission');w.close();
 }
+
+{
+ const w=new Window({url:'https://portal.example/index.php?page=team'});w.scrollTo=()=>{};
+ const grant='<form method="post" action="?page=team#service-access"><input name="csrf"><input type="hidden" name="action" value="link_access"><input type="hidden" name="service_id" value="1"><button>Speichern</button></form>';
+ w.document.body.innerHTML='<nav class="portal-navbar"></nav><main>'+grant+'<form id="draft"><input name="other" value="draft"></form></main>';
+ const form=w.document.querySelector('form'),draft=w.document.querySelector('#draft');
+ // Real browsers expose a named action control instead of the form URL property.
+ Object.defineProperty(form,'action',{value:form.elements.namedItem('action')});let posts=0;
+ w.fetch=async(url,options)=>{if(options.method==='POST'){posts++;if(new URL(url).pathname!=='/index.php'||new URL(url).search!=='?page=team')throw Error('Named control corrupted endpoint');return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({message:'Freigaben gespeichert',csrf:'new',destination:'?page=team#service-access'})};}return {ok:true,text:async()=>'<nav class="portal-navbar"></nav><main>'+grant+'<form id="draft"><input name="other" value="server"></form></main>'};};
+ w.eval(fs.readFileSync('public/toast.js','utf8'));w.eval(fs.readFileSync('public/async-forms.js','utf8'));
+ draft.querySelector('input').dispatchEvent(new w.Event('input',{bubbles:true}));
+ form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:form.querySelector('button')}));await new Promise(r=>setTimeout(r,25));
+ if(posts!==1||w.document.querySelector('#draft')!==draft||draft.querySelector('input').value!=='draft')throw Error('Link grant failed or lost another draft');
+ console.log('PASS personal link grants ignore shadowed action property and preserve other drafts');w.close();
+}

@@ -55,7 +55,7 @@
     document.addEventListener('submit', async event => {
         const form = event.target;
         if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
-        const url = new URL(form.action, location.href);
+        const url = new URL(form.getAttribute('action') || location.href, document.baseURI);
         if (url.origin !== location.origin || !['index.php','password.php'].includes(url.pathname.split('/').pop())) return;
         event.preventDefault();
         if (pending.has(form)) return;
