@@ -172,7 +172,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             foreach (connectedServices($db, (int)$account['id']) as $service) {
                 if ($service['id'] !== $id) $services[] = array_intersect_key($service, array_flip(['order_key', 'name', 'url', 'icon']));
             }
-            foreach ($settings['services'] as $service) {
+            foreach (linkServicesForUser($db,(int)$account['id']) as $service) {
                 $services[] = array_intersect_key($service, array_flip(['name', 'url']))
                     + ['order_key'=>'link:'.$service['id'], 'icon' => $settings['service_icons'][$service['id']] ?? 'globe'];
             }

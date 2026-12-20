@@ -102,6 +102,9 @@ $design = defaultDesign();
 $services = [];
 $connectedCards = [];
 $unassignedClients = [];
+$visibleLinkServices = [];
+$linkAccess = [];
+$accessServices = [];
 $managedClients = [];
 $pairingUsers = [];
 $clientAccess = [];
@@ -177,7 +180,13 @@ try {
         $managedClients = connectedServices($db, (int) $user['id'], true);
     }
     if ($user && $page === 'team') {
+        $linkAccess = $db->query('SELECT service_id,user_id FROM portal_service_users')->fetchAll(PDO::FETCH_GROUP|PDO::FETCH_COLUMN);
+        $accessServices=[];
+        foreach($managedClients as $client)$accessServices[]=$client+['access_key'=>$client['id'],'access_action'=>'client_access','access_field'=>'client_id','users'=>[]];
         $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
+        foreach($accessServices as &$entry)$entry['users']=$clientAccess[$entry['id']]??[];unset($entry);
+        foreach($services as $link)$accessServices[]=$link+['order_key'=>'link:'.$link['id'],'access_key'=>'link-'.$link['id'],'access_action'=>'link_access','access_field'=>'service_id','users'=>$linkAccess[$link['id']]??[]];
+        $accessServices=ProductionPortal\sortServiceItems($db,$accessServices);
         $accounts = $db->query("SELECT users.id, username, admin, active, \"production-cloud\",
             first_name, last_name, avatar_type, COALESCE(e.email, '') AS email FROM users LEFT JOIN portal_profiles ON portal_profiles.user_id = users.id LEFT JOIN portal_account_emails e ON e.user_id = users.id
             WHERE NOT EXISTS (SELECT 1 FROM portal_deleted_accounts d WHERE d.user_id=users.id)
@@ -300,6 +309,11 @@ try {
             saveService($db, $_POST, $action === 'service_delete');
             $_SESSION['notice'] = $action === 'service_delete' ? 'Dienst entfernt.' : 'Dienst gespeichert.';
             $destination .= '?page=system#services';
+        } elseif ($action === 'link_access' && !empty($user['admin'])) {
+            ProductionPortal\saveLinkServiceAccess($db,$_POST);
+            ProductionPortal\queueConnectedNotification($db);
+            $_SESSION['notice']='Kontofreigaben gespeichert.';
+            $destination .= '?page=team#service-access';
         } elseif ($action === 'client_access' && !empty($user['admin'])) {
             saveConnectedServiceAccess($db, $_POST);
             $_SESSION['notice'] = 'Kontofreigaben gespeichert.';
@@ -367,6 +381,7 @@ try {
             $role = isset($_POST['role_present']) ? isset($_POST['admin']) : (bool) ($db->query('SELECT admin FROM users WHERE id=' . $profileId)->fetchColumn());
             ProductionPortal\saveAccountRole($db, $profileId, $role, (bool) $active, (int) $user['id']);
             if (isset($_POST['tools_present'])) ProductionPortal\saveAccountTools($db, $profileId, $_POST['tools'] ?? []);
+            if (isset($_POST['link_tools_present'])) ProductionPortal\saveAccountLinkServices($db,$profileId,$_POST['links']??[]);
             saveAccountEmail($db, $profileId, $email);
             saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));
             $db->commit();
@@ -378,7 +393,7 @@ try {
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
-        if(in_array($action,['profile','remove_avatar','account','design','service_order'],true))ProductionPortal\queueConnectedNotification($db);
+        if(in_array($action,['profile','remove_avatar','account','design','service_order','service','service_delete'],true))ProductionPortal\queueConnectedNotification($db);
         if ($async) {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);
@@ -419,12 +434,15 @@ try {
 
     if ($user) {
         $connectedCards = connectedServices($db, (int) $user['id']);
+        $visibleLinkServices = ProductionPortal\linkServicesForUser($db,(int)$user['id']);
         if ($page === 'home' && !empty($user['admin'])) {
             $assignedIds = array_column($connectedCards, 'id');
             $unassignedClients = array_filter(
                 connectedServices($db, (int) $user['id'], true),
                 static fn (array $client): bool => !in_array($client['id'], $assignedIds, true)
             );
+            $visibleIds=array_column($visibleLinkServices,'id');
+            foreach($services as $link)if(!in_array($link['id'],$visibleIds,true))$unassignedClients[]=['id'=>'link-'.$link['id'],'name'=>$link['name']];
         }
     }
     foreach ($apps as $key => $app) {
@@ -471,7 +489,7 @@ if ($user) {
     foreach ($connectedCards as $service) {
         $cards[] = array_replace($service, ['icon' => $service['icon'] ?: 'website']);
     }
-    foreach ($services as $service) {
+    foreach ($visibleLinkServices as $service) {
         $cards[] = $service + ['order_key' => 'link:' . $service['id'], 'icon' => $serviceIcons[$service['id']] ?? 'website'];
     }
     $cards = ProductionPortal\sortServiceItems($db, $cards);

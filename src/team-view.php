@@ -21,6 +21,7 @@
                 <?php if ((int) $account['id'] !== (int) $user['id']): ?>
                     <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'admin', 'production-cloud'])); ?>
                     <?php $payload['tools'] = array_values(array_filter(array_column($managedClients, 'id'), static fn(string $id): bool => in_array((string) $account['id'], array_map('strval', $clientAccess[$id] ?? []), true))); ?>
+                    <?php $payload['links']=array_values(array_map('strval',array_column(array_filter($services,static fn(array $link):bool=>in_array((string)$account['id'],array_map('strval',$linkAccess[$link['id']]??[]),true)),'id'))); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
                     <?php if ($account['active'] && $account['email'] !== ''): ?>
@@ -44,25 +45,26 @@
         </article>
     <?php endforeach ?>
 </div>
-<?php if ($managedClients): ?>
+<?php if ($accessServices): ?>
 <section id="service-access" class="card shadow-sm mt-4 settings-anchor">
     <div class="card-body">
         <h2 class="h5">Freigegebene Konten</h2>
+        <p class="small text-body-secondary">Bei Links ohne SSO steuert die Freigabe die Anzeige im Portal. Eine Anmeldung oder Zugriffsbeschränkung auf der Zielseite wird dort verwaltet.</p>
         <div class="vstack gap-2">
-            <?php foreach ($managedClients as $client): ?>
+            <?php foreach ($accessServices as $client): ?>
                 <?php
-                $clientId = $client['id'];
-                $editingAccess = $error !== null && ($_POST['action'] ?? '') === 'client_access'
-                    && ($_POST['client_id'] ?? null) === $clientId;
+                $clientId = $client['access_key'];
+                $editingAccess = $error !== null && ($_POST['action'] ?? '') === $client['access_action']
+                    && ($_POST[$client['access_field']] ?? null) === (string)$client['id'];
                 $openAccess = $editingAccess || ($_GET['access'] ?? '') === $clientId;
-                $chosenUsers = array_map('strval', $clientAccess[$clientId] ?? []);
+                $chosenUsers = array_map('strval', $client['users']);
                 ?>
                 <details class="border rounded p-3" <?= $openAccess ? 'open' : '' ?>>
-                    <summary class="fw-semibold"><?= e($client['name']) ?></summary>
+                    <summary class="fw-semibold"><?= e($client['name']) ?> <span class="small fw-normal text-body-secondary"><?= $client['access_action']==='link_access'?'· Link ohne SSO':'· SSO' ?></span></summary>
                     <form method="post" action="?page=team#service-access" class="vstack gap-2 mt-3">
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                        <input type="hidden" name="action" value="client_access">
-                        <input type="hidden" name="client_id" value="<?= e($clientId) ?>">
+                        <input type="hidden" name="action" value="<?= e($client['access_action']) ?>">
+                        <input type="hidden" name="<?= e($client['access_field']) ?>" value="<?= e((string)$client['id']) ?>">
                         <fieldset>
                             <legend class="visually-hidden">Konten für <?= e($client['name']) ?> freigeben</legend>
                             <?php foreach ($accounts as $account): ?>
@@ -103,12 +105,14 @@
         <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label>
         <small class="text-body-secondary">Administratoren verwalten Konten, Dienstfreigaben und Systemeinstellungen. Tool-Freigaben werden separat ausgewählt.</small>
         <input type="hidden" name="tools_present" value="1">
+        <input type="hidden" name="link_tools_present" value="1">
         <fieldset>
             <legend class="h6">Tools freigeben</legend>
             <?php foreach ($managedClients as $client): ?>
                 <label class="form-check"><input class="form-check-input" type="checkbox" name="tools[]" value="<?= e($client['id']) ?>"> <?= e($client['name']) ?></label>
             <?php endforeach ?>
-            <?php if (!$managedClients && !$apps): ?><p class="small text-body-secondary">Noch keine Tools gekoppelt.</p><?php endif ?>
+            <?php foreach($services as $link): ?><label class="form-check"><input class="form-check-input" type="checkbox" name="links[]" value="<?= (int)$link['id'] ?>"> <?= e($link['name']) ?> <span class="small text-body-secondary">· Link ohne SSO</span></label><?php endforeach ?>
+            <?php if (!$managedClients && !$apps && !$services): ?><p class="small text-body-secondary">Noch keine Tools gekoppelt.</p><?php endif ?>
             <?php foreach (array_diff_key($apps, array_fill_keys($disabledSso, true)) as $key => [$name]): ?>
                 <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($ssoServices[$key]['name'] ?? $name) ?></label>
             <?php endforeach ?>

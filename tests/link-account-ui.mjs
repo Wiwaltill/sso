@@ -1,0 +1,17 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const {Window}=await import(process.argv[2]||'happy-dom');
+const window=new Window({url:'https://portal.example/index.php?page=team'});
+const d=window.document;
+d.body.innerHTML='<button data-open-dialog="team-dialog" id="new">New</button><button data-open-dialog="team-dialog" id="edit">Edit</button><dialog class="account-dialog" id="team-dialog"><h2></h2><form><input name="id"><input name="username"><input name="first_name"><input name="last_name"><input name="email"><input name="active" type="checkbox"><input name="admin" type="checkbox"><input name="tools[]" type="checkbox" value="sso"><input name="links[]" type="checkbox" value="1"><input name="links[]" type="checkbox" value="2"><span data-account-save-label></span></form></dialog>';
+const dialog=d.querySelector('dialog');dialog.showModal=()=>dialog.setAttribute('open','');dialog.close=()=>dialog.removeAttribute('open');
+d.querySelector('#edit').dataset.account=JSON.stringify({id:2,username:'test',active:1,admin:0,links:['2'],tools:['sso']});
+window.eval(await fs.readFile(new URL('../public/account-ui.js',import.meta.url),'utf8'));
+d.querySelector('#edit').click();
+assert.equal(d.querySelector('[name="links[]"][value="1"]').checked,false);
+assert.equal(d.querySelector('[name="links[]"][value="2"]').checked,true);
+assert.equal(d.querySelector('[name="tools[]"]').checked,true);
+d.querySelector('#new').click();
+assert.ok([...d.querySelectorAll('[name="links[]"]')].every(input=>!input.checked),'New account must not inherit previous link selections');
+assert.equal(d.querySelector('[name="tools[]"]').checked,false);
+window.happyDOM.abort();console.log('PASS personal link checkboxes load existing grants and reset for a new account');

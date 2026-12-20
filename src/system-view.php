@@ -116,7 +116,7 @@
             <?php else: ?><p class="text-body-secondary small">Noch keine Dienste angelegt.</p><?php endif ?>
         </section>
 
-        <p class="text-body-secondary">Zusätzliche Dienste erscheinen als Links für alle angemeldeten Benutzer.</p>
+        <p class="text-body-secondary">Zusätzliche Dienste ohne SSO erscheinen nach persönlicher Freigabe unter Team → Freigegebene Konten.</p>
         <?php $listedSsoApps = array_diff_key(array_intersect_key($apps, $config['apps'] ?? []), array_fill_keys($disabledSso, true)); ?>
         <?php if ($listedSsoApps): ?>
         <h3 class="h6">SSO-Anwendungen</h3>
