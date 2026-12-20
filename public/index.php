@@ -500,7 +500,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 ?>
 <!doctype html>
 <html lang="de" data-default-theme="<?= e($design['theme']) ?>" data-bs-theme="<?= $design['theme'] === 'dark' ? 'dark' : 'light' ?>">
-<head>
+<head><script src="password-visibility.js" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($documentTitle) ?></title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
