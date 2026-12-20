@@ -213,3 +213,45 @@ function brandInk(string $color): string
     }, str_split(substr($color, 1), 2));
     return 1.05 / (0.2126 * $r + 0.7152 * $g + 0.0722 * $b + 0.05) >= 4.5 ? '#ffffff' : '#111111';
 }
+
+function serviceOrder(PDO $db): array
+{
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_service_order (service TEXT PRIMARY KEY NOT NULL, position INTEGER NOT NULL)');
+    return $db->query('SELECT service, position FROM portal_service_order')->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+function sortServiceItems(PDO $db, array $items): array
+{
+    $order=serviceOrder($db);
+    // PHP's stable sort preserves the existing order until an admin explicitly changes it.
+    usort($items, static fn(array $a,array $b): int => ($order[$a['order_key']]??PHP_INT_MAX)<=>($order[$b['order_key']]??PHP_INT_MAX));
+    return $items;
+}
+function serviceOrderCatalog(PDO $db, array $apps, array $config): array
+{
+    $settings=portalSettings($db);$items=[];
+    foreach($apps as $key=>[$name,$description]) {
+        if(!isset($config['apps'][$key])||in_array($key,$settings['disabled_sso'],true))continue;
+        $items[]=['order_key'=>'sso:'.$key,'name'=>$settings['sso_services'][$key]['name']??$name,'icon'=>$settings['service_icons'][$key]??'cloud'];
+    }
+    foreach(connectedServices($db,0,true) as $service)$items[]=['order_key'=>'client:'.$service['id'],'name'=>$service['name'],'icon'=>$service['icon']?:'website'];
+    foreach($settings['services'] as $service)$items[]=['order_key'=>'link:'.$service['id'],'name'=>$service['name'],'icon'=>$settings['service_icons'][$service['id']]??'website'];
+    return sortServiceItems($db,$items);
+}
+function saveServiceOrder(PDO $db, mixed $raw, array $apps, array $config): void
+{
+    if(!is_string($raw)||strlen($raw)>131072)throw new InvalidArgumentException('Ungültige Dienstreihenfolge.');
+    try{$ids=json_decode($raw,true,32,JSON_THROW_ON_ERROR);}catch(\JsonException $e){throw new InvalidArgumentException('Ungültige Dienstreihenfolge.');}
+    if(!is_array($ids)||!array_is_list($ids)||count($ids)>1000)throw new InvalidArgumentException('Ungültige Dienstreihenfolge.');
+    foreach($ids as $id)if(!is_string($id))throw new InvalidArgumentException('Ungültige Dienstreihenfolge.');
+    if(count(array_unique($ids))!==count($ids))throw new InvalidArgumentException('Ein Dienst ist mehrfach enthalten.');
+    serviceOrder($db);
+    $db->beginTransaction();
+    try{
+        $current=array_column(serviceOrderCatalog($db,$apps,$config),'order_key');
+        if(count($current)!==count($ids)||array_diff($current,$ids)||array_diff($ids,$current))throw new InvalidArgumentException('Die Dienstliste wurde inzwischen geändert. Bitte neu laden und erneut sortieren.');
+        $db->exec('DELETE FROM portal_service_order');
+        $insert=$db->prepare('INSERT INTO portal_service_order (service,position) VALUES (?,?)');
+        foreach($ids as $position=>$id)$insert->execute([$id,$position]);
+        $db->commit();
+    }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+}

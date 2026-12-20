@@ -9,7 +9,7 @@
         if (['checkbox','radio'].includes(input.type)) return input.checked !== input.defaultChecked;
         return 'defaultValue' in input && input.value !== input.defaultValue;
     });
-    const structural = new Set(['account_delete','account','client_access','client_save','client_rotate','client_delete','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
+    const structural = new Set(['account_delete','account','client_access','client_save','client_rotate','client_delete','service_order','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
     const key = form => JSON.stringify([
         form.getAttribute('action'), form.id,
         ...[...form.querySelectorAll('input[type="hidden"]')].filter(el => ['id','client_id','action','app'].includes(el.name) && !(el.name === 'id' && form.querySelector('input[name="action"]')?.value === 'account')).map(el => [el.name,el.value]),

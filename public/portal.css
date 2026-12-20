@@ -328,3 +328,6 @@ summary { cursor: pointer; }
 
 body { min-height: 100vh; display: flex; flex-direction: column; }
 body > main { flex: 1 0 auto; }
+
+.service-order-handle { cursor: grab; touch-action: pan-y; }
+.service-order-handle:active { cursor: grabbing; }

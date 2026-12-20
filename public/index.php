@@ -292,6 +292,10 @@ try {
                 $_SESSION['notice'] = 'Dienst entfernt.';
             }
             $destination .= '?page=system#services';
+        } elseif ($action === 'service_order' && !empty($user['admin'])) {
+            ProductionPortal\saveServiceOrder($db, $_POST['order'] ?? null, $apps, $config);
+            $_SESSION['notice'] = 'Dienstreihenfolge gespeichert.';
+            $destination .= '?page=system#service-order';
         } elseif (in_array($action, ['service', 'service_delete'], true) && !empty($user['admin'])) {
             saveService($db, $_POST, $action === 'service_delete');
             $_SESSION['notice'] = $action === 'service_delete' ? 'Dienst entfernt.' : 'Dienst gespeichert.';
@@ -374,7 +378,7 @@ try {
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
-        if(in_array($action,['profile','remove_avatar','account','design'],true))ProductionPortal\queueConnectedNotification($db);
+        if(in_array($action,['profile','remove_avatar','account','design','service_order'],true))ProductionPortal\queueConnectedNotification($db);
         if ($async) {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);
@@ -462,14 +466,15 @@ if ($user) {
     foreach ($links as $key => $link) {
         [$name, $description] = $apps[$key];
         $cards[] = ['name' => $ssoServices[$key]['name'] ?? $name,
-            'description' => $ssoServices[$key]['description'] ?? $description, 'url' => $link, 'icon' => $serviceIcons[$key] ?? $key];
+            'order_key' => 'sso:' . $key, 'description' => $ssoServices[$key]['description'] ?? $description, 'url' => $link, 'icon' => $serviceIcons[$key] ?? $key];
     }
     foreach ($connectedCards as $service) {
         $cards[] = array_replace($service, ['icon' => $service['icon'] ?: 'website']);
     }
     foreach ($services as $service) {
-        $cards[] = $service + ['icon' => $serviceIcons[$service['id']] ?? 'website'];
+        $cards[] = $service + ['order_key' => 'link:' . $service['id'], 'icon' => $serviceIcons[$service['id']] ?? 'website'];
     }
+    $cards = ProductionPortal\sortServiceItems($db, $cards);
 }
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
 ?>
@@ -483,7 +488,7 @@ $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : ''
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
 <?php if ($showProfile || $showTeam): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
-<?php if ($user): ?><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
+<?php if ($user): ?><script src="service-order.js?v=<?= (int) filemtime(__DIR__ . '/service-order.js') ?>" defer></script><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
 <link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">

@@ -1,0 +1,22 @@
+import fs from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const {Window}=await import(process.argv[2]||'happy-dom');
+const window=new Window({url:'https://portal.example/index.php?page=system'});
+const row=(id)=>`<li data-order-item="${id}"><span data-order-handle draggable="true"></span><span data-order-name>${id}</span><button type="button" data-order-move="up"></button><button type="button" data-order-move="down"></button></li>`;
+window.document.body.innerHTML=`<form data-service-order><input name="order"><ol data-order-list>${['a','b','c'].map(row).join('')}</ol><p data-order-status></p></form>`;
+window.eval(await fs.readFile(new URL('../public/service-order.js',import.meta.url),'utf8'));
+const doc=window.document,form=doc.querySelector('form'),order=()=>JSON.parse(form.querySelector('input').value);
+let drafts=0;form.addEventListener('input',()=>drafts++);
+assert.equal(doc.querySelector('[data-order-item="a"] [data-order-move="up"]').disabled,true);
+doc.querySelector('[data-order-item="b"] [data-order-move="up"]').click();
+assert.deepEqual(order(),['b','a','c']);assert.equal(drafts,1);
+doc.querySelector('[data-order-item="b"] [data-order-move="down"]').click();assert.deepEqual(order(),['a','b','c']);
+const transfer={setData(){},effectAllowed:'',dropEffect:''};
+function drag(type,target){const event=new window.Event(type,{bubbles:true,cancelable:true});Object.defineProperty(event,'dataTransfer',{value:transfer});Object.defineProperty(event,'clientY',{value:10});target.dispatchEvent(event);}
+drag('dragstart',doc.querySelector('[data-order-item="a"] [data-order-handle]'));
+drag('dragover',doc.querySelector('[data-order-item="c"]'));drag('drop',form);drag('dragend',doc.querySelector('[data-order-item="a"]'));
+assert.deepEqual(order(),['b','c','a']);assert.equal(doc.querySelector('.opacity-50'),null);
+assert.match(doc.querySelector('[data-order-status]').textContent,/speichern/);
+doc.querySelector('[data-order-list]').innerHTML=row('new');doc.dispatchEvent(new window.Event('portal:updated'));
+assert.deepEqual(order(),['new']);assert.equal(doc.querySelector('[data-order-move="down"]').disabled,true);
+window.happyDOM.abort();console.log('PASS service sorting by buttons, drag/drop, draft tracking and async refresh');

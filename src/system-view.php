@@ -91,6 +91,31 @@
 <section id="services" class="card shadow-sm mb-4 settings-anchor">
     <div class="card-body p-4">
         <h2 class="h5">Dienste</h2>
+        <?php $orderItems=\ProductionPortal\serviceOrderCatalog($db,$apps,$config); ?>
+        <section id="service-order" class="mb-4" aria-labelledby="service-order-title">
+            <h3 id="service-order-title" class="h6">Reihenfolge</h3>
+            <p class="small text-body-secondary">Dienste am Griff ziehen oder mit den Pfeilen verschieben. Die Reihenfolge gilt für Dashboard und Dienste-Menüs. Kontofreigaben bleiben unverändert.</p>
+            <?php if ($orderItems): ?>
+            <form method="post" action="?page=system#service-order" data-service-order>
+                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+                <input type="hidden" name="action" value="service_order">
+                <input type="hidden" name="order" value="<?= e(json_encode(array_column($orderItems,'order_key'),JSON_THROW_ON_ERROR)) ?>">
+                <ol class="list-group mb-3" data-order-list>
+                    <?php foreach($orderItems as $index=>$item): ?>
+                    <li class="list-group-item d-flex align-items-center gap-2" data-order-item="<?= e($item['order_key']) ?>">
+                        <span draggable="true" data-order-handle class="service-order-handle p-1" title="Zum Sortieren ziehen" aria-hidden="true"><i class="bi bi-grip-vertical"></i></span>
+                        <?php serviceIcon($item['icon']); ?><span class="flex-grow-1 text-break" data-order-name><?= e($item['name']) ?></span>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-order-move="up" aria-label="<?= e($item['name']) ?> nach oben" <?= $index===0?'disabled':'' ?>><i class="bi bi-caret-up-fill" aria-hidden="true"></i></button>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-order-move="down" aria-label="<?= e($item['name']) ?> nach unten" <?= $index===count($orderItems)-1?'disabled':'' ?>><i class="bi bi-caret-down-fill" aria-hidden="true"></i></button>
+                    </li>
+                    <?php endforeach ?>
+                </ol>
+                <p class="visually-hidden" data-order-status aria-live="polite"></p>
+                <button class="btn btn-primary" type="submit"><i class="bi bi-floppy-fill me-1" aria-hidden="true"></i>Reihenfolge speichern</button>
+            </form>
+            <?php else: ?><p class="text-body-secondary small">Noch keine Dienste angelegt.</p><?php endif ?>
+        </section>
+
         <p class="text-body-secondary">Zusätzliche Dienste erscheinen als Links für alle angemeldeten Benutzer.</p>
         <?php $listedSsoApps = array_diff_key(array_intersect_key($apps, $config['apps'] ?? []), array_fill_keys($disabledSso, true)); ?>
         <?php if ($listedSsoApps): ?>

@@ -64,7 +64,9 @@ function connectedServices(PDO $db, int $userId, bool $all = false): array
         SELECT 1 FROM portal_client_users a WHERE a.client_id = c.id AND a.user_id = ?)
         ORDER BY c.name COLLATE NOCASE, c.id');
     $stmt->execute([(int) $all, $userId]);
-    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    $items=$stmt->fetchAll(PDO::FETCH_ASSOC);
+    foreach($items as &$item)$item['order_key']='client:'.$item['id'];unset($item);
+    return sortServiceItems($db,$items);
 }
 
 function confirmConnectedService(PDO $db, string $id, string $hash, string $callback): void

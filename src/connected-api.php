@@ -166,16 +166,18 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             $legacy = $settings['sso_services']['production-cloud'] ?? [];
             if (!empty($account['production-cloud']) && isset($config['apps']['production-cloud']['url'])
                 && !in_array('production-cloud', $settings['disabled_sso'], true)) {
-                $services[] = ['name' => $legacy['name'] ?? 'Production Cloud',
+                $services[] = ['order_key'=>'sso:production-cloud','name' => $legacy['name'] ?? 'Production Cloud',
                     'url' => ($legacy['url'] ?? '') ?: $config['apps']['production-cloud']['url'], 'icon' => 'cloud'];
             }
             foreach (connectedServices($db, (int)$account['id']) as $service) {
-                if ($service['id'] !== $id) $services[] = array_intersect_key($service, array_flip(['name', 'url', 'icon']));
+                if ($service['id'] !== $id) $services[] = array_intersect_key($service, array_flip(['order_key', 'name', 'url', 'icon']));
             }
             foreach ($settings['services'] as $service) {
                 $services[] = array_intersect_key($service, array_flip(['name', 'url']))
-                    + ['icon' => $settings['service_icons'][$service['id']] ?? 'globe'];
+                    + ['order_key'=>'link:'.$service['id'], 'icon' => $settings['service_icons'][$service['id']] ?? 'globe'];
             }
+            $services=sortServiceItems($db,$services);
+            foreach($services as &$service)unset($service['order_key']);unset($service);
             $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'services' => $services]);
         }
         if ($endpoint === 'v1/exchange') {
