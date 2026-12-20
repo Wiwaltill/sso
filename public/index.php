@@ -178,6 +178,7 @@ try {
     if ($page === 'updates' && $user) require dirname(__DIR__) . '/src/updater.php';
     if ($user && in_array($page, ['system', 'team'], true)) {
         $managedClients = connectedServices($db, (int) $user['id'], true);
+        if($page==='system')$pairingUsers=$db->query('SELECT u.id,u.username,p.first_name,p.last_name FROM users u LEFT JOIN portal_profiles p ON u.id=p.user_id WHERE u.active=1 ORDER BY u.username COLLATE NOCASE')->fetchAll(PDO::FETCH_ASSOC);
     }
     if ($user && $page === 'team') {
         $linkAccess = $db->query('SELECT service_id,user_id FROM portal_service_users')->fetchAll(PDO::FETCH_GROUP|PDO::FETCH_COLUMN);
@@ -393,7 +394,7 @@ try {
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
-        if(in_array($action,['profile','remove_avatar','account','design','service_order','service','service_delete'],true))ProductionPortal\queueConnectedNotification($db);
+        if(in_array($action,['profile','remove_avatar','account','design','service_order','service','service_delete','client_save'],true))ProductionPortal\queueConnectedNotification($db);
         if ($async) {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);

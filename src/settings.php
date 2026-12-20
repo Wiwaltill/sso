@@ -107,6 +107,7 @@ function saveService(PDO $db, array $input, bool $delete): void
         throw new InvalidArgumentException('Ungültiger Dienst.');
     }
     initializeLinkServiceAccess($db);
+    $initialUsers=(!$id&&!$delete)?initialServiceUsers($db,$input):[];
     $db->beginTransaction();
     if ($delete) {
         $db->prepare('DELETE FROM portal_services WHERE id = ?')->execute([$id]);
@@ -124,6 +125,8 @@ function saveService(PDO $db, array $input, bool $delete): void
             $db->prepare('INSERT INTO portal_services (name, description, url) VALUES (?, ?, ?)')
                 ->execute([$name, $description, $url]);
             $id = $db->lastInsertId();
+            $grant=$db->prepare('INSERT INTO portal_service_users (service_id,user_id) VALUES (?,?)');
+            foreach($initialUsers as $user)$grant->execute([(int)$id,$user]);
         }
         saveServiceIcon($db, (string) $id, $input);
     }
@@ -305,4 +308,15 @@ function saveAccountLinkServices(PDO $db,int $id,mixed $links): void
     $db->prepare('DELETE FROM portal_service_users WHERE user_id=?')->execute([$id]);
     $stmt=$db->prepare('INSERT INTO portal_service_users (service_id,user_id) VALUES (?,?)');
     foreach(array_unique($links) as $link)$stmt->execute([(int)$link,$id]);
+}
+
+function initialServiceUsers(PDO $db,array $input): array
+{
+    if(!isset($input['initial_access_present']))return [];
+    $users=$input['initial_users']??[];
+    if(!is_array($users)||count($users)>1000)throw new InvalidArgumentException('Ungültige Kontofreigaben.');
+    foreach($users as $user)if(!is_string($user)||!ctype_digit($user)||(int)$user<1)throw new InvalidArgumentException('Ungültige Kontofreigaben.');
+    $users=array_values(array_unique(array_map('intval',$users)));
+    if($users){$stmt=$db->prepare('SELECT COUNT(*) FROM users WHERE active=1 AND id IN ('.implode(',',array_fill(0,count($users),'?')).')');$stmt->execute($users);if((int)$stmt->fetchColumn()!==count($users))throw new InvalidArgumentException('Ein ausgewähltes Konto ist nicht mehr aktiv. Bitte neu laden.');}
+    return $users;
 }

@@ -161,6 +161,7 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <?php if ($service): ?><input type="hidden" name="id" value="<?= (int) $service['id'] ?>"><?php endif ?>
                         <?php require __DIR__ . '/service-fields.php'; ?>
+                        <?php if (!$service) require __DIR__.'/service-initial-access.php'; ?>
                         <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-primary" name="action" value="service"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Dienst speichern</button>
                             <?php if ($service): ?>

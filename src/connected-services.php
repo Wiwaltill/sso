@@ -89,6 +89,7 @@ function saveConnectedService(PDO $db, array $input): ?array
     if ($id !== '' && !validToken($id)) {
         throw new InvalidArgumentException('Ungültige Dienst-ID.');
     }
+    $initialUsers=$id===''?initialServiceUsers($db,$input):[];
     $db->beginTransaction();
     $credentials = null;
     if ($id === '') {
@@ -96,6 +97,8 @@ function saveConnectedService(PDO $db, array $input): ?array
         $secret = token();
         $db->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon) VALUES (?, ?, ?, ?, ?, ?, ?)')
             ->execute([$id, hash('sha256', $secret), $name, $description, $url, $callback, $icon]);
+        $grant=$db->prepare('INSERT INTO portal_client_users (client_id,user_id) VALUES (?,?)');
+        foreach($initialUsers as $user)$grant->execute([$id,$user]);
         $credentials = ['id' => $id, 'secret' => $secret];
     } else {
         $stmt = $db->prepare('UPDATE portal_clients SET launch_uri = CASE WHEN callback = ? THEN launch_uri ELSE NULL END WHERE id = ?');
