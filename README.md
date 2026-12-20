@@ -100,7 +100,7 @@ Unter **Team → Löschen** können Administratoren andere Konten nach einer Sic
 
 ## Einheitlicher Portal-Updater
 
-Dieses Tool verwendet denselben lokal gebündelten Updater-Kern wie Produktionsportal, Stromplaner, Production Cloud und vCard CMS. Einmalig alle neuen Programmdateien hochladen; danach den Updater über **Updates** öffnen. Es werden ausschließlich veröffentlichte stabile GitHub-Releases aus dem eigenen festen Projekt-Repository verwendet. Ein Push auf `main` allein stellt kein installierbares Release bereit.
+Dieses Tool verwendet denselben lokal gebündelten Updater-Kern wie Produktionsportal, Stromplaner, Production Cloud, vCard CMS und Tourlabel Creator. Einmalig alle neuen Programmdateien hochladen; danach den Updater über **Updates** öffnen. Es werden ausschließlich veröffentlichte stabile GitHub-Releases aus dem eigenen festen Projekt-Repository verwendet. Ein Push auf `main` allein stellt kein installierbares Release bereit.
 
 - **Auf Updates prüfen** lädt Release, stabile Versionsnummer, Hinweise und den zum Tag gehörenden Commit. Eine Installation lädt ausschließlich das ZIP dieses geprüften Commits. Hat sich das Release zwischen Prüfung und Installation geändert, ist eine erneute Prüfung nötig.
 - **Release installieren** fragt im Portaldesign nach Bestätigung, prüft ZIP-Pfade, Größen, erforderliche Programmdateien, PHP-Mindestversion und Versionsdatei. Vor dem Austausch wird der betroffene alte Code privat gesichert. Konfiguration, Datenbanken, Uploads und lokale Backups werden nicht aus dem Release übernommen.

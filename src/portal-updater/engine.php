@@ -9,7 +9,7 @@ use ZipArchive;
 function options(?array $value = null): array {
     static $config;
     if ($value !== null) {
-        if (!in_array($value['repository'], ['Wiwaltill/sso','Wiwaltill/power-planner','Wiwaltill/production-cloud','Wiwaltill/vCard-CMS'],true)) throw new RuntimeException('Unbekanntes Update-Repository.');
+        if (!in_array($value['repository'], ['Wiwaltill/sso','Wiwaltill/power-planner','Wiwaltill/production-cloud','Wiwaltill/vCard-CMS','Wiwaltill/Tourlabel-Creator'],true)) throw new RuntimeException('Unbekanntes Update-Repository.');
         $root=realpath($value['root']);
         $web=realpath($value['webroot']);
         if (!$root || !$web || !str_starts_with($value['state'],'/')) throw new RuntimeException('Ungültiger privater Updatepfad.');
