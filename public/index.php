@@ -178,13 +178,13 @@ try {
     if ($page === 'updates' && $user) require dirname(__DIR__) . '/src/updater.php';
     if ($user && in_array($page, ['system', 'team'], true)) {
         $managedClients = connectedServices($db, (int) $user['id'], true);
+        $linkAccess = $db->query('SELECT service_id,user_id FROM portal_service_users')->fetchAll(PDO::FETCH_GROUP|PDO::FETCH_COLUMN);
+        $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         if($page==='system')$pairingUsers=$db->query('SELECT u.id,u.username,p.first_name,p.last_name FROM users u LEFT JOIN portal_profiles p ON u.id=p.user_id WHERE u.active=1 ORDER BY u.username COLLATE NOCASE')->fetchAll(PDO::FETCH_ASSOC);
     }
     if ($user && $page === 'team') {
-        $linkAccess = $db->query('SELECT service_id,user_id FROM portal_service_users')->fetchAll(PDO::FETCH_GROUP|PDO::FETCH_COLUMN);
         $accessServices=[];
         foreach($managedClients as $client)$accessServices[]=$client+['access_key'=>$client['id'],'access_action'=>'client_access','access_field'=>'client_id','users'=>[]];
-        $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         foreach($accessServices as &$entry)$entry['users']=$clientAccess[$entry['id']]??[];unset($entry);
         foreach($services as $link)$accessServices[]=$link+['order_key'=>'link:'.$link['id'],'access_key'=>'link-'.$link['id'],'access_action'=>'link_access','access_field'=>'service_id','users'=>$linkAccess[$link['id']]??[]];
         $accessServices=ProductionPortal\sortServiceItems($db,$accessServices);

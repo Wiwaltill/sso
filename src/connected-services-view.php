@@ -2,7 +2,7 @@
 <section id="connected-services" class="card shadow-sm mb-4 settings-anchor">
     <div class="card-body p-4">
         <h2 class="h5">Dienste koppeln</h2>
-        <p class="text-body-secondary">Trage die HTTPS-Startadresse des Dienstes ein und übernimm anschließend die Kopplungsdaten in dessen SSO-Einstellungen. Beim Anlegen kannst du direkt Konten freigeben. Spätere Änderungen verwaltest du unter <a href="?page=team#service-access">Team</a>.</p>
+        <p class="text-body-secondary">Trage die HTTPS-Startadresse des Dienstes ein und übernimm anschließend die Kopplungsdaten in dessen SSO-Einstellungen. Kontofreigaben kannst du hier beim Anlegen und Bearbeiten ändern oder unter <a href="?page=team#service-access">Team</a>.</p>
         <?php $pairing = $_SESSION['pairing'] ?? null; unset($_SESSION['pairing']); ?>
         <?php if ($pairing): ?>
             <div class="alert alert-success">
@@ -39,7 +39,7 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="client_id" value="<?= e($clientId) ?>">
                         <?php require __DIR__ . '/service-fields.php'; ?>
-                        <?php if (!$service) require __DIR__.'/service-initial-access.php'; ?>
+                        <?php $selectedServiceUsers=$service?array_map('strval',$clientAccess[$clientId]??[]):[]; require __DIR__.'/service-initial-access.php'; ?>
                         <details <?= $callbackOverride !== '' ? 'open' : '' ?>>
                             <summary class="text-body-secondary">Abweichende Rücksprungadresse</summary>
                             <label class="form-label mt-2 mb-0">HTTPS-Rücksprungadresse

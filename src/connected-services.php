@@ -89,33 +89,34 @@ function saveConnectedService(PDO $db, array $input): ?array
     if ($id !== '' && !validToken($id)) {
         throw new InvalidArgumentException('Ungültige Dienst-ID.');
     }
-    $initialUsers=$id===''?initialServiceUsers($db,$input):[];
+    $initialUsers=isset($input['initial_access_present'])?initialServiceUsers($db,$input):null;
     $db->beginTransaction();
-    $credentials = null;
-    if ($id === '') {
-        $id = token();
-        $secret = token();
-        $db->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon) VALUES (?, ?, ?, ?, ?, ?, ?)')
-            ->execute([$id, hash('sha256', $secret), $name, $description, $url, $callback, $icon]);
-        $grant=$db->prepare('INSERT INTO portal_client_users (client_id,user_id) VALUES (?,?)');
-        foreach($initialUsers as $user)$grant->execute([$id,$user]);
-        $credentials = ['id' => $id, 'secret' => $secret];
-    } else {
-        $stmt = $db->prepare('UPDATE portal_clients SET launch_uri = CASE WHEN callback = ? THEN launch_uri ELSE NULL END WHERE id = ?');
-        $stmt->execute([$callback,$id]);
-        $stmt = $db->prepare('UPDATE portal_clients SET name = ?, description = ?, url = ?, callback = ?, icon = ? WHERE id = ?');
-        $stmt->execute([$name, $description, $url, $callback, $icon, $id]);
-        if ($stmt->rowCount() !== 1) {
-            throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+    try {
+        $credentials = null;
+        if ($id === '') {
+            $id = token();
+            $secret = token();
+            $db->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon) VALUES (?, ?, ?, ?, ?, ?, ?)')
+                ->execute([$id, hash('sha256', $secret), $name, $description, $url, $callback, $icon]);
+            $credentials = ['id' => $id, 'secret' => $secret];
+        } else {
+            $stmt = $db->prepare('UPDATE portal_clients SET launch_uri = CASE WHEN callback = ? THEN launch_uri ELSE NULL END WHERE id = ?');
+            $stmt->execute([$callback,$id]);
+            $stmt = $db->prepare('UPDATE portal_clients SET name = ?, description = ?, url = ?, callback = ?, icon = ? WHERE id = ?');
+            $stmt->execute([$name, $description, $url, $callback, $icon, $id]);
+            if ($stmt->rowCount() !== 1) {
+                throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+            }
+            $db->prepare('DELETE FROM portal_client_status WHERE client_id = ? AND callback <> ?')->execute([$id, $callback]);
+            $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
         }
-        $db->prepare('DELETE FROM portal_client_status WHERE client_id = ? AND callback <> ?')->execute([$id, $callback]);
-        $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
-    }
-    $db->commit();
-    return $credentials;
+        if($initialUsers!==null)saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>array_map('strval',$initialUsers)],false);
+        $db->commit();
+        return $credentials;
+    } catch (\Throwable $e) { if($db->inTransaction())$db->rollBack();throw $e; }
 }
 
-function saveConnectedServiceAccess(PDO $db, array $input): void
+function saveConnectedServiceAccess(PDO $db, array $input,bool $transaction=true): void
 {
     $id = $input['client_id'] ?? null;
     if (!validToken($id)) {
@@ -131,25 +132,27 @@ function saveConnectedServiceAccess(PDO $db, array $input): void
         }
     }
 
-    $db->beginTransaction();
-    if (connectedServiceCallback($db, $id) === null) {
-        throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
-    }
-    $required=$db->prepare('SELECT require_admin FROM portal_clients WHERE id = ?');$required->execute([$id]);
-    if((int)$required->fetchColumn()===1){
-        $ids=array_values(array_unique($users));
-        $count=0;
-        if($ids){$admins=$db->prepare('SELECT COUNT(*) FROM users WHERE active = 1 AND admin = 1 AND id IN ('.implode(',',array_fill(0,count($ids),'?')).')');$admins->execute($ids);$count=(int)$admins->fetchColumn();}
-        if($count<1)throw new InvalidArgumentException('Für diesen Dienst muss mindestens ein aktiver Administrator freigegeben bleiben.');
-    }
-    $db->prepare('DELETE FROM portal_client_users WHERE client_id = ? AND user_id IN (SELECT id FROM users WHERE active = 1)')->execute([$id]);
-    $grant = $db->prepare('INSERT INTO portal_client_users SELECT ?, id FROM users WHERE id = ? AND active = 1
-        ON CONFLICT(client_id, user_id) DO NOTHING');
-    foreach ($users as $user) {
-        $grant->execute([$id, (int) $user]);
-    }
-    queueConnectedNotification($db,$id);
-    $db->commit();
+    if($transaction)$db->beginTransaction();
+    try {
+        if (connectedServiceCallback($db, $id) === null) {
+            throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+        }
+        $required=$db->prepare('SELECT require_admin FROM portal_clients WHERE id = ?');$required->execute([$id]);
+        if((int)$required->fetchColumn()===1){
+            $ids=array_values(array_unique($users));
+            $count=0;
+            if($ids){$admins=$db->prepare('SELECT COUNT(*) FROM users WHERE active = 1 AND admin = 1 AND id IN ('.implode(',',array_fill(0,count($ids),'?')).')');$admins->execute($ids);$count=(int)$admins->fetchColumn();}
+            if($count<1)throw new InvalidArgumentException('Für diesen Dienst muss mindestens ein aktiver Administrator freigegeben bleiben.');
+        }
+        $db->prepare('DELETE FROM portal_client_users WHERE client_id = ? AND user_id IN (SELECT id FROM users WHERE active = 1)')->execute([$id]);
+        $grant = $db->prepare('INSERT INTO portal_client_users SELECT ?, id FROM users WHERE id = ? AND active = 1
+            ON CONFLICT(client_id, user_id) DO NOTHING');
+        foreach ($users as $user) {
+            $grant->execute([$id, (int) $user]);
+        }
+        queueConnectedNotification($db,$id);
+        if($transaction)$db->commit();
+    } catch (\Throwable $e) { if($transaction&&$db->inTransaction())$db->rollBack();throw $e; }
 }
 
 function defaultServiceCallback(string $url): string

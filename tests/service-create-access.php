@@ -18,9 +18,21 @@ foreach([['3'],['999'],['bad'],[['1']],'bad'] as $users){
 }
 saveService($db,array_replace($fields,['id'=>'1','initial_users'=>['1']]),false);
 saveConnectedService($db,array_replace($fields,['client_id'=>$client['id'],'initial_users'=>['1']]));
-create_check(count(linkServicesForUser($db,2))===1&&linkServicesForUser($db,1)===[],'Editing a link unexpectedly changed grants');
-create_check(count(connectedServices($db,2))===1&&connectedServices($db,1)===[],'Editing SSO unexpectedly changed grants');
+create_check(count(linkServicesForUser($db,1))===1&&linkServicesForUser($db,2)===[],'Editing a link did not replace grants');
+create_check(count(connectedServices($db,1))===1&&connectedServices($db,2)===[],'Editing SSO did not replace grants');
+$legacy=$fields;unset($legacy['initial_access_present'],$legacy['initial_users']);
+saveService($db,$legacy+['id'=>'1'],false);saveConnectedService($db,$legacy+['client_id'=>$client['id']]);
+create_check(count(linkServicesForUser($db,1))===1&&count(connectedServices($db,1))===1,'Saving an older form erased grants');
+$db->prepare('UPDATE portal_clients SET require_admin=1 WHERE id=?')->execute([$client['id']]);
+try{saveConnectedService($db,array_replace($fields,['client_id'=>$client['id'],'name'=>'Must roll back','initial_users'=>['2']]));throw new RuntimeException('Last service admin removed');}catch(InvalidArgumentException $expected){}
+create_check(!$db->inTransaction(),'Failed edit left a transaction open');
+$stmt=$db->prepare('SELECT name FROM portal_clients WHERE id=?');$stmt->execute([$client['id']]);create_check($stmt->fetchColumn()===$fields['name'],'Failed grant edit changed service details');$stmt->closeCursor();
+create_check(count(connectedServices($db,1))===1,'Rejected admin removal changed grants');
+$db->prepare('UPDATE portal_clients SET require_admin=0 WHERE id=?')->execute([$client['id']]);
+saveService($db,array_replace($fields,['id'=>'1','initial_users'=>[]]),false);
+saveConnectedService($db,array_replace($fields,['client_id'=>$client['id'],'initial_users'=>[]]));
+create_check(linkServicesForUser($db,1)===[]&&connectedServices($db,1)===[],'Empty edit selection did not revoke grants');
 saveService($db,array_replace($fields,['initial_users'=>[]]),false);
-$empty=saveConnectedService($db,array_replace($fields,['initial_users'=>[]]));
-create_check(count(linkServicesForUser($db,2))===1&&count(connectedServices($db,2))===1,'Empty selection implicitly granted users');
-echo "Initial link/SSO grants, duplicate selection, failed creation and preserved edit grants passed.\n";
+saveConnectedService($db,array_replace($fields,['initial_users'=>[]]));
+create_check(linkServicesForUser($db,2)===[]&&connectedServices($db,2)===[],'Empty creation selection implicitly granted users');
+echo "Service creation/edit grants, legacy forms, explicit revocation and atomic protected-admin checks passed.\n";

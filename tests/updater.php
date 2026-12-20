@@ -29,6 +29,8 @@ try {
     $release=update_release(static fn($path)=>$path==='releases/latest'?['tag_name'=>'v2.0.0','draft'=>false,'body'=>'Release']:['object'=>['type'=>'commit','sha'=>str_repeat('a',40)]]);
     updater_assert($release['version']==='2.0.0'&&$release['sha']===str_repeat('a',40),'Release must be pinned to commit');
     updater_fails(fn()=>update_release(static fn()=>['tag_name'=>'2.0.0-rc1']));
+    updater_fails(fn()=>update_release(static fn()=>['tag_name'=>'v99.0.0','draft'=>true]));
+    updater_fails(fn()=>update_release(static fn()=>['tag_name'=>'v99.0.0','prerelease'=>true]));
     updater_fails(fn()=>PortalSuiteUpdater\update_http('https://example.org/untrusted.zip',$root.'/untrusted',10));
     updater_fails(fn()=>update_backup_path('../../config.local.php'));
     $_SERVER['REQUEST_METHOD']='POST';$_POST=['suite_action'=>'install','csrf'=>'wrong'];

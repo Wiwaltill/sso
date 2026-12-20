@@ -116,7 +116,7 @@
             <?php else: ?><p class="text-body-secondary small">Noch keine Dienste angelegt.</p><?php endif ?>
         </section>
 
-        <p class="text-body-secondary">Zusätzliche Dienste ohne SSO erscheinen nach persönlicher Freigabe unter Team → Freigegebene Konten.</p>
+        <p class="text-body-secondary">Zusätzliche Dienste ohne SSO erscheinen für die hier oder unter Team freigegebenen Konten.</p>
         <?php $listedSsoApps = array_diff_key(array_intersect_key($apps, $config['apps'] ?? []), array_fill_keys($disabledSso, true)); ?>
         <?php if ($listedSsoApps): ?>
         <h3 class="h6">SSO-Anwendungen</h3>
@@ -161,7 +161,7 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <?php if ($service): ?><input type="hidden" name="id" value="<?= (int) $service['id'] ?>"><?php endif ?>
                         <?php require __DIR__ . '/service-fields.php'; ?>
-                        <?php if (!$service) require __DIR__.'/service-initial-access.php'; ?>
+                        <?php $selectedServiceUsers=$service?array_map('strval',$linkAccess[$service['id']]??[]):[]; require __DIR__.'/service-initial-access.php'; ?>
                         <div class="d-flex gap-2 flex-wrap">
                             <button class="btn btn-primary" name="action" value="service"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Dienst speichern</button>
                             <?php if ($service): ?>

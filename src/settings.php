@@ -107,30 +107,31 @@ function saveService(PDO $db, array $input, bool $delete): void
         throw new InvalidArgumentException('Ungültiger Dienst.');
     }
     initializeLinkServiceAccess($db);
-    $initialUsers=(!$id&&!$delete)?initialServiceUsers($db,$input):[];
+    $initialUsers=!$delete&&isset($input['initial_access_present'])?initialServiceUsers($db,$input):null;
     $db->beginTransaction();
-    if ($delete) {
-        $db->prepare('DELETE FROM portal_services WHERE id = ?')->execute([$id]);
-        $db->prepare('DELETE FROM portal_service_users WHERE service_id = ?')->execute([$id]);
-        $db->prepare('DELETE FROM portal_service_icons WHERE service = ?')->execute([(string) $id]);
-    } else {
-        [$name, $description, $url] = serviceFields($input);
-        if ($id) {
-            $stmt = $db->prepare('UPDATE portal_services SET name = ?, description = ?, url = ? WHERE id = ?');
-            $stmt->execute([$name, $description, $url, $id]);
-            if ($stmt->rowCount() !== 1) {
-                throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
-            }
+    try {
+        if ($delete) {
+            $db->prepare('DELETE FROM portal_services WHERE id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM portal_service_users WHERE service_id = ?')->execute([$id]);
+            $db->prepare('DELETE FROM portal_service_icons WHERE service = ?')->execute([(string) $id]);
         } else {
-            $db->prepare('INSERT INTO portal_services (name, description, url) VALUES (?, ?, ?)')
-                ->execute([$name, $description, $url]);
-            $id = $db->lastInsertId();
-            $grant=$db->prepare('INSERT INTO portal_service_users (service_id,user_id) VALUES (?,?)');
-            foreach($initialUsers as $user)$grant->execute([(int)$id,$user]);
+            [$name, $description, $url] = serviceFields($input);
+            if ($id) {
+                $stmt = $db->prepare('UPDATE portal_services SET name = ?, description = ?, url = ? WHERE id = ?');
+                $stmt->execute([$name, $description, $url, $id]);
+                if ($stmt->rowCount() !== 1) {
+                    throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+                }
+            } else {
+                $db->prepare('INSERT INTO portal_services (name, description, url) VALUES (?, ?, ?)')
+                    ->execute([$name, $description, $url]);
+                $id = $db->lastInsertId();
+            }
+            saveServiceIcon($db, (string) $id, $input);
+            if($initialUsers!==null)saveLinkServiceAccess($db,['service_id'=>(string)$id,'users'=>array_map('strval',$initialUsers)],false);
         }
-        saveServiceIcon($db, (string) $id, $input);
-    }
-    $db->commit();
+        $db->commit();
+    } catch (\Throwable $e) { if($db->inTransaction())$db->rollBack();throw $e; }
 }
 
 function serviceFields(array $input, bool $optionalUrl = false): array
@@ -281,12 +282,12 @@ function linkServicesForUser(PDO $db,int $id): array
     $stmt=$db->prepare('SELECT s.* FROM portal_services s JOIN portal_service_users a ON s.id=a.service_id JOIN users u ON u.id=a.user_id WHERE u.id=? AND u.active=1 ORDER BY s.id');
     $stmt->execute([$id]);return $stmt->fetchAll(PDO::FETCH_ASSOC);
 }
-function saveLinkServiceAccess(PDO $db,array $input): void
+function saveLinkServiceAccess(PDO $db,array $input,bool $transaction=true): void
 {
     $id=filter_var($input['service_id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);$users=$input['users']??[];
     if(!$id||!is_array($users)||count($users)>1000)throw new InvalidArgumentException('Ungültige Dienstfreigaben.');
     foreach($users as $user)if(!is_string($user)||!ctype_digit($user)||(int)$user<1)throw new InvalidArgumentException('Ungültige Kontofreigaben.');
-    initializeLinkServiceAccess($db);$db->beginTransaction();
+    initializeLinkServiceAccess($db);if($transaction)$db->beginTransaction();
     try{
         $stmt=$db->prepare('SELECT 1 FROM portal_services WHERE id=?');$stmt->execute([$id]);
         if(!$stmt->fetchColumn())throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');$stmt->closeCursor();
@@ -295,8 +296,8 @@ function saveLinkServiceAccess(PDO $db,array $input): void
         $db->prepare('DELETE FROM portal_service_users WHERE service_id=? AND user_id IN (SELECT id FROM users WHERE active=1)')->execute([$id]);
         $stmt=$db->prepare('INSERT OR IGNORE INTO portal_service_users (service_id,user_id) VALUES (?,?)');
         foreach($users as $user)$stmt->execute([$id,(int)$user]);
-        $db->commit();
-    }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        if($transaction)$db->commit();
+    }catch(\Throwable $e){if($transaction&&$db->inTransaction())$db->rollBack();throw $e;}
 }
 // Runs inside the account transaction, alongside role/profile/SSO grants.
 function saveAccountLinkServices(PDO $db,int $id,mixed $links): void
