@@ -1,0 +1,24 @@
+import fs from 'node:fs';
+import {pathToFileURL} from 'node:url';
+import {resolve} from 'node:path';
+const {Window}=await import(process.argv[2]?pathToFileURL(resolve(process.argv[2])).href:'happy-dom');
+const w=new Window({url:'https://portal.example.org/index.php'});
+const markup='<nav><button data-portal-navigation-toggle aria-controls="portal-navigation" aria-expanded="false" aria-label="Navigation öffnen"><i></i></button><div class="collapse" id="portal-navigation"><a href="#home">Übersicht</a><details><summary>Dienste</summary></details></div></nav>';
+w.document.body.innerHTML=markup;
+w.eval(fs.readFileSync('public/navigation.js','utf8'));
+function check(ok,message){if(!ok)throw Error(message);}
+check(w.document.documentElement.classList.contains('portal-navigation-ready'),'Missing progressive enhancement');
+let button=w.document.querySelector('button');
+button.querySelector('i').click();
+check(button.getAttribute('aria-expanded')==='true'&&w.document.getElementById('portal-navigation').classList.contains('show'),'Burger must open navigation');
+check(button.getAttribute('aria-label')==='Navigation schließen','Expanded button label missing');
+w.document.querySelector('details').open=true;
+w.document.querySelector('a').focus();
+w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+check(button.getAttribute('aria-expanded')==='false'&&!w.document.querySelector('details').open&&w.document.activeElement===button,'Escape must close menus and restore focus');
+button.click();button.click();
+check(!w.document.getElementById('portal-navigation').classList.contains('show'),'Second click must close navigation');
+w.document.body.innerHTML=markup;
+button=w.document.querySelector('button');button.click();
+check(button.getAttribute('aria-expanded')==='true','Burger must work after async header replacement');
+console.log('PASS mobile navigation open/close, accessibility, Escape and async replacement');

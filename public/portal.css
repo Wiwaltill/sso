@@ -25,7 +25,7 @@ body { background: var(--bs-tertiary-bg); }
     --bs-navbar-brand-hover-color: var(--portal-header-ink);
 }
 .portal-navbar .nav-link { --bs-nav-link-color: var(--portal-header-ink); --bs-nav-link-hover-color: var(--portal-header-ink); }
-.portal-navbar .navbar-brand { font-weight: 750; min-width: 0; max-width: 100%; }
+.portal-navbar .navbar-brand { font-weight: 750; min-width: 0; max-width: calc(100% - 4rem); }
 .portal-navbar .nav-link.active, .portal-navbar .nav-link:hover { text-decoration: underline; text-underline-offset: .25em; }
 .portal-logo { width: auto; height: 36px; max-width: 120px; object-fit: contain; flex-shrink: 0; }
 .portal-login { max-width: 28rem; }
@@ -94,7 +94,8 @@ summary { cursor: pointer; }
 .services-menu[open] > .dropdown-menu { display: block; }
 .services-menu .dropdown-item { white-space: normal; overflow-wrap: anywhere; }
 .services-menu .dropdown-item .service-icon { flex: none; margin-top: .25em; }
-@media (max-width: 767.98px) {
+@media (max-width: 1199.98px) {
+    .portal-navbar .services-menu { position: relative; }
     .portal-nav-tools { width: 100%; }
     .portal-navbar .services-menu > .dropdown-menu { right: auto; left: 0; }
 }
@@ -331,3 +332,23 @@ body > main { flex: 1 0 auto; }
 
 .service-order-handle { cursor: grab; touch-action: pan-y; }
 .service-order-handle:active { cursor: grabbing; }
+
+@media (max-width: 1199.98px) {
+    html:not(.portal-navigation-ready) .portal-navbar .navbar-toggler { display: none; }
+    .portal-navbar .navbar-collapse { display: block; }
+    .portal-navigation-ready .portal-navbar .navbar-collapse:not(.show) { display: none; }
+    .portal-navbar .portal-nav-tools { align-items: flex-start; }
+}
+@media (min-width: 1200px) { .portal-navbar .navbar-brand { max-width: 30%; } }
+
+/* Consistent mobile navigation across the portal tools. */
+.navbar .navbar-toggler {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: .3rem .6rem;
+    color: var(--bs-navbar-color);
+    border-color: color-mix(in srgb, currentColor 35%, transparent);
+}
+.navbar .navbar-toggler :is(i, svg) { width: 1.5rem; height: 1.5rem; font-size: 1.5rem; line-height: 1; }
+@media (min-width: 1200px) { .navbar.navbar-expand-xl .navbar-toggler { display: none; } }

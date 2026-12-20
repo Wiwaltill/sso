@@ -506,7 +506,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
 <?php if ($showProfile || $showTeam): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
-<?php if ($user): ?><script src="service-order.js?v=<?= (int) filemtime(__DIR__ . '/service-order.js') ?>" defer></script><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
+<?php if ($user): ?><script src="service-order.js?v=<?= (int) filemtime(__DIR__ . '/service-order.js') ?>" defer></script><script src="navigation.js?v=<?= (int) filemtime(__DIR__ . '/navigation.js') ?>" defer></script><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">
 <link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>">
@@ -521,14 +521,16 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 </style>
 </head>
 <body>
-<nav class="navbar navbar-expand navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
-    <div class="container portal-header-container flex-wrap column-gap-3">
+<nav class="navbar navbar-expand-xl navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
+    <div class="container portal-header-container">
         <a class="navbar-brand d-flex align-items-center gap-2 me-0" href="index.php">
             <?php if ($hasLogo): ?><img class="portal-logo" src="brand-logo.php" alt=""><?php endif ?>
             <span class="text-truncate"><?= e($title) ?></span>
         </a>
         <?php if ($user): ?>
-            <div class="navbar-nav me-auto">
+            <button class="navbar-toggler" type="button" data-portal-navigation-toggle aria-controls="portal-navigation" aria-expanded="false" aria-label="Navigation öffnen"><i class="bi bi-list" aria-hidden="true"></i></button>
+            <div class="collapse navbar-collapse" id="portal-navigation">
+            <div class="navbar-nav ms-xl-3 me-auto">
                 <a class="nav-link <?= $page === 'home' ? 'active' : '' ?>" href="index.php" <?= $page === 'home' ? 'aria-current="page"' : '' ?>>
                     <i class="bi bi-house service-icon" aria-hidden="true"></i>
                     <span>Übersicht</span>
@@ -540,7 +542,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
                     </a>
                 <?php endif ?>
             </div>
-            <div class="d-flex align-items-center flex-wrap gap-2 portal-nav-tools">
+            <div class="navbar-nav ms-xl-auto align-items-xl-center gap-xl-2 portal-nav-tools">
                 <?php if (!empty($user['admin'])): ?>
                     <a class="nav-link px-2 <?= $showSystem ? 'active' : '' ?>" href="?page=system" <?= $showSystem ? 'aria-current="page"' : '' ?>>
                         <i class="bi bi-gear service-icon" aria-hidden="true"></i>
@@ -589,6 +591,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
                         <i class="bi bi-box-arrow-right service-icon" aria-hidden="true"></i>
                     </button>
                 </form>
+            </div>
             </div>
         <?php endif ?>
     </div>
