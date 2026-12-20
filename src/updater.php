@@ -6,6 +6,6 @@ $updateState=PortalSuiteUpdater\run([
  'name'=>'Produktionsportal','repository'=>'Wiwaltill/sso','manifest'=>'portal-version.json',
  'allowed'=>['src/','public/','integrations/','config.example.php','portal-version.json','LICENSE','README.md'],
  'protected'=>['config.local.php','portal.sqlite'],
- 'required'=>['public/updater-ui.js','public/index.php','src/local.php','src/portal-updater/maintenance.php','src/portal-updater/engine.php','src/portal-updater/controller.php','src/portal-updater/view.php','src/portal-updater/ui.js','portal-version.json'],
+ 'required'=>['src/portal-updater/footer.php','public/updater-ui.js','public/index.php','src/local.php','src/portal-updater/maintenance.php','src/portal-updater/engine.php','src/portal-updater/controller.php','src/portal-updater/view.php','src/portal-updater/ui.js','portal-version.json'],
  'url'=>'index.php?page=updates',
  'is_admin'=>true,'csrf_name'=>'csrf','csrf'=>$_SESSION['csrf'] ]);

@@ -4,7 +4,7 @@ if(!isset($state)){http_response_code(403);exit;}
 $c=$state['config'];
 $csrf='<input type="hidden" name="'.escape($c['csrf_name']).'" value="'.escape($c['csrf']).'">';
 ?>
-<section data-suite-updater>
+<section data-suite-updater class="container px-0">
 <h1 class="h3 mb-3">Updates</h1>
 <p class="text-body-secondary">Stabile GitHub-Releases für <?= escape($c['name']) ?> prüfen und installieren. Konfiguration, Konten und Nutzdaten bleiben erhalten.</p>
 <?php if($state['error']):?><div class="alert alert-danger" data-suite-message="danger" role="alert"><?= escape($state['error']) ?></div><?php endif ?>

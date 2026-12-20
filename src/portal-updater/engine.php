@@ -19,7 +19,7 @@ function options(?array $value = null): array {
         if ($state===$web || str_starts_with($state,$web.'/')) throw new RuntimeException('Update-Backups müssen außerhalb des Webroots liegen.');
         if (!is_dir($state) && !mkdir($state,0700,true)) throw new RuntimeException('Privates Updateverzeichnis nicht beschreibbar.');
         if (realpath($state)!==$state || !is_writable($state)) throw new RuntimeException('Privates Updateverzeichnis ist nicht sicher beschreibbar.');
-        $config=$value+['protected'=>[]];$config['root']=$root;$config['state']=$state;
+        $config=$value+['protected'=>[], 'retired'=>[]];$config['root']=$root;$config['state']=$state;
     }
     if (!isset($config)) throw new RuntimeException('Updater nicht eingerichtet.');
     return $config;
@@ -172,7 +172,7 @@ function update_stage(string $archive, string $stage, string $expectedVersion): 
             $total += $stat['size'];
             if ($total > 512 * 1024 * 1024 || $stat['size'] > 64 * 1024 * 1024) throw new RuntimeException('Update archive is too large.');
             $path = $parts[1] ?? '';
-            if ($path === '' || str_ends_with($path, '/') || !update_allowed_path($path)) continue;
+            if ($path === '' || str_ends_with($path, '/') || !update_allowed_path($path) || in_array($path, options()['retired'], true)) continue;
             $target = update_target($stage, $path);
             if (!is_dir(dirname($target)) && !mkdir(dirname($target), 0700, true)) throw new RuntimeException('Cannot stage update.');
             $contents = $zip->getFromIndex($i);
@@ -280,7 +280,7 @@ function update_install_archive(string $archive, string $version, ?callable $wri
         $files = update_stage($archive, $stage, $version);
         $managed = load_json_file_path(data_path('update-managed.json'), []);
         if (!is_array($managed['files'] ?? [])) throw new RuntimeException('Invalid managed files.');
-        $obsolete = array_diff($managed['files'] ?? [], $files);
+        $obsolete = array_diff(array_unique(array_merge($managed['files'] ?? [], options()['retired'])), $files);
         $paths = array_unique(array_merge($files, $obsolete));
         foreach ($paths as $relative) {
             $target = update_target(update_root(), $relative);
