@@ -8,6 +8,18 @@ use PDO;
 const REMEMBER_COOKIE = 'production_portal_remember';
 const REMEMBER_SECONDS = 30 * 86400;
 
+function loginAccount(PDO $db, mixed $identifier): ?array
+{
+    if (!is_string($identifier)) return null;
+    $identifier = strtolower(trim($identifier));
+    if ($identifier === '' || strlen($identifier) > 254) return null;
+    $stmt = $db->prepare(str_contains($identifier, '@')
+        ? 'SELECT u.* FROM users u JOIN portal_account_emails e ON e.user_id = u.id WHERE e.email = ? COLLATE NOCASE AND u.active = 1'
+        : 'SELECT * FROM users WHERE username = ? AND active = 1');
+    $stmt->execute([$identifier]);
+    return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
+}
+
 function initializeRememberedLogins(PDO $db): void
 {
     $db->exec('CREATE TABLE IF NOT EXISTS portal_remembered_logins (

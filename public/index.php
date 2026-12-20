@@ -222,13 +222,11 @@ try {
             }
             $name = $_POST['username'] ?? null;
             $password = $_POST['password'] ?? null;
-            $stmt = $db->prepare('SELECT * FROM users WHERE username = ? AND active = 1');
-            $stmt->execute([is_string($name) ? strtolower(trim($name)) : '']);
-            $account = $stmt->fetch(PDO::FETCH_ASSOC);
+            $account = ProductionPortal\loginAccount($db, $name);
             $hash = $account['password'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi';
             if (!is_string($password) || strlen($password) > 72 || str_contains($password, chr(0))
                 || !password_verify($password, $hash) || !$account) {
-                throw new DomainException('Benutzername oder Passwort ist ungültig.', 401);
+                throw new DomainException('Benutzername, E-Mail-Adresse oder Passwort ist ungültig.', 401);
             }
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int) $account['id'];
@@ -606,7 +604,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
                 <form method="post" action="index.php" class="vstack gap-3">
                     <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                     <input type="hidden" name="return_to" id="login-return" value="<?= e(loginReturnTarget($_POST['return_to'] ?? ('index.php' . (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '')))) ?>">
-                    <label class="form-label mb-0">Benutzername<input class="form-control" name="username" autocomplete="username" maxlength="64" required></label>
+                    <label class="form-label mb-0">Benutzername oder E-Mail-Adresse<input class="form-control" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
                     <label class="form-label mb-0">Passwort<input class="form-control" type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
                     <label class="form-check"><input class="form-check-input" type="checkbox" name="remember" value="1"><span class="form-check-label">Angemeldet bleiben (30 Tage)</span></label>
                     <button class="btn btn-primary align-self-start" type="submit" name="action" value="login"><i class="bi bi-box-arrow-in-right service-icon me-1" aria-hidden="true"></i>Anmelden</button>
