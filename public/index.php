@@ -496,13 +496,14 @@ if ($user) {
     $cards = ProductionPortal\sortServiceItems($db, $cards);
 }
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
+$documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
 ?>
 <!doctype html>
 <html lang="de" data-default-theme="<?= e($design['theme']) ?>" data-bs-theme="<?= $design['theme'] === 'dark' ? 'dark' : 'light' ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= e(match (true) { $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . $title) ?></title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
+<title><?= e($documentTitle) ?></title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
 <script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>

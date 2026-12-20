@@ -103,7 +103,7 @@ $fields = [
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Produktionsportal einrichten</title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
+<title>Einrichtung · Produktionsportal</title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
 <script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="theme.js"></script>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">

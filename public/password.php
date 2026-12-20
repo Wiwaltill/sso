@@ -24,10 +24,11 @@ function passwordReply(int $status, array $data): never {
     http_response_code($status); header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data, JSON_THROW_ON_ERROR); exit;
 }
-$error=null; $notice=null; $link=null;
+$error=null; $notice=null; $link=null; $companyName='';
 try {
     $config = require $file;
     $db=portalDb(dirname(__DIR__)); initializeRememberedLogins($db); initializeEmail($db);
+    $companyName=ProductionPortal\portalSettings($db)['design']['company_name'];
     if (isset($_GET['token'])) {
         $_SESSION['password_link'] = validToken($_GET['token']) ? $_GET['token'] : '';
         header('Location: password.php?set=1',true,303); exit;
@@ -64,7 +65,7 @@ catch (Throwable $e) { $error='Das Portal ist derzeit nicht verfügbar.'; http_r
 if ($async) passwordReply($error ? (http_response_code() ?: 422) : 200, ['message'=>$error ?? $notice ?? 'Anfrage verarbeitet.','csrf'=>$_SESSION['csrf'],'navigate'=>false]);
 ?>
 <!doctype html>
-<html lang="de" data-default-theme="system"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Passwort vergeben · Produktionsportal</title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2"><script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
+<html lang="de" data-default-theme="system"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title><?= e('Passwort vergeben · Produktionsportal' . ($companyName !== '' ? ' · ' . $companyName : '')) ?></title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2"><script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script><script src="theme.js"></script><link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css"><link rel="stylesheet" href="portal.css?v=<?= (int) filemtime(__DIR__ . '/portal.css') ?>"></head>
 <body><main class="container py-5"><section class="card shadow-sm mx-auto portal-login"><div class="card-body p-4">
 <h1 class="h4 mb-3"><?= $link ? 'Passwort festlegen' : 'Passwort vergessen?' ?></h1>
