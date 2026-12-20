@@ -100,7 +100,7 @@ $fields = [
 ?>
 <!doctype html>
 <html lang="de">
-<head><script src="password-visibility.js" defer></script>
+<head><link rel="stylesheet" href="password-visibility.css?v=2"><script src="password-visibility.js?v=2" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Einrichtung · Produktionsportal</title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
