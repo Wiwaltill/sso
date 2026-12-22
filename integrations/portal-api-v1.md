@@ -74,7 +74,7 @@ Gescheiterte Meldungen bleiben vorgemerkt; erneut versucht wird nach 60 Sekunden
 
 ### Automatische Migration von CMS-Verbindungen
 
-Das CMS sendet bei der Connection zusätzlich `application_id=vcard-cms`. Das Portal speichert diese Kennung nach Client-Authentifizierung und setzt den danebenliegenden `/admin`-Einstieg. Bei der Initialisierung werden bestehende Verbindungen mit dieser Kennung, eindeutigem vCard-Dienstnamen oder der bekannten Instanz `vc.example.org` automatisch entsprechend nachgezogen. Voraussetzung ist der registrierte HTTPS-Callback `/portal-login`; Basisadresse und Callback bleiben unverändert. Andere Dienste werden nicht umgestellt. Die Migration ist idempotent und erfordert keine erneute Kopplung.
+Das CMS sendet bei der Connection zusätzlich `application_id=vcard-cms`. Das Portal speichert diese Kennung nach Client-Authentifizierung und setzt den danebenliegenden `/admin`-Einstieg. Bei der Initialisierung werden bestehende Verbindungen mit dieser Kennung oder eindeutigem vCard-Dienstnamen automatisch entsprechend nachgezogen. Voraussetzung ist der registrierte HTTPS-Callback `/portal-login`; Basisadresse und Callback bleiben unverändert. Andere Dienste werden nicht umgestellt. Die Migration ist idempotent. Bei individuell benannten Altverbindungen ohne Anwendungskennung wird die Kennung beim erneuten Speichern der Verbindung in der CMS-Oberfläche authentifiziert registriert. Eine feste Installationsdomain ist kein Erkennungsmerkmal.
 
 Die Reihenfolge im `services`-Array entspricht der vom Portal-Admin gespeicherten Dienstreihenfolge. Freigabefilter und Ausschluss des aufrufenden Dienstes bleiben bestehen. Clients können die Einträge in dieser Reihenfolge darstellen; zusätzliche Sortierfelder werden nicht übertragen.
 

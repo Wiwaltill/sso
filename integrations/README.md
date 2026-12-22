@@ -4,7 +4,7 @@ Diese Anleitung beschreibt den technischen Einstieg für Entwickler weiterer App
 
 ## Zwei bestehende Integrationswege
 
-Stromplaner steht für die Kopplung eines eigenständigen Dienstes über die Oberfläche: Bei `https://stromplaner.example.org/` wird standardmäßig `https://stromplaner.example.org/portal-login` als Rücksprungadresse verwendet. Neue Apps sollen denselben HTTPS-API-Weg verwenden. Sie benötigen weder Portaldateien noch Zugriff auf dessen SQLite-Datenbank.
+Stromplaner steht für die Kopplung eines eigenständigen Dienstes über die Oberfläche: Bei `https://power.example.org/` wird standardmäßig `https://power.example.org/portal-login` als Rücksprungadresse verwendet. Neue Apps sollen denselben HTTPS-API-Weg verwenden. Sie benötigen weder Portaldateien noch Zugriff auf dessen SQLite-Datenbank.
 
 Die mitgelieferte Production-Cloud-Integration (`production-cloud.patch` und `app-config.example.php`) dokumentiert den älteren lokalen Adapter. Sie benötigt gemeinsame Serverpfade und eine Kontenzuordnung in privater Konfiguration. Diese Dateien sind keine Vorlage für eine neue API-Integration. Die Trennung bleibt gleich: Das Portal bestätigt die Identität und Freigabe; die App verwaltet ihre Konten, Rollen, Produktionsdaten und Sitzungen.
 

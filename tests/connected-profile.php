@@ -87,7 +87,9 @@ check($legacy['url']==='https://legacy.example/'&&$legacy['callback']==='https:/
 check($freshDb->query("SELECT launch_uri FROM portal_clients WHERE id='other-app'")->fetchColumn()===null,'Migration changed another application');
 check(ProductionPortal\registerConnectedApplication($freshDb,$newService['id'],hash('sha256',$newService['secret']),'https://cards.example.org/portal-login','vcard-cms'),'Authenticated application registration failed');
 check(!ProductionPortal\registerConnectedApplication($freshDb,$newService['id'],'wrong','https://cards.example.org/portal-login','vcard-cms'),'Unauthenticated registration accepted');
-$freshDb->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon) VALUES (?,?,?,?,?,?,?)')->execute(['existing-owner','hash','Digitale Visitenkarten','','https://vc.example.org','https://vc.example.org/portal-login','users']);
+$freshDb->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon,application_id) VALUES (?,?,?,?,?,?,?,?)')->execute(['custom-cms','hash','Digitale Visitenkarten','','https://custom-cards.example.org/','https://custom-cards.example.org/portal-login','users','vcard-cms']);
+$freshDb->prepare('INSERT INTO portal_clients (id,secret_hash,name,description,url,callback,icon) VALUES (?,?,?,?,?,?,?)')->execute(['unidentified-app','hash','Individuelle Anwendung','','https://unidentified.example.org/','https://unidentified.example.org/portal-login','users']);
 ProductionPortal\initializeConnectedServices($freshDb);
-check($freshDb->query("SELECT launch_uri FROM portal_clients WHERE id='existing-owner'")->fetchColumn()==='https://vc.example.org/admin','Existing owner connection with custom name was not repaired');
+check($freshDb->query("SELECT launch_uri FROM portal_clients WHERE id='custom-cms'")->fetchColumn()==='https://custom-cards.example.org/admin','Application identifier must repair a custom-named CMS on any domain');
+check($freshDb->query("SELECT launch_uri FROM portal_clients WHERE id='unidentified-app'")->fetchColumn()===null,'Unknown applications must not be identified by their deployment domain');
 echo "OK: connected profile data and grant checks passed.\n";

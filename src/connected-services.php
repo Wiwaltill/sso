@@ -41,7 +41,6 @@ function migrateConnectedAdminLaunches(PDO $db): void
         $parts=parse_url($callback);
         if(($parts['scheme']??'')!=='https'||isset($parts['user'])||isset($parts['query'])||isset($parts['fragment']))continue;
         $isCms=($row['application_id']??'')==='vcard-cms'
-            ||strtolower($parts['host']??'')==='vc.example.org'
             ||preg_match('/\bvcard(?:[\s_-]*cms)?\b/i',$row['name']??'')===1;
         if(!$isCms)continue;
         $target=substr($callback,0,-strlen('portal-login')).'admin';
