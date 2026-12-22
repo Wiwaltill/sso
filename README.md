@@ -4,13 +4,15 @@ Selbst gehostete Browser-Anmeldung für Production Cloud. Jeder Betreiber instal
 
 ## Integration weiterer Anwendungen
 
+Für neue Tools und beauftragte Fremdagenten gelten die [verbindlichen Integrations- und Gestaltungsvorgaben samt Abnahmeliste](integrations/AGENT-HANDOFF.md). Sie enthalten auch einen kurzen Startauftrag zum Weitergeben.
+
 Der [Integrationsleitfaden](integrations/README.md) beschreibt Einrichtung, Anmeldung, Kontozuordnung, Branding und Abnahme neuer Apps. Der [API-Vertrag v1](integrations/portal-api-v1.md) ist die verbindliche Schnittstellenreferenz. Neue HTTPS-API-Dienste benötigen keine gemeinsamen Serverpfade oder direkten Datenbankzugriff. Die folgenden lokalen Adapterhinweise betreffen die ältere Production-Cloud-Anbindung.
 
 ## Voraussetzungen
 
 - PHP 8.2 oder neuer mit PDO SQLite und SQLite ab 3.35.
 - HTTPS für das Portal und Production Cloud. Eigene Subdomains oder Unterpfade sind möglich.
-- Portal und Apps laufen auf demselben Webspace. Die PHP-Prozesse der Apps müssen auf den privaten Portalcode und auf die SQLite-Datenbank zugreifen können. Die Einlösung eines Anmeldecodes benötigt Schreibzugriff auf SQLite.
+- Neue HTTPS-API-Integrationen können auf getrennten Servern betrieben werden und benötigen weder gemeinsame Dateien noch direkten Portal-Datenbankzugriff. Nur der unten beschriebene historische lokale Adapter setzt gemeinsame Serverpfade und Schreibzugriff auf Portal-SQLite voraus.
 
 ## 1. Portal installieren
 
@@ -30,6 +32,8 @@ Der Assistent legt `config.local.php` und `portal.sqlite` privat ab. Beide Datei
 **Neue Dienste:** Unter **System → Dienste koppeln** kannst du kompatible Anwendungen über ihre HTTPS-Rücksprungadresse anbinden und Kopplungsdaten erzeugen. Die Konten für gekoppelte Dienste gibst du unter **Team → Freigegebene Konten** frei. Das Protokoll für Anmeldung und Personalisierung ist in der [API-Referenz](integrations/portal-api-v1.md) beschrieben.
 
 
+**Nur für den historischen lokalen Production-Cloud-Adapter:** Die folgenden Patch- und Dateipfad-Schritte sind keine Einrichtungsvorgabe für neue HTTPS-API-Dienste.
+
 1. Führe im jeweiligen App-Repository `git apply --check /pfad/zum/patch` und anschließend `git apply /pfad/zum/patch` aus. Lade die geänderten Dateien auf den Webspace.
 2. Erstelle für jede App eine private Kopie von `integrations/app-config.example.php`. Setze `portal_path` auf den absoluten Pfad zum Portalverzeichnis oberhalb von `public/` und `app` auf die Kennung aus der Tabelle.
 3. Ergänze den jeweiligen Verweis in der vorhandenen App-Konfiguration.
@@ -48,7 +52,9 @@ Beim Update einer bestehenden Installation genügen die aktualisierten Portaldat
 
 ## 4. Benutzer freischalten
 
-Lege die Benutzer nach der Anmeldung als Administrator unter **Team** an und wähle ihre Apps. Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. App-Freigaben verwaltest du weiterhin unter Team. Passwörter vergeben die Benutzer selbst über den per E-Mail versendeten Einmal-Link.
+Lege die Benutzer nach der Anmeldung als Administrator unter **Team** an und wähle ihre Apps. Bei neuen HTTPS-API-Diensten erfolgt die Zuordnung oder kontrollierte Provisionierung in der Oberfläche der App anhand `(iss, sub)`, ohne gemeinsame Konfigurationsdateien.
+
+**Nur beim historischen lokalen Adapter:** Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. App-Freigaben verwaltest du weiterhin unter Team. Passwörter vergeben die Benutzer selbst über den per E-Mail versendeten Einmal-Link.
 
 Teste in einem privaten Browserfenster den Login am Portal und die freigegebene App ohne erneute Passworteingabe. Prüfe den Fall einer fehlenden oder inaktiven lokalen Kontozuordnung. Der Passwort-Login der Apps bleibt verfügbar. Die Abmeldung am Portal beendet seine Sitzung. Bereits bestehende App-Sitzungen werden in den Apps separat beendet.
 
@@ -78,7 +84,7 @@ Alle Oberflächensymbole stammen aus lokal ausgelieferten Bootstrap Icons (1.11.
 
 Links sind einmalig verwendbar; das Portal speichert nur Token-Hashes. Änderungen der Adresse oder des Passworts entwerten alte Links. Nach der Passwortvergabe werden weitere Links, dauerhafte Anmeldungen und offene SSO-Anmeldecodes des Kontos gelöscht. Bestehende Portalsitzungen werden beim nächsten Zugriff über die Passwortbindung ungültig. Bereits eröffnete Sitzungen in externen Apps verwalten diese selbst.
 
-SMTP-Zugangsdaten liegen ausschließlich in der privaten `portal.sqlite`; Datenbank und Backups entsprechend schützen. Das Portal liefert PHPMailer lokal unter `src/vendor/phpmailer` mit (Version und Quelle in `VERSION`, Lizenz in `LICENSE`), ein Composer-Aufruf auf dem Server ist nicht erforderlich. Es werden keine E-Mail-Adressen an gekoppelte Dienste übertragen; der API-v1-Vertrag bleibt unverändert.
+SMTP-Zugangsdaten liegen ausschließlich in der privaten `portal.sqlite`; Datenbank und Backups entsprechend schützen. Das Portal liefert PHPMailer lokal unter `src/vendor/phpmailer` mit (Version und Quelle in `VERSION`, Lizenz in `LICENSE`), ein Composer-Aufruf auf dem Server ist nicht erforderlich. Aktive, freigegebene Konten stellen gekoppelten Diensten ihre Profildaten einschließlich E-Mail über die authentifizierten Accounts-/Profil-Endpunkte bereit; Umfang und Zugriff regelt der [aktuelle API-Vertrag](integrations/portal-api-v1.md).
 
 Zusätzliche Regressionstests: `php tests/email.php`. Die Tests prüfen Migration, Adressvalidierung, Ablauf und Einmalverwendung, Widerruf, Versandfehler und Begrenzung ohne echte E-Mails zu versenden. Nach dem Hochladen aller neuen Dateien die SMTP-Einrichtung und Testmail auf der eigenen Installation durchführen.
 
@@ -123,4 +129,4 @@ Auch **Dienste ohne SSO** werden unter **Team → Freigegebene Konten** persönl
 
 Beim **Hinzufügen** eines Link- oder gekoppelten SSO-Dienstes lassen sich aktive Konten direkt auswählen. Dienst und erste Freigaben werden gemeinsam gespeichert; eine ungültige Auswahl legt keinen Dienst an. Ohne Auswahl ist der Dienst zunächst für niemanden sichtbar. Auch beim Bearbeiten eines Dienstes ist die bestehende Auswahl vorausgewählt und kann direkt zusammen mit den Dienstdaten gespeichert werden. Team bleibt eine weitere Möglichkeit zur Freigabeverwaltung. Test: `php tests/service-create-access.php`.
 
-**Release-Freigabe:** Der Benutzer entscheidet, wann eine Version für den Updater veröffentlicht wird. Normale Änderungen werden geprüft, committet und gepusht; ohne ausdrücklichen Release-Auftrag bleibt die Versionsnummer unverändert und es werden keine Tags oder GitHub-Releases erstellt. Für eine Veröffentlichung kann auf GitHub ein Release als Entwurf vorbereitet und erst zum gewünschten Zeitpunkt als **stabiles Release** veröffentlicht werden. Entwürfe und Vorabversionen werden vom Updater nicht angeboten; ein Push auf `main` allein ebenfalls nicht.
+**Release-Freigabe:** Der Benutzer entscheidet, wann eine Version für den Updater veröffentlicht wird. Normale Änderungen werden geprüft, committet und gepusht; ohne ausdrücklichen Release-Auftrag bleibt die Versionsnummer unverändert und es werden keine Tags oder GitHub-Releases erstellt. Auch ein Release-Entwurf darf nur im Rahmen eines ausdrücklichen Release-Auftrags vorbereitet werden; erst die Veröffentlichung als **stabiles Release** gibt es für den Updater frei. Entwürfe und Vorabversionen werden vom Updater nicht angeboten; ein Push auf `main` allein ebenfalls nicht.

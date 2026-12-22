@@ -1,6 +1,6 @@
 # Eine Anwendung an das Produktionsportal anbinden
 
-Diese Anleitung ist der Einstieg für Entwickler weiterer Apps. Der [API-Vertrag v1](portal-api-v1.md) beschreibt die verbindlichen Felder und Endpunkte. Maßgebliche Portalimplementierung: `src/connected-api.php` und `src/connected-services.php`.
+Diese Anleitung beschreibt den technischen Einstieg für Entwickler weiterer Apps. Für beauftragte Agenten sind zuerst die [verbindlichen Betreiber- und Abnahmevorgaben](AGENT-HANDOFF.md) zu lesen. Der [API-Vertrag v1](portal-api-v1.md) beschreibt die verbindlichen Felder und Endpunkte. Maßgebliche Portalimplementierung: `src/connected-api.php` und `src/connected-services.php`.
 
 ## Zwei bestehende Integrationswege
 
@@ -15,7 +15,7 @@ Implementiere einen nur für Administratoren zugänglichen Bereich „Portal ver
 1. Der Administrator legt im Portal unter **System → Dienste koppeln** den Dienst mit Startadresse an und übernimmt die drei Kopplungswerte in die App.
 2. Die App lädt Discovery (`GET ?api=v1`) und prüft Version und erwarteten Issuer. Verwende die gelieferten Endpunkte und erhalte vorhandene URL-Parameter beim Aufbau von URLs. Authentifizierte Anfragen dürfen nur an die konfigurierte Portalinstanz gehen, ohne Redirects und mit Zertifikatsprüfung.
 3. Die App prüft die Verbindung über `connection`. Vergleiche `issuer`, `client_id` und `redirect_uri` mit den erwarteten Werten. Speichere erst danach eine erfolgreich geprüfte Verbindung. Zeige verständliche Fehler für falsche Schlüssel und Rücksprungadressen.
-4. Kontofreigaben werden ausschließlich im Portal unter **Team → Freigegebene Konten** erteilt, auch für Administratoren. Eine erfolgreiche Kopplungsprüfung erteilt keine Freigabe.
+4. Kontofreigaben werden im Portal erteilt: unter **Team → Freigegebene Konten**, bei der Kontoverwaltung oder direkt beim Anlegen/Bearbeiten eines Dienstes. Auch Administratoren brauchen eine Freigabe. Alle Wege ändern dieselben Freigaben; eine erfolgreiche Kopplungsprüfung erteilt keine.
 
 ## Anmeldung implementieren
 
@@ -33,11 +33,11 @@ Speichere pro ausstehendem Login eigene Werte, höchstens zehn Minuten lang. Bei
 
 Das Backend sendet `client_id`, `code` und den ursprünglichen `verifier` als Formulardaten an `exchange`, mit dem Header `X-Portal-Key`. Der einmalige Code ist nur 60 Sekunden gültig. Prüfe den HTTP-Status und die JSON-Struktur, dann `iss` gegen den konfigurierten Issuer. Identifiziere das Konto dauerhaft über das Paar `(iss, sub)`; `sub` bleibt ein String. Namen und Benutzernamen sind Anzeigeinformationen und keine stabilen Kontoschlüssel.
 
-Eröffne eine lokale Sitzung nur für ein zugeordnetes aktives App-Konto und erneuere dabei die Sitzungs-ID. Eine fehlende Zuordnung benötigt einen geregelten Zuordnungs- oder Provisionierungsablauf. Verknüpfe bestehende Konten nicht allein aufgrund gleicher Namen. Die App entscheidet selbst über Rollen; eine Portalfreigabe verleiht keine Administratorrechte in der App.
+Eröffne eine lokale Sitzung nur für ein zugeordnetes aktives App-Konto und erneuere dabei die Sitzungs-ID. Eine fehlende Zuordnung benötigt einen geregelten Zuordnungs- oder Provisionierungsablauf. Verknüpfe bestehende Konten nicht allein aufgrund gleicher Namen. Die App entscheidet selbst über Rollen; eine Portalfreigabe allein verleiht keine Administratorrechte in der App. Eine ausdrücklich vereinbarte zentrale Adminübernahme über das authentifizierte Accounts-Feld `is_admin` ist eine separate Rollenregel, beispielsweise im vCard CMS; sie muss auch Rollenentzug und Sitzungsprüfung behandeln.
 
 ## Konten, Branding und gemeinsame Navigation
 
-- **Konten:** `accounts` liefert ausschließlich aktive, für diesen Dienst freigegebene Portalkonten mit `sub`, `name` und `username`. Damit kann die App eine Auswahl zur Zuordnung oder kontrolliertes Provisionieren anbieten. Lokale Daten bei entzogener Freigabe nicht automatisch löschen.
+- **Konten:** `accounts` liefert ausschließlich aktive, für diesen Dienst freigegebene Portalkonten mit `sub`, `name`, `username`, `is_admin`, `first_name`, `last_name`, `email` und `avatar_available`. Damit kann die App eine Auswahl zur Zuordnung oder kontrolliertes Provisionieren anbieten. Lokale Daten bei entzogener Freigabe nicht automatisch löschen.
 - **Branding:** `connection` liefert Firmenname, Farben, Darstellungspräferenz und Logo-Adresse. Text escapen, Farben und Darstellungswerte validieren. Logo ohne Schlüssel laden. Bei vorübergehenden Fehlern kann die letzte gültige Darstellung erhalten bleiben.
 - **Dienste-Menü:** `services` benötigt zusätzlich `sub` und `ticket`. Das Ticket stammt als `services_ticket` aus `exchange`; `services_expires` ist seine Ablaufzeit als Unix-Zeit. Der aktuelle Code setzt acht Stunden. Das Ergebnis enthält `name`, `url` und gegebenenfalls `icon`; der anfragende gekoppelte Dienst ist ausgeschlossen. Links und Symbolkennungen vor der Darstellung validieren.
 - **Profilbild:** `avatar` nutzt dasselbe Ticket und liefert `avatar: null` oder ein Objekt mit MIME-`type` und Base64-`data`. Unterstützt sind PNG, JPEG und WebP, bis 5 MiB vor Base64-Kodierung. Daten und Größe beim Empfang prüfen.
@@ -68,6 +68,10 @@ Zeige Verbindungsfehler im Administrationsbereich und Anmeldefehler im Loginabla
 
 Änderungen an diesem Protokoll müssen mit dem API-Vertrag und bestehenden Installationen abgeglichen werden. Eine Integration ist erst vollständig, wenn Einrichtung, Rotation und Kontozuordnung ohne gemeinsame Serverpfade möglich sind.
 
-## Gemeinsamer Footer der Portal-Tools
+## Gemeinsame Oberfläche, Footer und Updater
 
-Produktionsportal, Stromplaner, Production Cloud und vCard CMS verwenden denselben Footer: eine dezente obere Trennlinie, 1 rem vertikaler Abstand und einen Bootstrap-Container mit kleiner, sekundärer Schrift. Links steht „© aktuelle Jahreszahl TiLL Esser · Toolname“, rechts der GitHub-Link mit dem Bootstrap-GitHub-Symbol. Die Elemente umbrechen auf schmalen Bildschirmen; Farben folgen dem Hell-/Dunkelmodus. GitHub sowie zusätzliche Versions- und Updatehinweise stehen gemeinsam in einer Aktionsgruppe. Nur bei knappem Platz darf diese natürlich umbrechen. Der Footer bleibt transparent und übernimmt den Seitenhintergrund. Im Druck wird der Footer ausgeblendet. Es sind keine gemeinsamen Serverpfade oder Laufzeitabhängigkeiten zwischen den Tools nötig.
+Die verbindlichen Vorgaben zu Browser-Titeln, Favicon, Bootstrap-Icons, Branding, Burger-Menü, Darstellungsschalter, Passwort-Auge, asynchroner Bedienung und Dialogen stehen in der [Agentenübergabe](AGENT-HANDOFF.md). Die Browser-Titel enden mit dem Firmennamen; mobile Navigation ist unter 1200 px eingeklappt.
+
+Produktionsportal, Stromplaner, Production Cloud, vCard CMS und Tourlabel Creator verwenden den gemeinsamen lokal gebündelten Footer aus [`src/portal-updater/footer.php`](../src/portal-updater/footer.php): eine Zeile mit Copyright und aktueller Jahreszahl, GitHub und für Admins Updates. Unter 576 px entfallen Toolname und sichtbare Linktexte; zugänglich beschriftete Symbole bleiben erhalten. Hintergrund und Farben folgen dem Darstellungsmodus; im Druck wird der Footer ausgeblendet. Keine zusätzliche Versions- oder „Aktuell“-Anzeige im Footer.
+
+Neue Tools übernehmen den gemeinsamen Updater mit passendem Repository und Schutz der lokalen Laufzeitdaten. **Ohne ausdrücklichen Release-Auftrag keine Versionsänderungen, Tags oder GitHub-Releases, auch keine Entwürfe.** Commit und Push sind keine Release-Freigabe. Details und Abnahmeliste: [Agentenübergabe](AGENT-HANDOFF.md#6-gemeinsamer-footer-und-updater).
