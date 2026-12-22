@@ -130,3 +130,9 @@ Auch **Dienste ohne SSO** werden unter **Team → Freigegebene Konten** persönl
 Beim **Hinzufügen** eines Link- oder gekoppelten SSO-Dienstes lassen sich aktive Konten direkt auswählen. Dienst und erste Freigaben werden gemeinsam gespeichert; eine ungültige Auswahl legt keinen Dienst an. Ohne Auswahl ist der Dienst zunächst für niemanden sichtbar. Auch beim Bearbeiten eines Dienstes ist die bestehende Auswahl vorausgewählt und kann direkt zusammen mit den Dienstdaten gespeichert werden. Team bleibt eine weitere Möglichkeit zur Freigabeverwaltung. Test: `php tests/service-create-access.php`.
 
 **Release-Freigabe:** Der Benutzer entscheidet, wann eine Version für den Updater veröffentlicht wird. Normale Änderungen werden geprüft, committet und gepusht; ohne ausdrücklichen Release-Auftrag bleibt die Versionsnummer unverändert und es werden keine Tags oder GitHub-Releases erstellt. Auch ein Release-Entwurf darf nur im Rahmen eines ausdrücklichen Release-Auftrags vorbereitet werden; erst die Veröffentlichung als **stabiles Release** gibt es für den Updater frei. Entwürfe und Vorabversionen werden vom Updater nicht angeboten; ein Push auf `main` allein ebenfalls nicht.
+
+## Suchmaschinen
+
+Alle öffentlichen PHP-Einstiege senden `X-Robots-Tag: noindex, nofollow`, einschließlich Anmeldung, Einrichtung, Passwortseiten, API und dynamischer Bilder. Der Header wird vor möglichen Weiterleitungen, Fehlern und Wartungsantworten gesetzt. Suchmaschinen, die diese Anweisung beachten, sollen diese Antworten nicht indexieren oder ihren Links folgen.
+
+Die URLs werden nicht zusätzlich per `robots.txt` für den Abruf gesperrt: Suchmaschinen müssen den Header lesen können. Bereits indexierte URLs verschwinden erst nach erneutem Crawlen; serverseitige Regeln dürfen den Header nicht entfernen. Dies ersetzt keine Anmeldung oder Zugriffskontrolle.

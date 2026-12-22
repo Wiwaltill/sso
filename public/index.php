@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+header('X-Robots-Tag: noindex, nofollow');
 
 use function ProductionPortal\{httpsUrl, portalDb, portalUser, token, validToken, withQuery, username, passwordHash, defaultDesign, portalSettings, saveDesign, saveService, saveSsoService, removeSsoService, serviceIconOptions, brandInk, initializeProfiles, profileFields, saveProfile, changeProfilePassword};
 use function ProductionPortal\{initializeConnectedServices, connectedServices, saveConnectedService, saveConnectedServiceAccess, changeConnectedServiceKey, connectedServiceCallback, issueConnectedGrant, connectedApi};
