@@ -44,6 +44,12 @@ Eröffne eine lokale Sitzung nur für ein zugeordnetes aktives App-Konto und ern
 
 Tickets und Schlüssel bleiben im Backend. Bei Ticketablauf ist für ein neues Ticket eine erneute Portalanmeldung erforderlich. Services und Avatar prüfen die aktive Identität und Freigabe bei jedem Abruf. Schlüsselrotation und Dienstlöschung machen offene Codes ungültig. Eine Portalabmeldung beendet bestehende lokale App-Sitzungen nicht automatisch; die App verantwortet deren Ablauf und Abmeldung.
 
+### Einheitliche Dienste-Menüs
+
+Für die Umsetzung gelten die [verbindlichen Menüregeln mit Bootstrap-Beispiel und Browser-Abnahme](header-menus.md): inhaltsabhängige Breite mit 20-rem-Referenz und 40-rem-Obergrenze, auf schmalen Bildschirmen zusätzlich begrenzt; Textumbrüche statt abgeschnittener Namen oder horizontalen Scrollens; Icons an der ersten Zeile und ein eigener schrumpfbarer Textbereich mit `dir="auto"`. Positionierung, offene Menüs beim Größenwechsel, Tastatur und reduzierte Bewegung müssen zur vorhandenen Header-Steuerung passen.
+
+Die Menüprüfung umfasst lange Wortgruppen und überlange Einzelwörter von 320 bis 1440 px, einschließlich des 1200-px-Breakpoints, Hell/Dunkel und mobiler Emulation. Keine persönlichen Domains, Instanzadressen oder absoluten Rechnerpfade in Beispiele und Testdaten übernehmen.
+
 ## Fehler und Betrieb
 
 Zeige Verbindungsfehler im Administrationsbereich und Anmeldefehler im Loginablauf. Protokolliere weder Schlüssel noch Codes, Verifier oder Tickets. Setze HTTP-Zeitlimits; wiederhole einen fehlgeschlagenen Codeaustausch nicht blind, weil der Code bereits verbraucht sein könnte.
@@ -64,6 +70,7 @@ Zeige Verbindungsfehler im Administrationsbereich und Anmeldefehler im Loginabla
 3. Falschen State, falschen Verifier, abgelaufenen und erneut verwendeten Code ablehnen; parallele Loginversuche getrennt behandeln.
 4. Kontoidentität bei Namensänderung erhalten. Fehlende und inaktive lokale Zuordnungen kontrolliert behandeln.
 5. Branding, Dienste-Menü und Profilbild einschließlich fehlendem Bild und abgelaufenem Ticket prüfen.
+   Für das Dienste-Menü zusätzlich die [Browser-Abnahme für lange Einträge und Bildschirmgrenzen](header-menus.md#verbindliche-browser-abnahme) ausführen.
 6. Freigabeentzug, Kontodeaktivierung, Schlüsselrotation, Dienstlöschung und Portal-Ausfall prüfen. Bestehende lokale Sitzungen entsprechend der eigenen Sitzungsregeln behandeln.
 
 Änderungen an diesem Protokoll müssen mit dem API-Vertrag und bestehenden Installationen abgeglichen werden. Eine Integration ist erst vollständig, wenn Einrichtung, Rotation und Kontozuordnung ohne gemeinsame Serverpfade möglich sind.

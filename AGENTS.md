@@ -10,7 +10,7 @@ Updater verwenden ausschließlich veröffentlichte stabile GitHub-Releases. Ein 
 
 ## Neue Anwendungen und SSO-Integrationen
 
-Vor Integrationsarbeiten die [verbindlichen Hinweise für Fremdagenten](integrations/AGENT-HANDOFF.md), den [Integrationsleitfaden](integrations/README.md) und den [API-Vertrag](integrations/portal-api-v1.md) lesen. Dort stehen die Betreiberanforderungen zu Kopplung, Freigaben, Identitäten, lokaler Anmeldung, Gestaltung, mobiler Navigation, Footer, Updater und Abnahme. API-Vertrag und tatsächlichen Code prüfen; historische lokale Adapter nicht als Vorlage für neue Apps verwenden.
+Vor Integrationsarbeiten die [verbindlichen Hinweise für Fremdagenten](integrations/AGENT-HANDOFF.md), den [Integrationsleitfaden](integrations/README.md), die [Regeln für Dienste-Menüs](integrations/header-menus.md) und den [API-Vertrag](integrations/portal-api-v1.md) lesen. Dort stehen die Betreiberanforderungen zu Kopplung, Freigaben, Identitäten, lokaler Anmeldung, Gestaltung, mobiler Navigation, Footer, Updater und Abnahme. API-Vertrag und tatsächlichen Code prüfen; historische lokale Adapter nicht als Vorlage für neue Apps verwenden.
 
 ## Private Angaben in veröffentlichten Dateien
 

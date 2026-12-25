@@ -19,7 +19,7 @@ Dieses Dokument bündelt die Vorgaben des Betreibers für neue Anwendungen im Pr
 | [vCard CMS](https://github.com/Wiwaltill/vCard-CMS) | `public/includes/portal-sso.php`, `public/includes/header.php`, `public/includes/portal-updater/` |
 | [Tourlabel Creator](https://github.com/Wiwaltill/Tourlabel-Creator) | `app/Portal.php`, `app/portal-sync.php`, `app/auth.php`, `app/layout.php`, `app/portal-updater/` |
 
-Die visuelle Referenz ist CrewDispo, im benachbarten Checkout `<checkout-root>/crewdispo`, insbesondere Header, Darstellung und Corporate Design. Die übrigen lokalen Projekte liegen daneben unter ihrem jeweiligen Repositorynamen. Falls ein Fremdagent diese Checkouts nicht hat, muss er die benötigten Referenzen zuerst zugänglich machen; keine Details anhand alter Screenshots erfinden. Gemeinsam verwendete Dateien werden im Zielprojekt lokal gebündelt, nicht von diesen Entwicklungsverzeichnissen zur Laufzeit eingebunden.
+Die visuelle Referenz ist CrewDispo, insbesondere Header, Darstellung und Corporate Design. Die benötigten aktuellen Referenzquellen müssen zugänglich sein; keine Details anhand alter Screenshots erfinden und keine feste Verzeichnisanordnung voraussetzen. Gemeinsam verwendete Dateien werden im Zielprojekt gebündelt, nicht zur Laufzeit aus einem anderen Entwicklungsprojekt eingebunden.
 
 ## 1. Kopplung vollständig über die Oberflächen
 
@@ -73,6 +73,8 @@ Die Header-Marke kann weiterhin `Firmenname · Toolname` heißen; die Vorgabe �
 
 Für Dienste-Menü und privates Profilbild die ticketgeschützten Endpunkte verwenden. `services_ticket` und `services_expires` aus Exchange bleiben im Backend. Bei Ablauf neue Portalanmeldung anfordern; weder Kopplungsschlüssel noch die Profil-API als Ersatz für ein fehlendes Benutzerticket verwenden.
 
+Die [verbindlichen Regeln für Dienste-Menüs](header-menus.md) enthalten das Bootstrap-Beispiel und die Browser-Abnahme. Für neue Tools gelten insbesondere: inhaltsabhängige Breite von 20 bis höchstens 40 rem, zusätzlich auf die Bildschirmbreite minus 2 rem begrenzt; lesbare Textumbrüche und vollständig zugängliche Namen; ungestauchte Icons an der ersten Zeile. Keine seitlichen Überläufe, abgeschnittenen Texte oder horizontalen Scrollbalken. Allgemeine mobile Dropdown-Regeln und alte Desktop-Offsets dürfen diese Grenzen nicht aushebeln.
+
 ## 5. Bedienung und Meldungen
 
 - Verwaltungsaktionen asynchron ausführen. Speichern oder Testaktionen dürfen weder andere ungespeicherte Formulare noch Datei-Auswahlen leeren. Während einer Anfrage Mehrfachausführung verhindern; Fehler und erneutes Versuchen verständlich behandeln.
@@ -112,6 +114,7 @@ Details, zulässige Pfade, Felder, Zeitgrenzen und Fehlermeldungen stehen aussch
 - [ ] Passwort-Auge in allen Formularen und nachgeladenen Dialogen geprüft; Rückkehr nach Timeout führt zur vorherigen internen Seite.
 - [ ] Browser-Titel, Favicon, Logo, Farben, Kontrast, System/Hell/Dunkel, Dienste-Reihenfolge und Profilbild geprüft, einschließlich fehlender Daten und Ticketablauf.
 - [ ] Header und einzeiliger Footer bei **320, 393, 768 und 1440 px**, Burger, offene Untermenüs, Tastatur und Hell/Dunkel im Browser geprüft. Kein Überlauf; Styles funktionieren mit der tatsächlichen CSP und nach Cache-Erneuerung.
+- [ ] Dienste-Menü gemäß [Menü-Abnahme](header-menus.md#verbindliche-browser-abnahme) geprüft: lange Wortgruppen und Einzelwörter, Icon-Ausrichtung, kein horizontaler Überlauf, offene Menüs beim Wechsel über die 1200-px-Grenze sowie Escape/Fokus-Rückgabe.
 - [ ] Asynchrone Aktionen erhalten andere Eingaben; Meldungen und Bestätigungsdialoge passen zum Portaldesign.
 - [ ] Updater verwendet das richtige Repository und schützt Laufzeitdaten; alte UI-/Updater-Wege sind entfernt.
 - [ ] Angemessene Tests ausgeführt; Einschränkungen und bereits vorhandene Fehler konkret benannt. Vor dem Push GitHub abgleichen, Commit pushen und veröffentlichten SHA bestätigen.
@@ -124,4 +127,4 @@ Beim ausdrücklichen Release-Auftrag Manifest, Tag und stabiles Release aufeinan
 
 ## Kurzer Startauftrag zum Weitergeben
 
-> Binde dieses Tool an das Produktionsportal an. Lies zuerst die aktuelle README und AGENTS.md beider Projekte sowie `integrations/AGENT-HANDOFF.md`, `integrations/README.md` und `integrations/portal-api-v1.md` im SSO-Repository. Prüfe den tatsächlichen Code und bestehende Konten. Setze Kopplung, Freigaben, lokale/SSO-Anmeldung, Firmenauftritt, Navigation, einzeiligen Footer und gemeinsamen Updater nach diesen Vorgaben um. Arbeite nur im beauftragten Projekt. Prüfe insbesondere mobile Darstellung, Timeout-Rückkehr und den Erhalt ungespeicherter Eingaben. Teste, committe und pushe nach GitHub-Abgleich. Erstelle ohne meinen ausdrücklichen Release-Auftrag weder Versionsänderungen noch Tags oder Releases.
+> Binde dieses Tool an das Produktionsportal an. Lies zuerst die aktuelle README und AGENTS.md beider Projekte sowie `integrations/AGENT-HANDOFF.md`, `integrations/README.md`, `integrations/header-menus.md` und `integrations/portal-api-v1.md` im SSO-Repository. Prüfe den tatsächlichen Code und bestehende Konten. Setze Kopplung, Freigaben, lokale/SSO-Anmeldung, Firmenauftritt, Navigation, einzeiligen Footer und gemeinsamen Updater nach diesen Vorgaben um. Arbeite nur im beauftragten Projekt. Prüfe insbesondere mobile Darstellung, lange Dienste-Menütexte, Timeout-Rückkehr und den Erhalt ungespeicherter Eingaben. Teste, committe und pushe nach GitHub-Abgleich. Erstelle ohne meinen ausdrücklichen Release-Auftrag weder Versionsänderungen noch Tags oder Releases.
