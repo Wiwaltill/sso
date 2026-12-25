@@ -83,6 +83,7 @@ function loginReturnTarget(mixed $value): string
     if (!$parts || ($parts['path'] ?? '') !== 'index.php'
         || isset($parts['scheme']) || isset($parts['host']) || isset($parts['user'])) return 'index.php';
     parse_str($parts['query'] ?? '', $query);
+    if(validToken($query['saml_login']??null))return withQuery('index.php',['saml_login'=>$query['saml_login']]);
     $page = $query['page'] ?? '';
     if (!in_array($page, ['profile', 'team', 'system', 'updates'], true)) return 'index.php';
     $params = ['page' => $page];

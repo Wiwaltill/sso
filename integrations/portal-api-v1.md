@@ -1,6 +1,6 @@
 # Produktionsportal API v1
 
-Die Schnittstelle ist für Webanwendungen mit eigenem Backend gedacht. Eine Anwendung setzt die Integration einmal um. Danach richten Administratoren jede Verbindung über die Oberflächen ein. Die API hat ein eigenes Protokoll und ist kein OAuth- oder OpenID-Connect-Anbieter.
+Die Schnittstelle ist für Webanwendungen mit eigenem Backend gedacht. Eine Anwendung setzt die Integration einmal um. Danach richten Administratoren jede Verbindung über die Oberflächen ein. Die API hat ein eigenes Protokoll und ist kein OAuth- oder OpenID-Connect-Anbieter. Zusätzlich bietet das Portal [SAML 2.0](saml.md) als Anmeldeverfahren; die API bleibt für Freigaben, Konten und Personalisierung bestehen.
 
 Die praktische Umsetzung beschreibt der [Integrationsleitfaden](README.md). Betreiberanforderungen und die vollständige Abnahme für neue Tools stehen in den [verbindlichen Agentenhinweisen](AGENT-HANDOFF.md). Dieser API-Vertrag ist die verbindliche Referenz für Version 1; Beispiele ersetzen ihn nicht.
 
@@ -79,3 +79,9 @@ Das CMS sendet bei der Connection zusätzlich `application_id=vcard-cms`. Das Po
 Die Reihenfolge im `services`-Array entspricht der vom Portal-Admin gespeicherten Dienstreihenfolge. Freigabefilter und Ausschluss des aufrufenden Dienstes bleiben bestehen. Clients können die Einträge in dieser Reihenfolge darstellen; zusätzliche Sortierfelder werden nicht übertragen.
 
 Zusätzliche Dienste ohne SSO werden im `services`-Array nur ausgegeben, wenn das betreffende aktive Portalkonto dafür persönlich freigegeben ist. Administratorstatus ersetzt diese Freigabe nicht. Ein Entzug entfernt den Link auch aus dieser Dienstliste; bestehende Formate und Reihenfolge bleiben unverändert.
+
+## SAML-Ergänzung
+
+Der authentifizierte Connection-Endpunkt liefert zusätzlich `saml` mit `entity_id`, `sso_url`, `metadata_url`, `certificate`, `sp_entity_id` und `acs_url`, beziehungsweise `null`, wenn SAML auf dem Server nicht verfügbar ist. Die bisherigen Felder bleiben unverändert.
+
+`POST ?api=v1/saml-session` verwendet die bestehende Dienstauthentifizierung und nimmt `sub` und `code` entgegen. Der Code stammt aus dem SAML-Attribut `portal_api_code`, ist dienst-/kontogebunden, 60 Sekunden gültig und einmal verwendbar. Die Antwort entspricht dem bisherigen erfolgreichen Exchange mit `iss`, `sub`, `name`, `username`, `services_ticket` und `services_expires`. Bei ungültigem Code gilt HTTP 400 `invalid_grant`. Die gültige SAML-Antwort muss vor diesem Aufruf unabhängig geprüft sein. Siehe [SAML-Leitfaden](saml.md).

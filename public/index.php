@@ -154,6 +154,25 @@ try {
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
     $serviceIcons = $settings['service_icons'];
+    if (($_GET['saml']??'')==='metadata') {
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')throw new DomainException('Metadaten erfordern GET.',405);
+        header('Content-Type: application/samlmetadata+xml; charset=utf-8');
+        echo ProductionPortal\samlMetadata($db,httpsUrl($config['portal_url'])); exit;
+    }
+    if (($_GET['saml']??'')==='sso' && isset($_GET['SAMLRequest'])) {
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')throw new DomainException('SAML-Einstieg erfordert GET.',405);
+        unset($_SESSION['request']);
+        $samlRequest=ProductionPortal\samlRequest($db,httpsUrl($config['portal_url']),$_GET);
+        $handle=token();
+        $pending=array_filter($_SESSION['saml_requests']??[],static fn($r)=>is_array($r)&&($r['expires']??0)>time());
+        $pending[$handle]=$samlRequest;
+        $_SESSION['saml_requests']=array_slice($pending,-5,null,true);
+        if($samlRequest['force']) {
+            forgetRememberedLogin($db); unset($_SESSION['user_id'],$_SESSION['expires'],$_SESSION['credential']); $user=null;
+        }
+        if($samlRequest['passive'] && !$user) {unset($_SESSION['saml_requests'][$handle]);throw new DomainException('Eine interaktive Anmeldung ist erforderlich.',403);}
+        header('Location: '.withQuery('index.php',['saml_login'=>$handle]),true,303); exit;
+    }
     if (isset($_GET['client_id'])) {
         $id = $_GET['client_id'];
         $state = $_GET['state'] ?? null;
@@ -269,6 +288,11 @@ try {
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
+        } elseif ($action==='saml_rotate' && !empty($user['admin'])) {
+            if(($_POST['confirm_saml_rotate']??'')!=='1')throw new DomainException('Bitte den Zertifikatswechsel bestätigen.',400);
+            ProductionPortal\samlRotate($db);
+            $_SESSION['notice']='SAML-Zertifikat ersetzt. Externe Dienste müssen die neuen IdP-Metadaten übernehmen.';
+            $destination='index.php?page=system#connected-services';
         } elseif (in_array($action, ['client_save', 'client_rotate', 'client_delete'], true) && !empty($user['admin'])) {
             $credentials = $action === 'client_save'
                 ? saveConnectedService($db, $_POST)
@@ -405,6 +429,15 @@ try {
         exit;
     }
 
+    $samlHandle=$_GET['saml_login']??null;
+    $samlRequest=validToken($samlHandle)?($_SESSION['saml_requests'][$samlHandle]??null):null;
+    if(isset($_GET['saml_login']) && !$samlRequest)throw new DomainException('Die SAML-Anmeldung ist ungültig oder wurde bereits abgeschlossen.',400);
+    if($samlRequest && ($samlRequest['expires']??0)<=time()){unset($_SESSION['saml_requests'][$samlHandle]);throw new DomainException('Die SAML-Anmeldung ist abgelaufen. Bitte im Dienst erneut starten.',400);}
+    if($user && $samlRequest){
+        unset($_SESSION['saml_requests'][$samlHandle]);
+        $xml=ProductionPortal\samlResponse($db,httpsUrl($config['portal_url']),$samlRequest,(int)$user['id']);
+        ProductionPortal\samlPost($samlRequest['acs'],$xml,$samlRequest['relay']);
+    }
     $request = $_SESSION['request'] ?? null;
     if ($request && $request[3] <= time()) {
         unset($_SESSION['request']);

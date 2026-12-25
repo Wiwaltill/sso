@@ -38,7 +38,7 @@
         const form = event.target;
         if (!(form instanceof HTMLFormElement)) return;
         const action = event.submitter?.name === 'action' ? event.submitter.value : form.querySelector('input[name="action"]')?.value;
-        if (action !== 'account_delete') return;
+        if (!['account_delete','saml_rotate'].includes(action)) return;
         if (approvedForms.has(form)) { approvedForms.delete(form); return; }
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -47,9 +47,11 @@
         const button = event.submitter;
         try {
             const name = form.dataset.deleteAccount || form.closest('article')?.querySelector('strong')?.textContent || 'dieses Nutzers';
-            const decision = await window.PortalConfirm('Konto löschen?', `Konto „${name}“ endgültig löschen? Profil, E-Mail, Freigaben und Anmeldelinks werden entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Daten in externen Tools bleiben erhalten.`, 'Endgültig löschen');
+            const decision = action === 'saml_rotate'
+                ? await window.PortalConfirm('SAML-Zertifikat ersetzen?', 'Externe Anwendungen müssen danach die neuen IdP-Metadaten übernehmen. Laufende SAML-Anmeldungen müssen neu gestartet werden. Das bisherige Zertifikat wird ersetzt.', 'Zertifikat ersetzen')
+                : await window.PortalConfirm('Konto löschen?', `Konto „${name}“ endgültig löschen? Profil, E-Mail, Freigaben und Anmeldelinks werden entfernt. Diese Aktion kann nicht rückgängig gemacht werden. Daten in externen Tools bleiben erhalten.`, 'Endgültig löschen');
             if (!decision || !form.isConnected) return;
-            const confirmation = form.querySelector('input[name="confirm_delete"]');
+            const confirmation = form.querySelector(action === 'saml_rotate' ? 'input[name="confirm_saml_rotate"]' : 'input[name="confirm_delete"]');
             if (!confirmation) return;
             confirmation.value = '1';
             approvedForms.add(form);

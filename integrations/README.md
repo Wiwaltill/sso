@@ -1,5 +1,7 @@
 # Eine Anwendung an das Produktionsportal anbinden
 
+Für SAML-Anmeldung und die verbindliche SSO-Pflicht gekoppelter Tools gilt zusätzlich der [SAML-Leitfaden](saml.md). Das Portal benötigt dafür PHP 8.3+; zuerst das Portal, danach die Unter-Tools aktualisieren.
+
 Diese Anleitung beschreibt den technischen Einstieg für Entwickler weiterer Apps. Für beauftragte Agenten sind zuerst die [verbindlichen Betreiber- und Abnahmevorgaben](AGENT-HANDOFF.md) zu lesen. Der [API-Vertrag v1](portal-api-v1.md) beschreibt die verbindlichen Felder und Endpunkte. Maßgebliche Portalimplementierung: `src/connected-api.php` und `src/connected-services.php`.
 
 ## Zwei bestehende Integrationswege
@@ -18,6 +20,10 @@ Implementiere einen nur für Administratoren zugänglichen Bereich „Portal ver
 4. Kontofreigaben werden im Portal erteilt: unter **Team → Freigegebene Konten**, bei der Kontoverwaltung oder direkt beim Anlegen/Bearbeiten eines Dienstes. Auch Administratoren brauchen eine Freigabe. Alle Wege ändern dieselben Freigaben; eine erfolgreiche Kopplungsprüfung erteilt keine.
 
 ## Anmeldung implementieren
+
+Neue Tools verwenden den [SAML-Ablauf](saml.md): Die authentifizierte Connection bestätigt die IdP-Vertrauensdaten, die eigene Entity-ID und ACS-Adresse. Eine gepflegte SAML-SP-Bibliothek erzeugt den Request und prüft die Antwort einschließlich Signaturen, Aussteller, Audience, Empfänger, Request-ID und Ablauf. Die bestehende Kontozuordnung bleibt `(iss, sub)`; `sub` stammt aus der persistenten NameID. Den einmaligen `portal_api_code` anschließend serverseitig an `saml-session` einlösen, um das backendseitige Dienste-Ticket zu erhalten. Vor Eröffnung einer Sitzung die bestätigte Identität und aktive Kontozuordnung prüfen. Bei aktiver Kopplung keine lokale Passwortanmeldung oder automatische lokale Rückfallfreigabe anbieten.
+
+### Ältere Clients: API-Anmeldung zur Kompatibilität
 
 Die folgenden PHP-Zeilen zeigen nur die Erzeugung der Loginparameter; HTTP-Client, Sitzungsverwaltung und Fehlerbehandlung müssen in die App integriert werden:
 
@@ -39,7 +45,7 @@ Eröffne eine lokale Sitzung nur für ein zugeordnetes aktives App-Konto und ern
 
 - **Konten:** `accounts` liefert ausschließlich aktive, für diesen Dienst freigegebene Portalkonten mit `sub`, `name`, `username`, `is_admin`, `first_name`, `last_name`, `email` und `avatar_available`. Damit kann die App eine Auswahl zur Zuordnung oder kontrolliertes Provisionieren anbieten. Lokale Daten bei entzogener Freigabe nicht automatisch löschen.
 - **Branding:** `connection` liefert Firmenname, Farben, Darstellungspräferenz und Logo-Adresse. Text escapen, Farben und Darstellungswerte validieren. Logo ohne Schlüssel laden. Bei vorübergehenden Fehlern kann die letzte gültige Darstellung erhalten bleiben.
-- **Dienste-Menü:** `services` benötigt zusätzlich `sub` und `ticket`. Das Ticket stammt als `services_ticket` aus `exchange`; `services_expires` ist seine Ablaufzeit als Unix-Zeit. Der aktuelle Code setzt acht Stunden. Das Ergebnis enthält `name`, `url` und gegebenenfalls `icon`; der anfragende gekoppelte Dienst ist ausgeschlossen. Links und Symbolkennungen vor der Darstellung validieren.
+- **Dienste-Menü:** `services` benötigt zusätzlich `sub` und `ticket`. Das Ticket stammt als `services_ticket` aus `saml-session` (bei älteren Clients `exchange`); `services_expires` ist seine Ablaufzeit als Unix-Zeit. Der aktuelle Code setzt acht Stunden. Das Ergebnis enthält `name`, `url` und gegebenenfalls `icon`; der anfragende gekoppelte Dienst ist ausgeschlossen. Links und Symbolkennungen vor der Darstellung validieren.
 - **Profilbild:** `avatar` nutzt dasselbe Ticket und liefert `avatar: null` oder ein Objekt mit MIME-`type` und Base64-`data`. Unterstützt sind PNG, JPEG und WebP, bis 5 MiB vor Base64-Kodierung. Daten und Größe beim Empfang prüfen.
 
 Tickets und Schlüssel bleiben im Backend. Bei Ticketablauf ist für ein neues Ticket eine erneute Portalanmeldung erforderlich. Services und Avatar prüfen die aktive Identität und Freigabe bei jedem Abruf. Schlüsselrotation und Dienstlöschung machen offene Codes ungültig. Eine Portalabmeldung beendet bestehende lokale App-Sitzungen nicht automatisch; die App verantwortet deren Ablauf und Abmeldung.
@@ -67,7 +73,7 @@ Zeige Verbindungsfehler im Administrationsbereich und Anmeldefehler im Loginabla
 
 1. Verbindung allein über beide Oberflächen einrichten, einschließlich abweichender Rücksprungadresse und Portalinstallation in einem Unterpfad.
 2. Ohne Kontofreigabe muss der Zugriff scheitern, auch beim Portaladmin. Mit Freigabe und aktiver Zuordnung muss die Anmeldung funktionieren.
-3. Falschen State, falschen Verifier, abgelaufenen und erneut verwendeten Code ablehnen; parallele Loginversuche getrennt behandeln.
+3. SAML-Signaturen, Aussteller, Audience, Empfänger, Request-Zuordnung und Ablauf prüfen; parallele Versuche getrennt behandeln. Bei älteren API-Clients zusätzlich State, Verifier und Einmalcodes prüfen.
 4. Kontoidentität bei Namensänderung erhalten. Fehlende und inaktive lokale Zuordnungen kontrolliert behandeln.
 5. Branding, Dienste-Menü und Profilbild einschließlich fehlendem Bild und abgelaufenem Ticket prüfen.
    Für das Dienste-Menü zusätzlich die [Browser-Abnahme für lange Einträge und Bildschirmgrenzen](header-menus.md#verbindliche-browser-abnahme) ausführen.

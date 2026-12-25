@@ -1,0 +1,50 @@
+name: SAML interoperability
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  saml:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: portal
+      - uses: actions/checkout@v4
+        with:
+          repository: Wiwaltill/power-planner
+          path: apps/power-planner
+      - uses: actions/checkout@v4
+        with:
+          repository: Wiwaltill/production-cloud
+          path: apps/production-cloud
+      - uses: actions/checkout@v4
+        with:
+          repository: Wiwaltill/vCard-CMS
+          path: apps/vCard-CMS
+      - uses: actions/checkout@v4
+        with:
+          repository: Wiwaltill/Tourlabel-Creator
+          path: apps/Tourlabel-Creator
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: dom, openssl, zlib, pdo_sqlite, mbstring
+          coverage: none
+      - name: Validate every SP against the portal IdP in separate processes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for app in power-planner production-cloud vCard-CMS Tourlabel-Creator; do
+            fixture_dir=$(mktemp -d)
+            chmod 700 "$fixture_dir"
+            php portal/tests/saml.php "$fixture_dir" init
+            php "apps/$app/tests/saml.php" "$fixture_dir" begin
+            php portal/tests/saml.php "$fixture_dir" issue
+            php "apps/$app/tests/saml.php" "$fixture_dir" verify
+            rm -rf "$fixture_dir"
+          done

@@ -1,0 +1,52 @@
+# SAML 2.0 im Produktionsportal
+
+Das Portal bietet zusätzlich zur Portal-API einen SAML-Identity-Provider. Stromplaner, Production Cloud, vCard CMS und Tourlabel Creator verwenden SAML für neue Anmeldungen. Die Portal-Anmeldung selbst bleibt der zentrale Passwortzugang. Bestehende Konten, Portal-IDs, Rollen und persönliche Freigaben werden übernommen.
+
+## Voraussetzungen und Reihenfolge
+
+1. Zuerst das Portal aktualisieren: Für SAML benötigt es **PHP 8.3+, OpenSSL, DOM und zlib**. Die bisherige Portal-API bleibt verfügbar. Ein Portal unter PHP 8.2 bietet keine SAML-Anmeldung an.
+2. Danach die Unter-Tools aktualisieren. Sie benötigen für SAML **PHP 8.2+, OpenSSL, DOM, zlib und cURL**. Die Bibliotheken werden lokal mitgeliefert; Composer auf dem Webserver ist nicht erforderlich.
+3. Die bisherigen Kopplungsdaten und Kontozuordnungen bleiben gültig. Aktive Kopplungen verwenden beim nächsten Login automatisch SAML. Zuerst mit einem freigegebenen Portaladministrator prüfen, dass sein bisheriges Tool-Konto und seine Fachrechte richtig zugeordnet sind.
+4. Bei aktiver Kopplung sind lokale Passwortanmeldungen, `local=1` und bereits eröffnete lokale Sitzungen der Unter-Tools gesperrt. Ein Portalausfall schaltet sie nicht automatisch wieder frei. Ungekoppelte beziehungsweise bewusst deaktivierte Kopplungen behalten den eigenständigen lokalen Betrieb und ihre vorhandenen Passwortdaten.
+
+Ein Commit auf `main` ist kein Update-Release. Versionsnummern und Releases werden nur nach ausdrücklicher Freigabe geändert.
+
+## Externe SAML-Anwendungen
+
+Unter **System → Dienste koppeln** einen Dienst mit seiner Startadresse anlegen. Unter **Abweichende Rücksprungadresse** die genaue HTTPS-ACS-URL des Service Providers eintragen; Antwortbindung ist HTTP-POST. Unter **SAML für externe Anwendungen** dessen Entity-ID (HTTPS oder URN) hinterlegen. Ohne eigene Angabe verwendet das Portal `urn:production-portal:service:` gefolgt von der Dienst-ID. Verschiedene Dienste dürfen dieselbe ACS-URL verwenden, ihre Entity-IDs müssen eindeutig sein.
+
+Die IdP-Metadaten sind über den Link in der Dienstverwaltung erreichbar, beispielsweise `https://portal.example.org/index.php?saml=metadata`. Sie enthalten Entity-ID, Signaturzertifikat und den HTTP-Redirect-Anmeldeendpunkt. Der Service Provider muss die Metadaten über einen vertrauenswürdigen Weg übernehmen und das Zertifikat fest konfigurieren. Die Portal-Adresse einschließlich vorhandener Basisparameter ist die IdP-Entity-ID.
+
+Danach die gewünschten Portalkonten persönlich für den Dienst freigeben. Auch Administratoren brauchen eine Freigabe. Die SAML-NameID ist die stabile Portal-Konto-ID als String mit Format `persistent`. Eine externe Anwendung muss Konten anhand von **IdP-Entity-ID und NameID** zuordnen. Keine automatische Zusammenführung nach E-Mail oder Benutzername. Attribute sind `username`, `name`, `email`, `first_name` und `last_name`; die eigene Anwendung verantwortet ihre Fachrollen.
+
+Unterstützt werden SP-initiierte HTTP-Redirect-AuthnRequests und signierte HTTP-POST-Antworten einschließlich signierter Assertions. Die ACS-Adresse muss exakt registriert sein. Nicht angeboten werden IdP-initiierte Anmeldungen ohne vorausgehenden Request, Artifact-/SOAP-Bindings, Assertion-Verschlüsselung und SAML Single Logout. Portal-Logout beendet daher weiterhin keine bereits eröffneten App-Sitzungen. SAML-Anfragen dürfen unsigniert sein; die Gegenstelle muss Portalantwort und Assertion gegen das konfigurierte Zertifikat prüfen. Anwendungen, die andere Bindings oder zusätzliche Protokollfunktionen zwingend benötigen, sind damit nicht automatisch kompatibel.
+
+## Portal-Tools und ergänzende API
+
+Der authentifizierte Connection-Aufruf liefert unter `saml` die Felder `entity_id`, `sso_url`, `metadata_url`, `certificate`, `sp_entity_id` und `acs_url`. Nicht verfügbare SAML-Unterstützung liefert `null`. Die Tools beziehen diese Angaben serverseitig über ihre bestehende HTTPS-Kopplung. Sie prüfen Portalinstanz, Dienst-ID und ACS-Adresse, bevor sie eine SAML-Anmeldung beginnen. Ein Anmeldeversuch behält seine eigenen Vertrauensdaten; neue Konfiguration ersetzt diese nicht mitten im Versuch.
+
+Jeder Versuch speichert Request-ID, zufälligen RelayState, Kopplungsbindung, Ablauf und internes Rücksprungziel ausschließlich serverseitig. Mehrere ausstehende Versuche werden getrennt gespeichert. Die Antwort muss zum begonnenen Versuch gehören; keine unaufgeforderten Responses akzeptieren. Vor Eröffnung einer Sitzung wird zusätzlich die aktuelle Kopplung und persönliche Freigabe geprüft. Sitzungs-ID nach erfolgreicher Anmeldung erneuern. Die HTTP-POST-Brücke läuft **vor** `session_start`, damit SameSite=Lax-Cookies durch den fremden POST nicht ersetzt werden. Sie setzt keine Sitzung und übernimmt keine Identität; die eigentliche Prüfung erfolgt beim anschließenden gleichseitigen POST.
+
+Dienste-Menüs, Avatare, Branding und Kontenabgleich verwenden weiterhin die Portal-API. Die Assertion enthält dazu `portal_api_code`, einen einmaligen, 60 Sekunden gültigen Code. Das Backend tauscht ihn mit `client_id`, `X-Portal-Key`, `sub` und `code` an `POST ?api=v1/saml-session` gegen die bisherige Identitätsantwort und das backendseitige Dienste-Ticket. Das Ticket selbst steht nicht im Browser-XML. Externe SAML-Anwendungen können dieses zusätzliche Attribut ignorieren. Freigabeentzug, Deaktivierung und Schlüsselwechsel werden weiterhin berücksichtigt.
+
+## Zertifikate und Betrieb
+
+Der IdP erzeugt seinen Signaturschlüssel pro Installation und speichert ihn privat in der bestehenden Portal-SQLite-Datei. Datenbank und private Backups entsprechend schützen; niemals in Git übernehmen. Die Dienstverwaltung zeigt das Ablaufdatum und warnt 30 Tage vorher. **SAML-Zertifikat ersetzen** verlangt eine Bestätigung im Portaldesign. Externe Anwendungen müssen anschließend die neuen Metadaten übernehmen; laufende Anmeldungen neu starten. Portal-Tools beziehen das neue Zertifikat bei ihrem nächsten Anmeldestart über die authentifizierte Verbindung.
+
+Als technische Referenz wurde [SchulIT/idp](https://github.com/SchulIT/idp) geprüft: Datenbankregistrierung von Service Providern, feste ACS-Adressen, Fortsetzen ausstehender Logins und Zertifikatsprüfung. Dessen Symfony-/LightSAML-Stack wird nicht in die bestehende Anwendung kopiert. Das Portal verwendet SimpleSAMLphp SAML2; die Unter-Tools verwenden das OneLogin PHP-SAML Toolkit. Versionen und Abhängigkeiten stehen in den jeweiligen lokal gebündelten `saml/composer.lock`-Dateien, die Lizenzen liegen bei den Bibliotheken.
+
+## Prüfung
+
+`tests/saml.php` im Portal erzeugt in einem übergebenen privaten temporären Testordner den IdP und synthetische Antworten. Dasselbe Testskript in jedem Unter-Tool erzeugt Requests und prüft Antworten mit dessen eigener Bibliothek. Reihenfolge mit PHP 8.3+:
+
+```sh
+php tests/saml.php "$FIXTURE_DIR" init
+# Im Checkout des zu prüfenden Unter-Tools:
+php tests/saml.php "$FIXTURE_DIR" begin
+# Im Portal-Checkout:
+php tests/saml.php "$FIXTURE_DIR" issue
+# Im Unter-Tool:
+php tests/saml.php "$FIXTURE_DIR" verify
+```
+
+`FIXTURE_DIR` ist ein neu angelegter privater temporärer Ordner; keine Produktionskonfiguration verwenden. Der Tourlabel Creator bietet zusätzlich `SSO_ROOT` für `tests/portal_integration.php`. Geprüft werden Identitätserhalt, Signaturen, Aussteller, Audience, Zieladresse, Request-Zuordnung, Ablauf, parallele Versuche, Einmalverwendung und Freigabeprüfung. Vor produktivem Betrieb zusätzlich die konkreten Webserver-Routen, Sitzungscookies, Konto-/Adminzuordnungen und externen Service Provider prüfen.

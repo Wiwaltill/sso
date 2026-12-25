@@ -5,6 +5,7 @@ namespace ProductionPortal;
 
 use PDO;
 require_once __DIR__.'/notifications.php';
+require_once __DIR__.'/saml.php';
 
 function connectedServicesSignature(string $clientId, string $keyHash, string $subject, int $expires, string $passwordHash): string
 {
@@ -97,7 +98,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'profile_endpoint' => withQuery($issuer, ['api' => 'v1/profile']),
             ]);
         }
-        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services', 'v1/avatar', 'v1/profile'], true)) {
+        if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services', 'v1/avatar', 'v1/profile', 'v1/saml-session'], true)) {
             $reply(404, ['error' => 'unknown_endpoint']);
         }
         if ($method !== 'POST') {
@@ -111,7 +112,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
         }
         $db = portalDb($root);
         initializeConnectedServices($db);
-        $stmt = $db->prepare('SELECT secret_hash, callback FROM portal_clients WHERE id = ?');
+        $stmt = $db->prepare('SELECT secret_hash, callback, saml_entity_id FROM portal_clients WHERE id = ?');
         $stmt->execute([$id]);
         $client = $stmt->fetch(PDO::FETCH_ASSOC);
         $stmt->closeCursor();
@@ -180,13 +181,15 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             foreach($services as &$service)unset($service['order_key']);unset($service);
             $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'services' => $services]);
         }
-        if ($endpoint === 'v1/exchange') {
+        if ($endpoint === 'v1/exchange' || $endpoint === 'v1/saml-session') {
             $code = $_POST['code'] ?? null;
             $verifier = $_POST['verifier'] ?? null;
-            if (!validToken($code) || !validToken($verifier)) {
+            if (!validToken($code) || ($endpoint === 'v1/exchange' && !validToken($verifier))) {
                 $reply(400, ['error' => 'invalid_grant']);
             }
-            $subject = redeemConnectedGrant($db, $id, $hash, $code, $verifier);
+            $subject = $endpoint === 'v1/saml-session'
+                ? samlRedeem($db,$id,$hash,$code,$_POST['sub']??null)
+                : redeemConnectedGrant($db, $id, $hash, $code, $verifier);
             if ($subject === null) {
                 $reply(400, ['error' => 'invalid_grant']);
             }
@@ -214,6 +217,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
         confirmConnectedService($db, $id, $hash, $client['callback']);
         $reply(200, [
             'version' => 1, 'issuer' => $issuer, 'client_id' => $id, 'redirect_uri' => $client['callback'],
+            'saml' => samlConfiguration($db,$issuer,$client['saml_entity_id']??('urn:production-portal:service:'.$id),$client['callback']),
             'notify_uri' => isset($_POST['notify_uri']) ? $_POST['notify_uri'] : null,
             'launch_uri' => $_POST['launch_uri'] ?? null,
             'branding' => [

@@ -1,5 +1,7 @@
 # Produktionsportal
 
+Für SAML-Anmeldung und die verbindliche SSO-Pflicht gekoppelter Tools gilt zusätzlich der [SAML-Leitfaden](integrations/saml.md). Das Portal benötigt dafür PHP 8.3+; zuerst das Portal, danach die Unter-Tools aktualisieren.
+
 Selbst gehostete Browser-Anmeldung für Production Cloud. Jeder Betreiber installiert seine eigene Portalinstanz. Das Portal speichert Konten, Passwort-Hashes und App-Freigaben in einer privaten SQLite-Datei. Die Rollen und Produktionsdaten bleiben in den jeweiligen Apps.
 
 ## Integration weiterer Anwendungen
@@ -56,7 +58,7 @@ Lege die Benutzer nach der Anmeldung als Administrator unter **Team** an und wä
 
 **Nur beim historischen lokalen Adapter:** Übernimm die angezeigte Portal-ID als Schlüssel unter `accounts` in der jeweiligen App-Konfiguration. Der Wert ist die ID des bestehenden aktiven Kontos in der App-Tabelle `users`. Beispielsweise ordnet `7 => 42` das Portal-Konto 7 dem lokalen App-Konto 42 zu. App-Freigaben verwaltest du weiterhin unter Team. Passwörter vergeben die Benutzer selbst über den per E-Mail versendeten Einmal-Link.
 
-Teste in einem privaten Browserfenster den Login am Portal und die freigegebene App ohne erneute Passworteingabe. Prüfe den Fall einer fehlenden oder inaktiven lokalen Kontozuordnung. Der Passwort-Login der Apps bleibt verfügbar. Die Abmeldung am Portal beendet seine Sitzung. Bereits bestehende App-Sitzungen werden in den Apps separat beendet.
+Teste in einem privaten Browserfenster den Login am Portal und die freigegebene App ohne erneute Passworteingabe. Prüfe den Fall einer fehlenden oder inaktiven lokalen Kontozuordnung. Der Passwort-Login der Apps ist bei aktiver Kopplung gesperrt; ohne aktive Kopplung bleibt er verfügbar. Die Abmeldung am Portal beendet seine Sitzung. Bereits bestehende App-Sitzungen werden in den Apps separat beendet.
 
 ## Von einer Auth0-Konfiguration wechseln
 

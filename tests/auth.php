@@ -62,3 +62,5 @@ foreach (['https://evil.example/index.php?page=team', '//evil.example/index.php?
 check(loginReturnTarget('index.php?page=system&client_id=secret') === 'index.php?page=system', 'Do not replay SSO parameters');
 echo "Authentication regression checks passed.\n";
 ob_end_flush();
+
+check(loginReturnTarget("index.php?saml_login=".str_repeat("a",64))==="index.php?saml_login=".str_repeat("a",64),"SAML login continuation must survive password login");

@@ -1,0 +1,36 @@
+{
+    "name": "simplesamlphp/composer-xmlprovider-installer",
+    "description": "A composer plugin that will auto-generate a classmap with all classes that implement SerializableElementInterface.",
+    "license": "LGPL-2.1-only",
+    "type": "composer-plugin",
+    "autoload": {
+        "psr-4": {
+            "SimpleSAML\\Composer\\XMLProvider\\": "src/"
+        }
+    },
+    "extra": {
+        "class": "SimpleSAML\\Composer\\XMLProvider\\XMLProviderInstallerPlugin"
+    },
+    "require": {
+        "php": "^8.3",
+
+        "composer-plugin-api": "~2.9"
+    },
+    "require-dev": {
+        "composer/composer": "~2.9",
+        "simplesamlphp/simplesamlphp-test-framework": "~1.11"
+    },
+    "extra": {
+        "class": "SimpleSAML\\Composer\\XMLProvider\\XMLProviderInstallerPlugin",
+        "branch-alias": {
+            "dev-master": "1.4.0.x-dev"
+        }
+    },
+    "config": {
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "phpstan/extension-installer": true,
+            "simplesamlphp/composer-module-installer": true
+        }
+    }
+}

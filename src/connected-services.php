@@ -17,6 +17,8 @@ function initializeConnectedServices(PDO $db): void
     if(!in_array('require_admin',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN require_admin INTEGER NOT NULL DEFAULT 0');
     if(!in_array('launch_uri',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN launch_uri TEXT');
     if(!in_array('application_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN application_id TEXT');
+    if(!in_array('saml_entity_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN saml_entity_id TEXT');
+    $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS portal_client_saml_entity ON portal_clients(saml_entity_id) WHERE saml_entity_id IS NOT NULL');
     migrateConnectedAdminLaunches($db);
     $db->exec('CREATE TABLE IF NOT EXISTS portal_client_status (
         client_id TEXT PRIMARY KEY NOT NULL, callback TEXT NOT NULL, confirmed_at INTEGER NOT NULL
@@ -57,7 +59,7 @@ function registerConnectedApplication(PDO $db,string $id,string $hash,string $ca
 
 function connectedServices(PDO $db, int $userId, bool $all = false): array
 {
-    $stmt = $db->prepare('SELECT c.id, c.name, c.description, COALESCE(c.launch_uri, c.url) AS url, c.callback, c.icon, s.confirmed_at
+    $stmt = $db->prepare('SELECT c.id, c.name, c.description, COALESCE(c.launch_uri, c.url) AS url, c.callback, c.icon, c.saml_entity_id, s.confirmed_at
         FROM portal_clients c LEFT JOIN portal_client_status s ON s.client_id = c.id AND s.callback = c.callback
         WHERE ? OR EXISTS (
         SELECT 1 FROM portal_client_users a WHERE a.client_id = c.id AND a.user_id = ?)
@@ -80,6 +82,12 @@ function saveConnectedService(PDO $db, array $input): ?array
 {
     [$name, $description, $url] = serviceFields($input);
     $callback = httpsServiceCallback($input, $url);
+    $entity = $input['saml_entity_id'] ?? '';
+    if (!is_string($entity) || strlen($entity)>2048 || preg_match('/[\x00-\x20\x7f<>"\\\\]/',$entity) || ($entity!=='' && !preg_match('/\A(?:https:\/\/|urn:)/',$entity))) throw new InvalidArgumentException('Bitte eine gültige SAML-Entity-ID (HTTPS oder URN) eingeben.');
+    $entity = $entity !== '' ? $entity : null;
+    $duplicate=$db->prepare("SELECT id FROM portal_clients WHERE COALESCE(saml_entity_id,'urn:production-portal:service:' || id)=? AND id<>?");
+    $duplicate->execute([$entity ?? $callback,$input['client_id']??'']);
+    if($entity!==null && $duplicate->fetchColumn()!==false)throw new InvalidArgumentException('Diese SAML-Entity-ID wird bereits verwendet.');
     $icon = $input['icon'] ?? '';
     if (!is_string($icon) || ($icon !== '' && !isset(serviceIconOptions()[$icon]))) {
         throw new InvalidArgumentException('Bitte ein verfügbares Symbol auswählen.');
@@ -109,6 +117,7 @@ function saveConnectedService(PDO $db, array $input): ?array
             $db->prepare('DELETE FROM portal_client_status WHERE client_id = ? AND callback <> ?')->execute([$id, $callback]);
             $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
         }
+        $db->prepare('UPDATE portal_clients SET saml_entity_id=? WHERE id=?')->execute([$entity,$id]);
         if($initialUsers!==null)saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>array_map('strval',$initialUsers)],false);
         $db->commit();
         return $credentials;

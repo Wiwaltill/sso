@@ -3,6 +3,14 @@
     <div class="card-body p-4">
         <h2 class="h5">Dienste koppeln</h2>
         <p class="text-body-secondary">Trage die HTTPS-Startadresse des Dienstes ein und übernimm anschließend die Kopplungsdaten in dessen SSO-Einstellungen. Kontofreigaben kannst du hier beim Anlegen und Bearbeiten ändern oder unter <a href="?page=team#service-access">Team</a>.</p>
+        <p>SAML 2.0: <a href="<?= e(ProductionPortal\withQuery($config['portal_url'],['saml'=>'metadata'])) ?>" target="_blank" rel="noopener noreferrer">IdP-Metadaten öffnen</a>. Für Portal-Tools bleiben die bisherigen Kopplungsdaten gültig. SAML benötigt PHP 8.3+, OpenSSL, DOM und zlib.</p>
+        <?php if(ProductionPortal\samlAvailable()): $samlCertInfo=ProductionPortal\samlCertificateInfo($db); ?>
+        <p class="small <?= ($samlCertInfo['expires']??0)<time()+30*86400?'text-danger':'text-body-secondary' ?>">SAML-Signaturzertifikat gültig bis <?= e(gmdate('d.m.Y',(int)$samlCertInfo['expires'])) ?>. Der private Schlüssel bleibt in der Portal-Datenbank.</p>
+        <form method="post" action="?page=system#connected-services" class="mb-3">
+            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="saml_rotate"><input type="hidden" name="confirm_saml_rotate" value="0">
+            <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-key-fill me-1" aria-hidden="true"></i>SAML-Zertifikat ersetzen</button>
+        </form>
+        <?php else: ?><p class="text-warning">SAML ist mit den vorhandenen PHP-Erweiterungen oder der PHP-Version nicht verfügbar.</p><?php endif ?>
         <?php $pairing = $_SESSION['pairing'] ?? null; unset($_SESSION['pairing']); ?>
         <?php if ($pairing): ?>
             <div class="alert alert-success">
@@ -46,6 +54,10 @@
                                 <input class="form-control" type="url" name="callback" maxlength="2048" placeholder="Automatisch" value="<?= e($callbackOverride) ?>">
                                 <small class="text-body-secondary">Standardmäßig hängt das Portal /portal-login an die Startadresse an.</small>
                             </label>
+                        </details>
+                        <details><summary class="text-body-secondary">SAML für externe Anwendungen</summary>
+                            <label class="form-label mt-2 d-block">SP-Entity-ID<input class="form-control" name="saml_entity_id" maxlength="2048" value="<?= e($editing ? (string)($_POST['saml_entity_id']??'') : ($service['saml_entity_id']??'')) ?>" placeholder="Automatisch: eindeutige Dienstkennung"></label>
+                            <small class="text-body-secondary">Die HTTPS-Rücksprungadresse ist die ACS-URL (HTTP-POST). NameID ist die stabile Portal-ID. Persönliche Freigaben gelten auch für SAML.</small>
                         </details>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-primary" name="action" value="client_save"><i class="bi bi-<?= $service ? 'floppy-fill' : 'plus-lg' ?> service-icon me-1" aria-hidden="true"></i><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>

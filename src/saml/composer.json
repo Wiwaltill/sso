@@ -1,0 +1,1 @@
+{"require":{"simplesamlphp/saml2":"4.21.8"},"config":{"platform":{"php":"8.3.0"},"allow-plugins":false},"autoload":{}}

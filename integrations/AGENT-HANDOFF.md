@@ -1,5 +1,7 @@
 # Verbindliche Hinweise für Agenten neuer Portal-Tools
 
+Für SAML-Anmeldung und die verbindliche SSO-Pflicht gekoppelter Tools gilt zusätzlich der [SAML-Leitfaden](saml.md). Das Portal benötigt dafür PHP 8.3+; zuerst das Portal, danach die Unter-Tools aktualisieren.
+
 Dieses Dokument bündelt die Vorgaben des Betreibers für neue Anwendungen im Produktionsportal-Verbund. Es gilt für die Umsetzung einer neuen Integration; es behauptet nicht, dass jede ältere Anwendung bereits jeden Punkt erfüllt. Bestehende Konten, Daten und Kopplungen müssen erhalten bleiben.
 
 ## Zuerst lesen und prüfen
@@ -23,7 +25,7 @@ Die visuelle Referenz ist CrewDispo, insbesondere Header, Darstellung und Corpor
 
 ## 1. Kopplung vollständig über die Oberflächen
 
-- Neue Apps verwenden die versionierte HTTPS-API. Das Protokoll ist ein eigenes Portalprotokoll, kein OAuth-/OIDC-Angebot. Alte lokale Adapter und `production-cloud.patch` sind keine Vorlage für neue Integrationen.
+- Neue Apps verwenden SAML für die Anmeldung gemäß [SAML-Leitfaden](saml.md) und die versionierte HTTPS-API für die ergänzenden Portal-Funktionen. Das bisherige API-Anmeldeprotokoll bleibt für ältere Clients kompatibel, ist aber keine Vorlage für die neue Anmeldung. Das Portal ist kein OAuth-/OIDC-Angebot. Alte lokale Adapter und `production-cloud.patch` sind keine Vorlage für neue Integrationen.
 - Im Adminbereich der App gibt es „Portal verbinden“ mit **Portal-Adresse, Dienst-ID und Kopplungsschlüssel**. Verbindung prüfen, speichern, bearbeiten, Schlüssel ersetzen und deaktivieren müssen über die Oberfläche möglich sein. Vorhandene Einstellungen bei Fehlern erhalten; gespeicherte Geheimnisse nicht erneut ausgeben.
 - Keine gemeinsamen Serverpfade, kopierten Konfigurationsdateien oder direkten Zugriffe auf Portal-SQLite verlangen. Jedes Tool bleibt selbstständig installierbar und kann ohne SSO lokal betrieben werden.
 - Die eigene absolute HTTPS-Rücksprungadresse anzeigen. Standard: Startadresse plus `/portal-login`; Unterpfade unterstützen. Andere Rücksprungadressen müssen zur Registrierung im Portal passen und dürfen keine Queryparameter enthalten.
@@ -43,9 +45,9 @@ Die visuelle Referenz ist CrewDispo, insbesondere Header, Darstellung und Corpor
 
 ## 3. Anmeldung, lokale Nutzung und Sitzungen
 
-- State-/Verifier-/Code-Ablauf exakt nach API-Vertrag implementieren. Ausstehende Loginversuche getrennt, kurzlebig und serverseitig speichern; State vor dem Austausch prüfen und verbrauchen. Einmalcodes nicht blind erneut einlösen.
+- SAML-Request, RelayState, Vertrauensdaten und Antwortprüfung nach [SAML-Leitfaden](saml.md) implementieren. Nur bei ausdrücklich beauftragter Pflege eines älteren Clients dessen State-/Verifier-/Code-Ablauf exakt nach API-Vertrag behandeln. Ausstehende Loginversuche getrennt, kurzlebig und serverseitig speichern; State vor dem Austausch prüfen und verbrauchen. Einmalcodes nicht blind erneut einlösen.
 - Eine neue lokale Sitzung erst nach gültigem Exchange, geprüftem Issuer und aktivem zugeordnetem Konto eröffnen. Sitzungs-ID erneuern; Cookies mit passenden Secure-, HttpOnly- und SameSite-Einstellungen verwenden. Passwortprüfung und Begrenzung der Anmeldeversuche bleiben auch lokal wirksam.
-- Bei SSO-aktivierter App führt der normale geschützte Einstieg zum Portal. Ein bewusster lokaler Wartungszugang für berechtigte lokale Konten bleibt erreichbar; Portalidentitäten erhalten dadurch kein lokales Passwort. Keine öffentlich erreichbare Umgehung von Freigaben schaffen.
+- Bei SSO-aktivierter App führt der normale geschützte Einstieg zum Portal. Bei aktiver Kopplung sind lokale Passwortanmeldungen einschließlich `local=1` und vorhandene lokale Sitzungen gesperrt. Bei Ausfall keine automatische lokale Freigabe. Ohne aktive Kopplung bleibt der eigenständige lokale Betrieb erhalten.
 - Die lokale Anmeldung akzeptiert **Benutzername oder E-Mail-Adresse**. Wo bisher nur eine Kennung existiert, eine passende Einstellung ergänzen: optionaler eindeutiger lokaler Benutzername im Profil oder eine separate Admin-E-Mail beim Einzeladmin. Keine Benutzernamen aus E-Mail-Adressen erraten. Öffentliche Kontakt-E-Mail und Admin-Anmeldeadresse nicht gleichsetzen.
 - Bestehende Kennungen bleiben gültig; geänderte Kennungen müssen sofort wirksam werden. Groß-/Kleinschreibung für E-Mail-Adressen ignorieren. Unterschiedliche Kennungen desselben Kontos dürfen eine kontobezogene Anmeldebegrenzung nicht umgehen.
 - Alle Passwortfelder bekommen ein **dezentes Bootstrap-Augen-Icon rechts im Feld**, zum Anzeigen und Verbergen. Auch Einrichtung, Profil, Passwortvergabe und dynamische Dialoge erfassen. Kein separater sichtbarer Browserbutton unter dem Feld. CSS lokal und mit der Content Security Policy kompatibel einbinden; Passwortwerte nicht verändern oder speichern.
@@ -127,4 +129,4 @@ Beim ausdrücklichen Release-Auftrag Manifest, Tag und stabiles Release aufeinan
 
 ## Kurzer Startauftrag zum Weitergeben
 
-> Binde dieses Tool an das Produktionsportal an. Lies zuerst die aktuelle README und AGENTS.md beider Projekte sowie `integrations/AGENT-HANDOFF.md`, `integrations/README.md`, `integrations/header-menus.md` und `integrations/portal-api-v1.md` im SSO-Repository. Prüfe den tatsächlichen Code und bestehende Konten. Setze Kopplung, Freigaben, lokale/SSO-Anmeldung, Firmenauftritt, Navigation, einzeiligen Footer und gemeinsamen Updater nach diesen Vorgaben um. Arbeite nur im beauftragten Projekt. Prüfe insbesondere mobile Darstellung, lange Dienste-Menütexte, Timeout-Rückkehr und den Erhalt ungespeicherter Eingaben. Teste, committe und pushe nach GitHub-Abgleich. Erstelle ohne meinen ausdrücklichen Release-Auftrag weder Versionsänderungen noch Tags oder Releases.
+> Binde dieses Tool an das Produktionsportal an. Lies zuerst die aktuelle README und AGENTS.md beider Projekte sowie `integrations/AGENT-HANDOFF.md`, `integrations/README.md`, `integrations/header-menus.md` sowie `integrations/portal-api-v1.md` und `integrations/saml.md` im SSO-Repository. Prüfe den tatsächlichen Code und bestehende Konten. Setze Kopplung, Freigaben, lokale/SSO-Anmeldung, Firmenauftritt, Navigation, einzeiligen Footer und gemeinsamen Updater nach diesen Vorgaben um. Arbeite nur im beauftragten Projekt. Prüfe insbesondere mobile Darstellung, lange Dienste-Menütexte, Timeout-Rückkehr und den Erhalt ungespeicherter Eingaben. Teste, committe und pushe nach GitHub-Abgleich. Erstelle ohne meinen ausdrücklichen Release-Auftrag weder Versionsänderungen noch Tags oder Releases.
