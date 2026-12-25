@@ -9,6 +9,7 @@ for(const success of [false,true]) {
  let calls=0;let sent;
  w.fetch=async (url,options)=>{calls++;sent=options.body;await new Promise(r=>setTimeout(r,5));return {ok:success,headers:{get:()=> 'application/json'},json:async()=>({message:success?'Testmail versendet':'Testmail fehlgeschlagen',csrf:'new',navigate:false})};};
  w.eval(fs.readFileSync('public/toast.js','utf8'));
+ w.eval(fs.readFileSync('public/suite-ui.js','utf8'));
  w.eval(fs.readFileSync('public/async-forms.js','utf8'));
  const form=w.document.querySelector('form');const button=form.querySelector('button');
  form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:button}));
@@ -28,6 +29,7 @@ for(const success of [false,true]) {
  const old=w.document.querySelector('#email form');
  w.fetch=async (url,options)=>options?.method==='POST'?{ok:true,headers:{get:()=> 'application/json'},json:async()=>({message:'Deleted',destination:'index.php?page=system#services',csrf:'new'})}:{ok:true,text:async()=>'<nav class="portal-navbar">Updated</nav><main><section id="email"><form method="post" action="?page=system#email"><input name="mail_host" value="saved-server"><input type="password" name="mail_password"><button name="action" value="mail_settings">Save</button></form></section></main>'};
  w.eval(fs.readFileSync('public/toast.js','utf8'));
+ w.eval(fs.readFileSync('public/suite-ui.js','utf8'));
  w.eval(fs.readFileSync('public/async-forms.js','utf8'));
  old.elements.mail_host.dispatchEvent(new w.Event('input',{bubbles:true}));
  const form=w.document.querySelector('form');
@@ -43,6 +45,7 @@ for(const success of [false,true]) {
  w.document.body.innerHTML='<form method="post" action="?page=team" data-delete-account="Test Person"><input name="id" value="2"><input name="confirm_delete" value="0"><button name="action" value="account_delete">Löschen</button></form>';
  w.eval(fs.readFileSync('public/account-ui.js','utf8'));
  let calls=0;let question='';w.PortalConfirm=async(title,text)=>{question=text;return false;};w.fetch=async()=>{calls++;throw Error('Cancelled deletion must never submit');};
+ w.eval(fs.readFileSync('public/suite-ui.js','utf8'));
  w.eval(fs.readFileSync('public/async-forms.js','utf8'));
  const form=w.document.querySelector('form');
  form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:form.querySelector('button')}));
@@ -60,7 +63,8 @@ for(const success of [false,true]) {
  // Real browsers expose a named action control instead of the form URL property.
  Object.defineProperty(form,'action',{value:form.elements.namedItem('action')});let posts=0;
  w.fetch=async(url,options)=>{if(options.method==='POST'){posts++;if(new URL(url).pathname!=='/index.php'||new URL(url).search!=='?page=team')throw Error('Named control corrupted endpoint');return {ok:true,headers:{get:()=> 'application/json'},json:async()=>({message:'Freigaben gespeichert',csrf:'new',destination:'?page=team#service-access'})};}return {ok:true,text:async()=>'<nav class="portal-navbar"></nav><main>'+grant+'<form id="draft"><input name="other" value="server"></form></main>'};};
- w.eval(fs.readFileSync('public/toast.js','utf8'));w.eval(fs.readFileSync('public/async-forms.js','utf8'));
+ w.eval(fs.readFileSync('public/toast.js','utf8'));w.eval(fs.readFileSync('public/suite-ui.js','utf8'));
+ w.eval(fs.readFileSync('public/async-forms.js','utf8'));
  draft.querySelector('input').dispatchEvent(new w.Event('input',{bubbles:true}));
  form.dispatchEvent(new w.SubmitEvent('submit',{bubbles:true,cancelable:true,submitter:form.querySelector('button')}));await new Promise(r=>setTimeout(r,25));
  if(posts!==1||w.document.querySelector('#draft')!==draft||draft.querySelector('input').value!=='draft')throw Error('Link grant failed or lost another draft');

@@ -3,6 +3,8 @@ const{Window}=await import(process.argv[2]?pathToFileURL(resolve(process.argv[2]
 const w=new Window({url:'https://portal.example.org/index.php?page=updates'});
 w.document.body.innerHTML='<section data-suite-updater><form method="post" action="?page=updates" data-suite-confirm="Update installieren?"><input name="csrf" value="test"><input name="confirmed" value="0"><input name="sha" value="release-sha"><button name="suite_action" value="install">Installieren</button></form></section>';
 let requests=[];w.fetch=async(url,request)=>{requests.push(request);return{ok:true,headers:{get:()=> 'application/json'},json:async()=>({ok:true,html:'<section data-suite-updater>Aktualisierte Version</section>'})};};
+w.eval(fs.readFileSync('public/suite-ui.js','utf8'));
+const host=w.document.querySelector('[data-suite-updater]');
 w.eval(fs.readFileSync('src/portal-updater/ui.js','utf8'));
 let form=w.document.querySelector('form');
 form.requestSubmit(form.querySelector('button'));
@@ -12,4 +14,5 @@ if(requests.length)throw Error('Cancelled update submitted');
 form.requestSubmit(form.querySelector('button'));w.document.querySelector('[data-ok]').click();await new Promise(r=>setTimeout(r,0));
 if(requests.length!==1||requests[0].body.get('confirmed')!=='1'||requests[0].body.get('sha')!=='release-sha'||requests[0].headers['X-Suite-Updater']!=='1')throw Error('Update request lost confirmation, release or async header');
 if(!w.document.querySelector('[data-suite-updater]').textContent.includes('Aktualisierte Version'))throw Error('View did not update asynchronously');
+if(w.document.querySelector('[data-suite-updater]')!==host)throw Error('Updater host replaced');
 w.close();console.log('PASS unified updater confirmation, cancellation and async status update');

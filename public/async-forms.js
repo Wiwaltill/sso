@@ -25,6 +25,7 @@
         const next = fresh.querySelector('main');
         if (!next || fresh.querySelector('input[autocomplete="current-password"][name="password"]')) throw Error('Gespeichert. Bitte neu anmelden, um die Ansicht zu aktualisieren.');
         // Move untouched form nodes, retaining inputs, file selections and event listeners.
+        const active=document.activeElement;
         const openDialogs = [...document.querySelectorAll('dialog[open]')].filter(el => !el.contains(submitted)).map(el => el.id);
         const retained = new Map([...document.querySelectorAll('main form')].filter(f => f !== submitted && hasDraft(f)).map(f => [key(f), f]));
         for (const form of next.querySelectorAll('form')) {
@@ -39,18 +40,19 @@
         }
         const opened = new Set([...document.querySelectorAll('main details[open]')].map(el => el.id).filter(Boolean));
         const scroll = window.scrollY;
-        document.querySelector('main').replaceWith(next);
+        if(window.PortalUI)window.PortalUI.morph(document.querySelector('main'),next);else document.querySelector('main').replaceWith(next);
+        if(active?.isConnected && document.querySelector('main').contains(active) && document.activeElement===document.body)active.focus({preventScroll:true});
         document.title = fresh.title;
         if (fresh.documentElement.dataset.defaultTheme) document.documentElement.dataset.defaultTheme = fresh.documentElement.dataset.defaultTheme;
         const nav = fresh.querySelector('nav.portal-navbar');
-        if (nav) document.querySelector('nav.portal-navbar')?.replaceWith(nav);
+        if (nav) {const current=document.querySelector('nav.portal-navbar');if(current&&window.PortalUI)window.PortalUI.morph(current,nav);else current?.replaceWith(nav);}
         for (const id of opened) { const el = document.getElementById(id); if (el) el.open = true; }
         const style = document.querySelector('style[nonce]');
         if (style && fresh.querySelector('style')) style.textContent = fresh.querySelector('style').textContent;
         document.dispatchEvent(new Event('portal:updated'));
         for (const id of openDialogs) document.getElementById(id)?.showModal();
         window.scrollTo({ top: scroll, behavior: 'instant' });
-        return [...next.querySelectorAll('form')].find(f => key(f) === key(submitted));
+        return [...(window.PortalUI?document.querySelector('main'):next).querySelectorAll('form')].find(f => key(f) === key(submitted));
     }
     document.addEventListener('submit', async event => {
         const form = event.target;

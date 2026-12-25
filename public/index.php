@@ -500,7 +500,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 ?>
 <!doctype html>
 <html lang="de" data-default-theme="<?= e($design['theme']) ?>" data-bs-theme="<?= $design['theme'] === 'dark' ? 'dark' : 'light' ?>">
-<head><link rel="stylesheet" href="password-visibility.css?v=2"><script src="password-visibility.js?v=2" defer></script>
+<head><link rel="stylesheet" href="suite-ui.css?v=<?= (int) filemtime(__DIR__ . '/suite-ui.css') ?>"><script src="suite-ui.js?v=<?= (int) filemtime(__DIR__ . '/suite-ui.js') ?>" defer></script><link rel="stylesheet" href="password-visibility.css?v=2"><script src="password-visibility.js?v=2" defer></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($documentTitle) ?></title><link rel="icon" type="image/png" sizes="32x32" href="assets/portal-tab.png?v=2">
