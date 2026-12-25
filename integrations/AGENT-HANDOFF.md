@@ -20,6 +20,7 @@ Dieses Dokument bündelt die Vorgaben des Betreibers für neue Anwendungen im Pr
 | [Production Cloud](https://github.com/Wiwaltill/production-cloud) | `app/portal-sso.php`, `app/portal-views.php`, `app/views.php`, `app/portal-updater/` |
 | [vCard CMS](https://github.com/Wiwaltill/vCard-CMS) | `public/includes/portal-sso.php`, `public/includes/header.php`, `public/includes/portal-updater/` |
 | [Tourlabel Creator](https://github.com/Wiwaltill/Tourlabel-Creator) | `app/Portal.php`, `app/portal-sync.php`, `app/auth.php`, `app/layout.php`, `app/portal-updater/` |
+| [Rider Generator](https://github.com/Wiwaltill/rider-generator) | `app/Portal.php`, `app/sso.php`, `app/portal-connection.php`, `app/saml/`, `app/layout.php`, `app/updater.php` |
 
 Die visuelle Referenz ist CrewDispo, insbesondere Header, Darstellung und Corporate Design. Die benötigten aktuellen Referenzquellen müssen zugänglich sein; keine Details anhand alter Screenshots erfinden und keine feste Verzeichnisanordnung voraussetzen. Gemeinsam verwendete Dateien werden im Zielprojekt gebündelt, nicht zur Laufzeit aus einem anderen Entwicklungsprojekt eingebunden.
 

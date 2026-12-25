@@ -30,6 +30,10 @@ jobs:
         with:
           repository: Wiwaltill/Tourlabel-Creator
           path: apps/Tourlabel-Creator
+      - uses: actions/checkout@v4
+        with:
+          repository: Wiwaltill/rider-generator
+          path: apps/rider-generator
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
@@ -39,7 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for app in power-planner production-cloud vCard-CMS Tourlabel-Creator; do
+          for app in power-planner production-cloud vCard-CMS Tourlabel-Creator rider-generator; do
             fixture_dir=$(mktemp -d)
             chmod 700 "$fixture_dir"
             php portal/tests/saml.php "$fixture_dir" init

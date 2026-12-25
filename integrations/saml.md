@@ -1,6 +1,6 @@
 # SAML 2.0 im Produktionsportal
 
-Das Portal bietet zusätzlich zur Portal-API einen SAML-Identity-Provider. Stromplaner, Production Cloud, vCard CMS und Tourlabel Creator verwenden SAML für neue Anmeldungen. Die Portal-Anmeldung selbst bleibt der zentrale Passwortzugang. Bestehende Konten, Portal-IDs, Rollen und persönliche Freigaben werden übernommen.
+Das Portal bietet zusätzlich zur Portal-API einen SAML-Identity-Provider. Stromplaner, Production Cloud, vCard CMS, Tourlabel Creator und Rider Generator verwenden SAML für neue Anmeldungen. Die Portal-Anmeldung selbst bleibt der zentrale Passwortzugang. Bestehende Konten, Portal-IDs, Rollen und persönliche Freigaben werden übernommen.
 
 ## Voraussetzungen und Reihenfolge
 
