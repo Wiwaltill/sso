@@ -4,7 +4,9 @@ namespace ProductionPortal;
 
 function samlPostPolicy(string $acs,string $nonce): string
 {
-    return "default-src 'none'; script-src 'self' 'nonce-$nonce'; style-src 'self' 'nonce-$nonce'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action $acs";
+    // CSP source paths cannot constrain a query; the signed, registered ACS stays exact.
+    $target=explode('?',$acs,2)[0];
+    return "default-src 'none'; script-src 'self' 'nonce-$nonce'; style-src 'self' 'nonce-$nonce'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action $target";
 }
 
 function samlPostPage(string $acs,string $xml,string $relay,string $nonce,array $design,bool $hasLogo,string $service): string

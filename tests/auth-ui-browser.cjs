@@ -22,6 +22,17 @@ if($path==='/handoff'){
  require __DIR__.'/src/settings.php';require __DIR__.'/src/saml.php';
  ProductionPortal\\samlPost('http://127.0.0.1:${port}/receive','<test>synthetic</test>','sample-relay',['company_name'=>'Example & Co','theme'=>'dark','primary_color'=>'#f7941d','header_color'=>'#213c4a'],false,'Production Cloud');
 }
+if($path==='/handoff-wordpress'){
+ require __DIR__.'/src/settings.php';require __DIR__.'/src/saml.php';
+ ProductionPortal\\samlPost('http://127.0.0.1:${port}/wp-login.php?saml_acs','<test>synthetic</test>','sample-relay',ProductionPortal\\defaultDesign(),false,'WordPress');
+}
+if($path==='/handoff-generic'){
+ require __DIR__.'/src/settings.php';require __DIR__.'/src/saml.php';
+ ProductionPortal\\samlPost('http://127.0.0.1:${port}/acs?handler=saml&tenant=example','<test>synthetic</test>','sample-relay',ProductionPortal\\defaultDesign(),false,'External service');
+}
+if(($path==='/wp-login.php' && isset($_GET['saml_acs'])) || $path==='/acs'){
+ header('Cache-Control: no-store');echo '<p id="received">'.htmlspecialchars(json_encode(['query'=>$_SERVER['QUERY_STRING'],'post'=>$_POST]),ENT_QUOTES,'UTF-8').'</p>';return;
+}
 if($path==='/receive'){
  header('Cache-Control: no-store');echo '<p id="received">'.htmlspecialchars(json_encode($_POST),ENT_QUOTES,'UTF-8').'</p>';return;
 }
@@ -53,6 +64,21 @@ require __DIR__.'/public/index.php';`)
    assert.equal(await manual.locator('header').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(33, 60, 74)')
    await manual.getByRole('button',{name:'Weiter',exact:true}).click({force:true})
    assert.deepEqual(JSON.parse(await manual.textContent('#received')),{SAMLResponse:Buffer.from('<test>synthetic</test>').toString('base64'),RelayState:'sample-relay'})
+   await automatic.goto(base+'handoff-wordpress')
+   await automatic.waitForSelector('#received')
+   assert.deepEqual(JSON.parse(await automatic.textContent('#received')),{query:'saml_acs',post:{SAMLResponse:Buffer.from('<test>synthetic</test>').toString('base64'),RelayState:'sample-relay'}})
+   await manual.goto(base+'handoff-wordpress')
+   assert.equal(await manual.locator('form').getAttribute('action'),base+'wp-login.php?saml_acs')
+   await manual.getByRole('button',{name:'Weiter',exact:true}).click({force:true})
+   await manual.waitForSelector('#received')
+   assert.equal(JSON.parse(await manual.textContent('#received')).query,'saml_acs')
+   await automatic.goto(base+'handoff-generic')
+   await automatic.waitForSelector('#received')
+   assert.equal(JSON.parse(await automatic.textContent('#received')).query,'handler=saml&tenant=example')
+   await manual.goto(base+'handoff-generic')
+   await manual.getByRole('button',{name:'Weiter',exact:true}).click({force:true})
+   await manual.waitForSelector('#received')
+   assert.equal(JSON.parse(await manual.textContent('#received')).query,'handler=saml&tenant=example')
    const page=await browser.newPage()
    page.on('pageerror',e=>errors.push(e.message))
    await page.goto(base+'index.php')

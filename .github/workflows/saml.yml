@@ -45,6 +45,7 @@ jobs:
           set -euo pipefail
           php portal/tests/auth-ui.php
           php portal/tests/pairing.php
+          php portal/tests/saml-callbacks.php apps/power-planner/inc/saml/vendor/autoload.php
           php portal/tests/cleanup.php
           python3 portal/tests/cleanup-builder.py
           php portal/src/portal-updater/build-manifest.php --check

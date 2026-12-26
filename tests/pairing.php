@@ -49,8 +49,36 @@ rejects(fn()=>parseServiceMetadata(str_replace('HTTP-POST','HTTP-Artifact',$xml)
 rejects(fn()=>parseServiceMetadata(str_replace('https://external.example.org/','http://external.example.org/',$xml)));
 rejects(fn()=>parseServiceMetadata('<invalid/>'));
 rejects(fn()=>parseServiceMetadata(str_replace('<EntityDescriptor ','<EntityDescriptor validUntil="2000-01-01T00:00:00Z" ',$xml)));
+$legacySnapshot=static function()use($db,$id):array{
+    $s=$db->prepare('SELECT * FROM portal_clients WHERE id=?');$s->execute([$id]);$client=$s->fetch(PDO::FETCH_ASSOC);
+    $s=$db->prepare('SELECT * FROM portal_client_users WHERE client_id=? ORDER BY user_id');$s->execute([$id]);return [$client,$s->fetchAll(PDO::FETCH_ASSOC)];
+};
+$legacyBefore=$legacySnapshot();
+$wordpress='https://wordpress.example.org/site/wp-login.php?saml_acs';
+$wpXml=str_replace(['urn:example:service','https://external.example.org/acs','https://external.example.org/other-acs'],['https://wordpress.example.org/site/wp-login.php?saml_metadata',$wordpress,$wordpress],$xml);
+$import=parseServiceMetadata($wpXml);check(count($import)===1&&$import[0]['callback']===$wordpress,'WordPress metadata lost its exact query or subpath');
+$external=['name'=>'WordPress fixture','description'=>'','url'=>'https://wordpress.example.org/site/','callback'=>$wordpress,'saml_entity_id'=>$import[0]['entity'],'external_saml'=>'1','icon'=>'cloud','initial_access_present'=>'1','initial_users'=>['2']];
+check(saveConnectedService($db,$external)===null,'Pure WordPress SAML unexpectedly issued API credentials');
+$wp=$db->query("SELECT * FROM portal_clients WHERE name='WordPress fixture'")->fetch(PDO::FETCH_ASSOC);
+$edit=$external;unset($edit['initial_access_present'],$edit['initial_users']);$edit['client_id']=$wp['id'];$edit['description']='Updated description';
+saveConnectedService($db,$edit);
+$after=$db->prepare('SELECT * FROM portal_clients WHERE id=?');$after->execute([$wp['id']]);$after=$after->fetch(PDO::FETCH_ASSOC);
+check($after['id']===$wp['id']&&$after['secret_hash']===$wp['secret_hash']&&$after['callback']===$wordpress&&$after['api_enabled']===0,'Editing WordPress changed coupling identity, key or ACS');
+$grants=$db->prepare('SELECT user_id FROM portal_client_users WHERE client_id=?');$grants->execute([$wp['id']]);check($grants->fetchAll(PDO::FETCH_COLUMN)===[2],'Editing WordPress changed personal grants');
+$legacy=$external;unset($legacy['external_saml']);rejects(fn()=>saveConnectedService($db,$legacy));
+foreach(['https://service.example.org/acs?handler=saml&tenant=example','https://service.example.org:8443/sub/callback?token_name=&mode=login','https://service.example.org/receive?%73aml_acs','https://service.example.org/receive?flag'] as $general){
+    $generalXml=str_replace($wordpress,htmlspecialchars($general,ENT_QUOTES|ENT_XML1,'UTF-8'),$wpXml);
+    check(parseServiceMetadata($generalXml)[0]['callback']===$general,'Metadata import restricted or normalized a generic HTTPS ACS');
+    check(ProductionPortal\httpsServiceCallback(['callback'=>$general,'external_saml'=>'1'],'https://service.example.org/')===$general,'Manual SAML setup changed fixed query parameters');
+    rejects(fn()=>ProductionPortal\httpsServiceCallback(['callback'=>$general],'https://service.example.org/'));
+}
+foreach(['http://service.example.org/acs?handler=saml','https://user:password@service.example.org/acs?handler=saml','https://service.example.org/acs?handler=saml#fragment',"https://service.example.org/acs?handler=saml\r\nX-Test:yes"] as $bad){
+    rejects(fn()=>ProductionPortal\httpsServiceCallback(['callback'=>$bad,'external_saml'=>'1'],'https://service.example.org/'));
+    rejects(fn()=>parseServiceMetadata(str_replace($wordpress,htmlspecialchars($bad,ENT_QUOTES|ENT_XML1,'UTF-8'),$wpXml)));
+}
 saveConnectedService($db,['name'=>'External','description'=>'','url'=>'https://external.example.org/','callback'=>$choices[0]['callback'],'saml_entity_id'=>$choices[0]['entity'],'external_saml'=>'1','icon'=>'cloud']);
 check((int)$db->query("SELECT api_enabled FROM portal_clients WHERE saml_entity_id='urn:example:service'")->fetchColumn()===0,'External SAML unexpectedly enabled API');
+check($legacySnapshot()===$legacyBefore,'External SAML configuration changed an existing coupling, key or grant');
 saveConnectedService($db,['client_id'=>$id,'name'=>'Existing tool','description'=>'','url'=>'https://tool.example.org/sub/','callback'=>'https://tool.example.org/sub/new-acs','icon'=>'cloud']);
 check(authenticatedPairingClient($db,$id,$key)===null&&authenticatedPairingClient($db,$id,$primary)!==null,'Callback change did not revoke additional credentials safely');
 changeConnectedServiceKey($db,$id,true);check(authenticatedPairingClient($db,$id,$key)===null,'Deleted service kept an API key');

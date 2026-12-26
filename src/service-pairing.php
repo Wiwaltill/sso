@@ -107,7 +107,7 @@ function parseServiceMetadata(string $xml): array
             $id=$entity->getAttribute('entityID');
             if(strlen($id)>2048||!preg_match('~\A(?:https://|urn:)[^\x00-\x20\x7f<>"\\\\]+\z~',$id))throw new \InvalidArgumentException('Ungültige SP-Entity-ID in den Metadaten.');
             foreach($xp->query('./md:SPSSODescriptor/md:AssertionConsumerService[@Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"]',$entity) as $acs){
-                try{$url=Http::url($acs->getAttribute('Location'));if(parse_url($url,PHP_URL_QUERY)!==null)continue;}catch(\DomainException){continue;}
+                try{$url=httpsUrl($acs->getAttribute('Location'));}catch(\RuntimeException){continue;}
                 $services[]=['entity'=>$id,'callback'=>$url];
             }
         }

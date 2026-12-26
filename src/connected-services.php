@@ -6,6 +6,7 @@ namespace ProductionPortal;
 use InvalidArgumentException;
 use PDO;
 require_once __DIR__.'/notifications.php';
+require_once __DIR__.'/service-pairing.php';
 
 function initializeConnectedServices(PDO $db): void
 {
@@ -18,7 +19,6 @@ function initializeConnectedServices(PDO $db): void
     if(!in_array('launch_uri',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN launch_uri TEXT');
     if(!in_array('application_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN application_id TEXT');
     if(!in_array('saml_entity_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN saml_entity_id TEXT');
-    require_once __DIR__.'/service-pairing.php';
     initializeServicePairing($db);
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS portal_client_saml_entity ON portal_clients(saml_entity_id) WHERE saml_entity_id IS NOT NULL');
     if(!in_array('api_enabled',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN api_enabled INTEGER NOT NULL DEFAULT 1');
@@ -182,13 +182,16 @@ function httpsServiceCallback(array $input, string $url): string
     $value = settingsText($input, 'callback', 2048);
     try {
         $callback = httpsUrl($value !== '' ? $value : defaultServiceCallback($url));
+        if(isset($input['external_saml']))return $callback;
         if (parse_url($callback, PHP_URL_QUERY) === null) {
             return $callback;
         }
     } catch (\RuntimeException) {
         // Use the form's validation message.
     }
-    throw new InvalidArgumentException('Bitte eine HTTPS-Rücksprungadresse ohne URL-Parameter eingeben.');
+    throw new InvalidArgumentException(isset($input['external_saml'])
+        ? 'Bitte eine gültige HTTPS-ACS-Adresse ohne Zugangsdaten oder Fragment eingeben.'
+        : 'Bitte eine HTTPS-Rücksprungadresse ohne URL-Parameter eingeben. Für externe SAML-Dienste den reinen SAML-Modus verwenden.');
 }
 
 function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array

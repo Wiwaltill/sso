@@ -59,7 +59,7 @@
                             <summary class="text-body-secondary">Abweichende Rücksprungadresse</summary>
                             <label class="form-label mt-2 mb-0">HTTPS-Rücksprungadresse
                                 <input class="form-control" type="url" name="callback" maxlength="2048" placeholder="Automatisch" value="<?= e($callbackOverride) ?>">
-                                <small class="text-body-secondary">Standardmäßig hängt das Portal /portal-login an die Startadresse an.</small>
+                                <small class="text-body-secondary">Standardmäßig hängt das Portal /portal-login an die Startadresse an. Im reinen SAML-Modus sind feste URL-Parameter erlaubt; die vollständige ACS-Adresse wird exakt registriert.</small>
                             </label>
                         </details>
                         <details><summary class="text-body-secondary">SAML für externe Anwendungen · Metadaten importieren</summary>
