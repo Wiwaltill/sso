@@ -80,6 +80,7 @@ function samlReadLogoutMessage(string $issuer): \SAML2\Message
     $xp=new \DOMXPath($doc);$xp->registerNamespace('ds','http://www.w3.org/2000/09/xmldsig#');
     if($xp->query('./ds:Signature',$doc->documentElement)->length&&!$message->isMessageConstructedWithSignature())throw new \DomainException('Ungültige SAML-Signatur.',403);
     if((!$message instanceof \SAML2\LogoutRequest&&!$message instanceof \SAML2\LogoutResponse)||abs(time()-$message->getIssueInstant())>300||$message->getDestination()!==withQuery($issuer,['saml'=>'slo']))throw new \DomainException('Die SAML-Abmeldung ist ungültig oder abgelaufen.',400);
+    if($message instanceof \SAML2\LogoutRequest&&$message->getNotOnOrAfter()!==null&&$message->getNotOnOrAfter()<=time())throw new \DomainException('Die SAML-Abmeldeanfrage ist abgelaufen.',400);
     return $message;
 }
 

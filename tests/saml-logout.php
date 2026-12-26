@@ -31,6 +31,9 @@ check(ProductionPortal\samlReadLogoutMessage($issuer) instanceof SAML2\LogoutRes
 $value=$document->getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#','SignatureMethod')->item(0);$value->parentNode->removeChild($value);
 $_REQUEST=['SAMLResponse'=>base64_encode($document->ownerDocument->saveXML())];
 reject(fn()=>ProductionPortal\samlReadLogoutMessage($issuer));$_REQUEST=[];
+$expired=ProductionPortal\samlLogoutRequest($db,$issuer,$service,'7',['_session-one']);$expired->setDestination(ProductionPortal\withQuery($issuer,['saml'=>'slo']));$expired->setNotOnOrAfter(time()-1);
+$_REQUEST=['SAMLRequest'=>base64_encode($expired->toSignedXML()->ownerDocument->saveXML())];
+reject(fn()=>ProductionPortal\samlReadLogoutMessage($issuer));$_REQUEST=[];
 reject(fn()=>ProductionPortal\samlVerifyLogoutSignature(new SAML2\LogoutRequest(),$service,true));
 $db->prepare('UPDATE portal_clients SET callback=? WHERE id=?')->execute(['https://other.example.org/acs',$client]);check(ProductionPortal\samlLogoutService($db,$client)===null,'Changed callback must not reuse stale logout metadata');
 if(isset($argv[1])){
