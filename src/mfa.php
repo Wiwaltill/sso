@@ -130,11 +130,6 @@ function configureMfa(PDO $db,array $account,callable $change): mixed
     }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
 }
 
-function recentMfa(): bool
-{
-    return is_int($_SESSION['mfa_verified']??null) && $_SESSION['mfa_verified']>time()-300;
-}
-
 function passkeyServer(string $url): \ReportUri\Passkeys\WebAuthn
 {
     $parts=parse_url(httpsUrl($url));

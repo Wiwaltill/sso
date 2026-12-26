@@ -36,7 +36,6 @@ if($action==='mfa_cancel'){
 }elseif(in_array($action,['mfa_disable','mfa_recovery','passkey_delete'],true) && $user){
     ProductionPortal\mfaAttempt($db,$factorId);
     ProductionPortal\requireMfaPassword($user,$_POST['password']??null);
-    if(!ProductionPortal\recentMfa()&&!ProductionPortal\verifyMfaCode($db,$factorId,$_POST['code']??null))throw new DomainException('Bitte einen Authenticator- oder Wiederherstellungscode bestätigen oder deinen Passkey erneut verwenden.',403);
     $codes=ProductionPortal\configureMfa($db,$user,static function()use($db,$factorId,$action){
         if($action==='mfa_recovery')return ProductionPortal\newRecoveryCodes($db,$factorId);
         if($action==='mfa_disable')$db->prepare('DELETE FROM portal_mfa WHERE user_id=?')->execute([$factorId]);
@@ -47,19 +46,18 @@ if($action==='mfa_cancel'){
     if(is_array($codes))$_SESSION['recovery_codes']=$codes;
     $_SESSION['notice']=match($action){'mfa_recovery'=>'Neue Wiederherstellungscodes erstellt. Bisherige Codes sind ungültig.','mfa_disable'=>'Authenticator entfernt.',default=>'Passkey entfernt.'};
 }elseif($action==='passkey_options'){
+    if(!$user||($_POST['register']??'')!=='1')throw new DomainException('Passkeys werden direkt auf der Anmeldeseite verwendet.',400);
     ProductionPortal\mfaAttempt($db,$factorId);
-    $register=$user && ($_POST['register']??'')==='1';
-    if($register)ProductionPortal\requireMfaPassword($user,$_POST['password']??null);
+    ProductionPortal\requireMfaPassword($user,$_POST['password']??null);
     $s=$db->prepare('SELECT id FROM portal_passkeys WHERE user_id=?');$s->execute([$factorId]);$ids=array_map('hex2bin',$s->fetchAll(PDO::FETCH_COLUMN));
-    if(!$register&&!$ids)throw new DomainException('Für dieses Konto ist kein Passkey hinterlegt.',400);
-    if($register&&count($ids)>=10)throw new DomainException('Höchstens zehn Passkeys pro Konto.',400);
+    if(count($ids)>=10)throw new DomainException('Höchstens zehn Passkeys pro Konto.',400);
     $server=ProductionPortal\passkeyServer($config['portal_url']);
-    $args=$register?$server->getCreateArgs(hash('sha256','portal-user-'.$factorId,true),$user['username'],profileName($user),60,true,true,null,$ids):$server->getGetArgs($ids,60,true,true,true,true,true,true);
-    $_SESSION['passkey_challenge']=['challenge'=>$server->getChallenge()->getBinaryString(),'expires'=>time()+120,'id'=>$factorId,'register'=>(bool)$register,'credential'=>hash('sha256',$factorAccount['password'])];
-    asyncReply(200,['options'=>$args,'register'=>(bool)$register,'csrf'=>$_SESSION['csrf']]);
+    $args=$server->getCreateArgs(hash('sha256','portal-user-'.$factorId,true),$user['username'],profileName($user),60,true,true,null,$ids);
+    $_SESSION['passkey_challenge']=['challenge'=>$server->getChallenge()->getBinaryString(),'expires'=>time()+120,'id'=>$factorId,'register'=>true,'credential'=>hash('sha256',$factorAccount['password'])];
+    asyncReply(200,['options'=>$args,'register'=>true,'csrf'=>$_SESSION['csrf']]);
 }elseif($action==='passkey_verify'){
     $challenge=$_SESSION['passkey_challenge']??null;unset($_SESSION['passkey_challenge']);
-    if(!$challenge||$challenge['expires']<=time()||$challenge['id']!==$factorId||!hash_equals($challenge['credential'],hash('sha256',$factorAccount['password'])))throw new DomainException('Bitte die Passkey-Prüfung erneut starten.',400);
+    if(!$user||!$challenge||($challenge['register']??null)!==true||$challenge['expires']<=time()||$challenge['id']!==$factorId||!hash_equals($challenge['credential'],hash('sha256',$factorAccount['password'])))throw new DomainException('Bitte die Passkey-Einrichtung erneut starten.',400);
     $client=ProductionPortal\passkeyDecode($_POST['clientDataJSON']??null);
     ProductionPortal\passkeyOrigin($client,$config['portal_url']);
     $server=ProductionPortal\passkeyServer($config['portal_url']);
@@ -74,13 +72,5 @@ if($action==='mfa_cancel'){
         });
         if(is_array($codes))$_SESSION['recovery_codes']=$codes;
         $_SESSION['notice']='Passkey hinzugefügt.';
-    }elseif(!$challenge['register']){
-        $id=bin2hex(ProductionPortal\passkeyDecode($_POST['rawId']??null));
-        $s=$db->prepare('SELECT * FROM portal_passkeys WHERE id=? AND user_id=?');$s->execute([$id,$factorId]);$key=$s->fetch(PDO::FETCH_ASSOC);$s->closeCursor();
-        if(!$key)throw new DomainException('Unbekannter Passkey.',403);
-        $server->processGet($client,ProductionPortal\passkeyDecode($_POST['authenticatorData']??null),ProductionPortal\passkeyDecode($_POST['signature']??null),$key['public_key'],$challenge['challenge'],(int)$key['counter'],true,true);
-        $db->prepare('UPDATE portal_passkeys SET counter=? WHERE id=?')->execute([(int)$server->getSignatureCounter(),$id]);
-        if($user){$_SESSION['mfa_verified']=time();$_SESSION['notice']='Zusätzliche Anmeldung bestätigt.';}
-        else{$destination=loginReturnTarget($pending['return_to']);ProductionPortal\finishPortalLogin($db,$factorAccount,(bool)$pending['remember'],true);}
-    }else throw new DomainException('Ungültiger Passkey-Ablauf.',403);
+    }
 }else throw new DomainException('Ungültige Sicherheitsaktion.',400);

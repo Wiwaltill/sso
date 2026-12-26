@@ -76,4 +76,11 @@ expect(ProductionPortal\mfaEnabled($db,1),'Failed configuration retains the exis
 expect($db->query('SELECT hash FROM portal_recovery_codes ORDER BY hash')->fetchAll(PDO::FETCH_COLUMN)===$beforeCodes,'Failed configuration retains recovery codes');
 expect((int)$db->query('SELECT COUNT(*) FROM portal_sessions')->fetchColumn()===$beforeSessions,'Failed configuration rolls back session revocation');
 expect(validPortalSession($db,$account),'Failed configuration retains the current session');
+$passwordAccount=['password'=>password_hash('fixture-password',PASSWORD_DEFAULT)];
+ProductionPortal\requireMfaPassword($passwordAccount,'fixture-password');
+try{ProductionPortal\requireMfaPassword($passwordAccount,'incorrect');throw new RuntimeException('Wrong management password accepted');}catch(DomainException){}
+$db=new PDO('sqlite::memory:',null,null,[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);ProductionPortal\initializeMfa($db);
+$db->exec("INSERT INTO portal_mfa VALUES(1,'fixture-secret',-1)");$user=$passwordAccount+['id'=>1];$action='mfa_disable';$_POST=['password'=>'incorrect'];
+try{require __DIR__.'/../src/mfa-actions.php';throw new RuntimeException('Factor removal accepted an incorrect password');}catch(DomainException $e){expect($e->getCode()===403,'Factor management must validate the current password');}
+expect((int)$db->query('SELECT COUNT(*) FROM portal_mfa')->fetchColumn()===1,'Incorrect password changed the factor');
 ob_end_clean();echo "PASS account sessions, TOTP, recovery and passkey origin\n";

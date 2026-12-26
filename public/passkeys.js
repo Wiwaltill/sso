@@ -1,6 +1,9 @@
 'use strict';
 (() => {
-    const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const decode = value => {
+        const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
+        return Uint8Array.from(atob(base64 + '='.repeat((4 - base64.length % 4) % 4)), c => c.charCodeAt(0));
+    };
     const encode = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     document.addEventListener('click', async event => {
         const button = event.target.closest('[data-passkey]');
@@ -12,8 +15,12 @@
         if (!window.PublicKeyCredential || !navigator.credentials) { report(primary?'Dieser Browser unterstützt keine Passkeys. Nutze Benutzername und Passwort.':'Dieser Browser unterstützt keine Passkeys. Nutze einen Authenticator- oder Wiederherstellungscode.'); return; }
         button.disabled = true;
         try {
+            // Named controls can shadow form.action. Read the actual HTML attribute.
+            const target = new URL(form.getAttribute('action') || location.href, document.baseURI);
+            if (target.origin !== location.origin) throw new Error('Die Passkey-Anfrage muss innerhalb des Portals bleiben.');
             const send = async data => {
-                const response = await fetch(form.action, {method: 'POST', credentials: 'same-origin', headers: {'X-Portal-Async': '1'}, body: data});
+                const response = await fetch(target.href, {method: 'POST', credentials: 'same-origin', redirect: 'error', headers: {'X-Portal-Async': '1'}, body: data});
+                if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Die Passkey-Anfrage konnte nicht verarbeitet werden. Bitte lade die Seite neu.');
                 const result = await response.json();
                 if (!response.ok) throw new Error(result.message || 'Die Passkey-Prüfung ist fehlgeschlagen.');
                 return result;
