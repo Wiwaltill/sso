@@ -15,7 +15,9 @@ if($setup && $setup['expires']<=time()){unset($_SESSION['totp_setup']);$setup=nu
 <?php endif ?>
 <?php if($setup): ?>
 <form method="post" class="vstack gap-2 mb-3"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="mfa_activate">
-<p class="small mb-0">In deiner Authenticator-App ein Konto hinzufügen: zeitbasiert (TOTP), 6 Stellen, 30 Sekunden. Schlüssel:</p><code class="text-break user-select-all"><?= e($setup['secret']) ?></code>
+<p class="small mb-0">Scanne den QR-Code mit deiner Authenticator-App oder gib den Schlüssel manuell ein: zeitbasiert (TOTP), 6 Stellen, 30 Sekunden.</p>
+<img class="totp-qr align-self-start" data-totp-qr data-totp-uri="<?= e(ProductionPortal\totpEnrollmentUri($setup['secret'],'Produktionsportal'.(!empty($design['company_name'])?' · '.$design['company_name']:''),$user['username'])) ?>" alt="QR-Code für die Einrichtung deiner Authenticator-App" referrerpolicy="no-referrer" hidden>
+<noscript><p class="small mb-0">Ohne JavaScript kannst du den folgenden Schlüssel manuell in deiner Authenticator-App eintragen.</p></noscript><code class="text-break user-select-all"><?= e($setup['secret']) ?></code>
 <label class="form-label">Aktueller Code<input name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" required maxlength="6"></label><button class="btn btn-primary align-self-start">Authenticator aktivieren</button></form>
 <?php elseif(!$totpActive): ?>
 <details class="mb-3"><summary>Authenticator-App einrichten</summary><form method="post" class="vstack gap-2 mt-2"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="mfa_setup"><label>Aktuelles Passwort<input class="form-control" name="password" type="password" autocomplete="current-password" required maxlength="72"></label><button class="btn btn-outline-primary align-self-start">Einrichtung starten</button></form></details>

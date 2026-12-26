@@ -98,7 +98,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: npm install --prefix "$RUNNER_TEMP/auth-ui" playwright@1.58.2
+      - run: npm install --prefix "$RUNNER_TEMP/auth-ui" playwright@1.58.2 jsqr@1.4.0
       - name: Shared inline account rows and responsive profile layout
         run: |
           php tests/account-ui.php src/AccountUi.php "$RUNNER_TEMP/account-ui.html"

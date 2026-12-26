@@ -80,7 +80,7 @@ Alle Oberflächensymbole stammen aus lokal ausgelieferten Bootstrap Icons (1.11.
 
 ## Zusätzliche Anmeldung und Geräte
 
-Unter **Profil → Zwei-Faktor-Anmeldung** lassen sich eine Authenticator-App (TOTP) und bis zu zehn Passkeys beziehungsweise Sicherheitsschlüssel einrichten. Die Einrichtung wird mit dem aktuellen Passwort bestätigt. Für TOTP den angezeigten Schlüssel in der Authenticator-App hinterlegen und den ersten sechsstelligen Code bestätigen. Passkeys benötigen HTTPS, JavaScript und einen unterstützten Browser mit Gerätebestätigung.
+Unter **Profil → Zwei-Faktor-Anmeldung** lassen sich eine Authenticator-App (TOTP) und bis zu zehn Passkeys beziehungsweise Sicherheitsschlüssel einrichten. Die Einrichtung wird mit dem aktuellen Passwort bestätigt. Für TOTP den angezeigten QR-Code scannen oder den Schlüssel manuell in der Authenticator-App hinterlegen und den ersten sechsstelligen Code bestätigen. Start und Aktivierung funktionieren mit JavaScript asynchron ohne Seitenneuladen. Der QR-Code wird lokal im Browser erzeugt; Schlüssel und QR-Inhalt werden an keinen externen QR-Dienst übermittelt. Ohne JavaScript bleibt die manuelle Einrichtung möglich. Passkeys benötigen HTTPS, JavaScript und einen unterstützten Browser mit Gerätebestätigung.
 
 Nach dem Passwort folgt die zusätzliche Prüfung, bevor Dienste geöffnet oder Anmeldecodes ausgegeben werden. Einmalige Wiederherstellungscodes werden bei der Einrichtung angezeigt und müssen außerhalb des Portals sicher aufbewahrt werden. Neue Codes ersetzen die bisherigen. Eine Passwortzurücksetzung entfernt die zweite Prüfung nicht. Bei Änderungen der Faktoren werden andere Portalsitzungen und dauerhafte Anmeldungen widerrufen.
 

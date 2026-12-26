@@ -3,6 +3,7 @@ const https=require('node:https'),http=require('node:http'),net=require('node:ne
 const {mkdtemp,cp,writeFile,readFile,rm}=require('node:fs/promises');
 const {tmpdir}=require('node:os');const {join}=require('node:path');
 const {spawn,execFileSync}=require('node:child_process');const assert=require('node:assert/strict');
+const decodeQr=require('jsqr');
 (async()=>{
  const root=await mkdtemp(join(tmpdir(),'portal-account-security-'));let server,tls,browser;const errors=[];
  try{
@@ -46,10 +47,18 @@ const {spawn,execFileSync}=require('node:child_process');const assert=require('n
   await page.getByRole('button',{name:'Alle anderen Sitzungen abmelden'}).click();await page.waitForFunction(()=>!document.querySelector('[aria-busy=true]'));
   await second.goto(base);await second.locator('[name=username]').waitFor();assert(!(await second.context().cookies()).some(c=>c.name==='production_portal_remember'),'Revoked device must lose its remembered login');
   for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Dashboard overflows viewport')}
-  await page.goto(base+'?page=profile');await page.getByText('Authenticator-App einrichten',{exact:true}).click();
+  await page.goto(base+'?page=profile');await page.evaluate(()=>window.asyncEnrollmentMarker=true);await page.getByText('Authenticator-App einrichten',{exact:true}).click();
   const setup=page.locator('form').filter({has:page.locator('[name=action][value=mfa_setup]')});await setup.locator('[name=password]').fill('test-only-password');await setup.getByRole('button',{name:'Einrichtung starten'}).click();await page.locator('[name=action][value=mfa_activate]').waitFor({state:'attached'});
   const enrollment=page.locator('form').filter({has:page.locator('[name=action][value=mfa_activate]')});
   const secret=(await enrollment.locator('code').textContent()).trim();
+  assert.equal(await page.evaluate(()=>window.asyncEnrollmentMarker),true,'Starting TOTP must not reload the page');
+  const qr=enrollment.locator('[data-totp-qr]');await qr.waitFor({state:'visible'});
+  assert.match(await qr.getAttribute('src'),/^data:image\/gif;base64,/,'QR must be generated locally rather than requested from an image service');
+  await qr.evaluate(image=>image.decode());
+  const pixels=await qr.evaluate(image=>{const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;const context=canvas.getContext('2d');context.drawImage(image,0,0);return {data:Array.from(context.getImageData(0,0,canvas.width,canvas.height).data),width:canvas.width,height:canvas.height};});
+  const decoded=decodeQr(Uint8ClampedArray.from(pixels.data),pixels.width,pixels.height);assert(decoded,'Displayed QR must be independently decodable');
+  const uri=new URL(decoded.data);assert.equal(uri.protocol,'otpauth:');assert.equal(uri.hostname,'totp');assert.equal(uri.searchParams.get('secret'),secret);assert.equal(uri.searchParams.get('algorithm'),'SHA1');assert.equal(uri.searchParams.get('digits'),'6');assert.equal(uri.searchParams.get('period'),'30');assert(decodeURIComponent(uri.pathname).endsWith(':fixture'));
+  for(const width of [320,393,768]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'TOTP QR overflows viewport');}
   const totp=offset=>{
    const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const char of secret)bits+=alphabet.indexOf(char).toString(2).padStart(5,'0');
    const bytes=[];for(let i=0;i+8<=bits.length;i+=8)bytes.push(parseInt(bits.slice(i,i+8),2));
@@ -58,6 +67,7 @@ const {spawn,execFileSync}=require('node:child_process');const assert=require('n
    return String((hash.readUInt32BE(position)&0x7fffffff)%1000000).padStart(6,'0');
   };
   await enrollment.locator('[name=code]').fill(totp(0));await enrollment.getByRole('button',{name:'Authenticator aktivieren'}).click();await page.getByText('Authenticator-App eingerichtet',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.asyncEnrollmentMarker),true,'Activating TOTP must not reload the page');assert.equal(await page.locator('[data-totp-qr]').count(),0,'Enrollment QR must disappear after activation');
   const third=await create(false);await login(third);await third.locator('[name=code]').fill(totp(1));await third.getByRole('button',{name:'Anmeldung bestätigen',exact:true}).click({force:true});await third.getByRole('link',{name:'Kontoeinstellungen'}).waitFor();
   const forged=await page.evaluate(async base=>(await fetch(base,{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({action:'mfa_disable'})})).status,base);assert.equal(forged,403);
   await page.goto(new URL('/expire-stepup',base).href);await page.getByRole('button',{name:'Mit Passkey bestätigen',exact:true}).click();

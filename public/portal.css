@@ -407,3 +407,5 @@ body > main { flex: 1 0 auto; }
 .suite-profile{width:100%;max-width:60rem;margin-inline:auto}.suite-profile-card{padding:1.5rem!important;margin-bottom:1rem}.suite-profile-avatar{height:4rem!important;width:4rem!important;border-radius:50%;object-fit:cover;flex:none}.suite-profile-initial{display:flex;align-items:center;justify-content:center;background:var(--bs-secondary-bg,#e9ecef);color:var(--bs-body-color,#212529);font-size:1.5rem;font-weight:600}
 @media(max-width:767.98px){.suite-account-line{grid-template-columns:minmax(0,1fr);gap:.65rem}.suite-account-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.65rem}.suite-role-field{width:auto}.suite-profile-card{padding:1rem!important}.suite-profile-avatar{width:3.5rem!important;height:3.5rem!important}}
 @media(max-width:359.98px){.suite-account-controls{grid-template-columns:minmax(0,1fr) auto}.suite-account-save{grid-column:1/-1;justify-self:start}}
+
+.totp-qr{width:18rem;max-width:100%;height:auto;image-rendering:pixelated;background:#fff}

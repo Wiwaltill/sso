@@ -673,6 +673,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
+<?php if($showProfile): ?><script src="assets/qr/qrcode.js?v=<?= (int)filemtime(__DIR__.'/assets/qr/qrcode.js') ?>" defer></script><script src="totp-qr.js?v=<?= (int)filemtime(__DIR__.'/totp-qr.js') ?>" defer></script><?php endif ?>
 <?php if ($showProfile || $showTeam || $showSystem): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
 <?php if ($user): ?><script src="service-order.js?v=<?= (int) filemtime(__DIR__ . '/service-order.js') ?>" defer></script><script src="navigation.js?v=<?= (int) filemtime(__DIR__ . '/navigation.js') ?>" defer></script><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">

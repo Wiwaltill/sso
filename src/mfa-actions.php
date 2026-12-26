@@ -21,7 +21,7 @@ if($action==='mfa_cancel'){
     ProductionPortal\requireMfaPassword($user,$_POST['password']??null);
     if($db->query('SELECT COUNT(*) FROM portal_mfa WHERE user_id='.$factorId)->fetchColumn())throw new DomainException('Authenticator ist bereits eingerichtet.',400);
     $_SESSION['totp_setup']=['secret'=>ProductionPortal\base32Secret(random_bytes(20)),'expires'=>time()+600,'credential'=>hash('sha256',$user['password'])];
-    $_SESSION['notice']='Trage den Schlüssel in deiner Authenticator-App ein und bestätige den ersten Code.';
+    $_SESSION['notice']='Scanne den QR-Code mit deiner Authenticator-App und bestätige den ersten Code.';
 }elseif($action==='mfa_activate' && $user){
     ProductionPortal\mfaAttempt($db,$factorId);
     $setup=$_SESSION['totp_setup']??null;$code=$_POST['code']??null;

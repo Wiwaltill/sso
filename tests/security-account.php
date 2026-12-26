@@ -31,6 +31,14 @@ revokePortalSessions($db,1,$current,true);
 expect(validPortalSession($db,$account),'Revoke others retains current');
 expect((int)$db->query('SELECT COUNT(*) FROM portal_sessions')->fetchColumn()===1,'Other sessions removed');
 $secret='GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
+$uri=ProductionPortal\totpEnrollmentUri($secret,'Firma & Büro','example.user');
+parse_str(parse_url($uri,PHP_URL_QUERY),$provisioning);
+expect(parse_url($uri,PHP_URL_SCHEME)==='otpauth'&&parse_url($uri,PHP_URL_HOST)==='totp','Authenticator provisioning scheme');
+expect($provisioning===['secret'=>$secret,'issuer'=>'Firma & Büro','algorithm'=>'SHA1','digits'=>'6','period'=>'30'],'Provisioning parameters match the existing TOTP implementation');
+expect(rawurldecode(ltrim(parse_url($uri,PHP_URL_PATH),'/'))==='Firma & Büro:example.user','Issuer and account label survive URI encoding');
+$longUri=ProductionPortal\totpEnrollmentUri($secret,str_repeat('Firma 🔑',120),'example.user');
+expect(strlen($longUri)<1200,'Long branding remains scannable');
+try{ProductionPortal\totpEnrollmentUri('invalid','Portal','example.user');throw new RuntimeException('Invalid secret accepted');}catch(InvalidArgumentException){}
 expect(totp($secret,1)==='287082','RFC 6238 test vector at 59 seconds');
 $db->prepare('INSERT INTO portal_mfa VALUES(?,?,-1)')->execute([1,$secret]);
 $code=totp($secret,intdiv(time(),30));

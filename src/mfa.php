@@ -36,6 +36,14 @@ function base32Secret(string $bytes): string
     return $result;
 }
 
+/** Standard authenticator provisioning URI; never send it to a third-party image service. */
+function totpEnrollmentUri(string $secret,string $issuer,string $account): string
+{
+    if(!preg_match('/\A[A-Z2-7]{32}\z/',$secret))throw new \InvalidArgumentException('Ungültiger Einrichtungsschlüssel.');
+    $issuer=mb_strcut(str_replace(':',' – ',trim($issuer)),0,96,'UTF-8');if($issuer==='')$issuer='Produktionsportal';
+    return 'otpauth://totp/'.rawurlencode($issuer).':'.rawurlencode($account).'?'.http_build_query(['secret'=>$secret,'issuer'=>$issuer,'algorithm'=>'SHA1','digits'=>6,'period'=>30],'','&',PHP_QUERY_RFC3986);
+}
+
 function totp(string $secret,int $step): string
 {
     $bits='';$key='';$alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
