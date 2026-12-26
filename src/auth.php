@@ -85,6 +85,7 @@ function loginReturnTarget(mixed $value): string
     parse_str($parts['query'] ?? '', $query);
     if(validToken($query['saml_login']??null))return withQuery('index.php',['saml_login'=>$query['saml_login']]);
     if(($query['page']??'')==='pairing'&&validToken($query['handle']??null))return withQuery('index.php',['page'=>'pairing','handle'=>$query['handle']]);
+    if(is_string($query['launch']??null) && preg_match('/\A(?:client|link|sso):[a-zA-Z0-9_-]{1,128}\z/',$query['launch']))return withQuery('index.php',['launch'=>$query['launch']]);
     $page = $query['page'] ?? '';
     if (!in_array($page, ['profile', 'team', 'system', 'updates'], true)) return 'index.php';
     $params = ['page' => $page];

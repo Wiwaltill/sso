@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 require $argv[1]??__DIR__.'/../src/auth-ui.php';
+require __DIR__.'/../src/local.php';
+require __DIR__.'/../src/auth.php';
 require __DIR__.'/../src/settings.php';
 require __DIR__.'/../src/saml-view.php';
 use PortalSuiteUi\AuthUi;
@@ -20,3 +22,10 @@ verify($xpath->query('//input[@name="RelayState"]')->item(0)->getAttribute('valu
 verify(!str_contains($html,'<script>bad</script>')&&str_contains($html,'requestSubmit()')&&!str_contains($html,'setTimeout'));
 verify(str_contains($html,'/portal/theme.js')&&str_contains($html,'data-bs-theme="dark"')&&str_contains($html,'data-suite-footer'));
 echo "PASS branded handoff, visible manual POST, escaping, payload preservation and shared logout actions\n";
+
+$launch=ProductionPortal\serviceLaunchPage('https://app.example.org/admin?view=team&sort=name','sample-nonce',['theme'=>'dark','company_name'=>'Example'],false,'Tool <script>bad</script>');
+verify(str_contains($launch,'Dienst wird geöffnet')&&str_contains($launch,'id="portal-service-continue"')&&str_contains($launch,'location.replace')&&str_contains($launch,',900)'));
+verify(str_contains($launch,'/admin?view=team&amp;sort=name')&&!str_contains($launch,'SAMLResponse')&&!str_contains($launch,'<script>bad</script>'));
+verify(ProductionPortal\loginReturnTarget('index.php?launch=client%3Aexample&url=https%3A%2F%2Fother.example.org')==='index.php?launch=client%3Aexample');
+verify(ProductionPortal\loginReturnTarget('index.php?launch[]=client:example')==='index.php');
+echo "PASS authorized launch presentation, exact target, escaping and safe login return\n";

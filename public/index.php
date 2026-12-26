@@ -578,6 +578,26 @@ if ($user) {
     }
     $cards = ProductionPortal\sortServiceItems($db, $cards);
 }
+// Resolve only freshly authorized cards; never accept an external URL from the request.
+if ($user && isset($_GET['launch']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && $error === null) {
+    $launchCard = null;
+    foreach ($cards as $card) {
+        if (is_string($_GET['launch']) && $card['order_key'] === $_GET['launch']) {
+            $launchCard = $card;
+            break;
+        }
+    }
+    if ($launchCard === null) {
+        http_response_code(403);
+        $error = 'Dieser Dienst ist für dein Konto nicht verfügbar.';
+    } else {
+        require_once dirname(__DIR__).'/src/saml-view.php';
+        header("Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-$styleNonce'; style-src 'self' 'nonce-$styleNonce'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");
+        header('Content-Type: text/html; charset=utf-8');
+        echo ProductionPortal\serviceLaunchPage($launchCard['url'],$styleNonce,$design,$hasLogo,$launchCard['name']);
+        exit;
+    }
+}
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
 $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
 ?>
@@ -645,7 +665,7 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
                         <ul class="dropdown-menu dropdown-menu-end shadow-sm mt-1" aria-label="Dienste">
                             <?php foreach ($cards as $card): ?>
                                 <li>
-                                    <a class="dropdown-item d-flex align-items-start gap-2" href="<?= e($card['url']) ?>" target="_blank" rel="noopener noreferrer">
+                                    <a class="dropdown-item d-flex align-items-start gap-2" href="<?= e(withQuery('index.php', ['launch'=>$card['order_key']])) ?>" target="_blank" rel="noopener noreferrer">
                                         <?php serviceIcon($card['icon']); ?>
                                         <span dir="auto"><?= e($card['name']) ?><span class="visually-hidden"> (öffnet in einem neuen Tab)</span></span>
                                     </a>
@@ -736,7 +756,7 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
         <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 mb-3 g-4">
             <?php foreach ($cards as $card): ?>
                 <div class="col">
-                    <a class="card portal-service h-100" href="<?= e($card['url']) ?>" target="_blank" rel="noopener noreferrer">
+                    <a class="card portal-service h-100" href="<?= e(withQuery('index.php', ['launch'=>$card['order_key']])) ?>" target="_blank" rel="noopener noreferrer">
                         <div class="card-body">
                             <h2 class="card-title h5 text-break" dir="auto">
                                 <?php serviceIcon($card['icon']); ?>

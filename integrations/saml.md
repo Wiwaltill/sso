@@ -93,6 +93,8 @@ php tests/saml.php "$FIXTURE_DIR" verify
 
 ## Weiterleitung und Abmelden
 
+Beim Start über eine Dienstkachel oder das Dienste-Menü öffnet das Portal im neuen Tab zuerst eine kurze Seite im Portal-Look mit dem Dienstnamen. Nach etwa einer Sekunde wird die gespeicherte Startadresse geöffnet; **Weiter** funktioniert auch ohne JavaScript. Das Portal prüft dafür die aktuelle persönliche Freigabe erneut. Nach einer abgelaufenen Portalsitzung bleibt der gewählte Dienst für die erneute Anmeldung vorgemerkt. Diese Navigation verändert weder die API-Startadressen noch den anschließenden SAML-Anmeldeablauf.
+
 Die SAML-Übergabeseite übernimmt Firmenname, Logo, Farben und Darstellungsmodus des Portals. Sie sendet die Antwort automatisch an die registrierte ACS-Adresse. Ein dauerhaft sichtbarer Button **Weiter** erlaubt denselben POST auch ohne automatische Weiterleitung. Keine künstliche Wartezeit und keine Änderung der Identitäts- oder Freigabeprüfung.
 
 Nach dem Abmelden zeigen gekoppelte Tools dieselben Aktionen: **Erneut anmelden** startet einen neuen SP-initiierten SAML-Versuch, **Überall abmelden** öffnet die zentrale Portal-Adresse mit `page=logout`. Bestehende Basisparameter der konfigurierten Portal-Adresse bleiben erhalten. Keine Betreiber-Domain fest einbauen und keine Rücksprungadresse aus Browserparametern übernehmen.
