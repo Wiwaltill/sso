@@ -9,7 +9,7 @@ const {spawn,execFileSync}=require('node:child_process');const assert=require('n
   await cp('src',join(root,'src'),{recursive:true});await cp('public',join(root,'public'),{recursive:true});
   execFileSync(process.env.PHP||'php',['tests/auth-ui-fixture.php',root]);
   const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
-  await writeFile(join(root,'router.php'),`<?php $_SERVER['HTTPS']='on';require __DIR__.'/public/index.php';`);
+  await writeFile(join(root,'router.php'),`<?php $_SERVER['HTTPS']='on';if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/expire-stepup'){session_name('production_portal');session_start();unset($_SESSION['mfa_verified']);header('Location: index.php?page=profile',true,303);return;}require __DIR__.'/public/index.php';`);
   server=spawn(process.env.PHP||'php',['-S',`127.0.0.1:${port}`,'-t',join(root,'public'),join(root,'router.php')]);
   server.stdout.on('data',()=>{});server.stderr.on('data',()=>{});
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',join(root,'tls.key'),'-out',join(root,'tls.crt')],{stdio:'ignore'});
@@ -60,6 +60,12 @@ const {spawn,execFileSync}=require('node:child_process');const assert=require('n
   await enrollment.locator('[name=code]').fill(totp(0));await enrollment.getByRole('button',{name:'Authenticator aktivieren'}).click();await page.getByText('Authenticator-App eingerichtet',{exact:true}).waitFor();
   const third=await create(false);await login(third);await third.locator('[name=code]').fill(totp(1));await third.getByRole('button',{name:'Anmeldung bestätigen',exact:true}).click({force:true});await third.getByRole('link',{name:'Kontoeinstellungen'}).waitFor();
   const forged=await page.evaluate(async base=>(await fetch(base,{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({action:'mfa_disable'})})).status,base);assert.equal(forged,403);
+  await page.goto(new URL('/expire-stepup',base).href);await page.getByRole('button',{name:'Mit Passkey bestätigen',exact:true}).click();
+  await page.getByRole('button',{name:'Mit Passkey bestätigen',exact:true}).waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'Wiederherstellungscodes erneuern',exact:true}).click();
+  const recovery=page.locator('dialog[open] form');await recovery.locator('[name=password]').fill('test-only-password');
+  assert.equal(await recovery.locator('[name=code]').getAttribute('required'),null,'Fresh passkey proof permits code renewal without an old recovery code');
+  await recovery.getByRole('button',{name:'Wiederherstellungscodes erneuern',exact:true}).click();await page.getByText('Wiederherstellungscodes sicher aufbewahren').waitFor();
   assert.equal(errors.length,0,errors.join('\n'));
   console.log('PASS real WebAuthn enrollment and second factor, recovery without JavaScript, session revocation and mobile dashboard');
  }finally{await browser?.close();tls?.closeAllConnections();if(tls)await new Promise(r=>tls.close(r));server?.kill();await rm(root,{recursive:true,force:true})}

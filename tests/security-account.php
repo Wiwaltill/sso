@@ -50,7 +50,22 @@ try {ProductionPortal\passkeyOrigin('{"origin":"https://other.example.test"}','h
 ProductionPortal\passkeyOrigin('{"origin":"https://portal.example.test","crossOrigin":false}','https://portal.example.test/index.php');
 expect(ProductionPortal\passkeyServer('https://portal.example.test/index.php') instanceof ReportUri\Passkeys\WebAuthn,'Bundled WebAuthn autoloader');
 $_SESSION['totp_setup']=['secret'=>$secret];$_SESSION['recovery_codes']=['previous-account'];
-ProductionPortal\finishPortalLogin($db,$account,false);
+try {ProductionPortal\finishPortalLogin($db,$account,false);throw new RuntimeException('Second factor requirement bypassed');}catch(DomainException $expected){}
+ProductionPortal\finishPortalLogin($db,$account,false,true);
 expect(!isset($_SESSION['totp_setup']) && !isset($_SESSION['recovery_codes']),'New authentication clears pending factor setup and one-time displays');
 expect(validPortalSession($db,$account),'New authentication registers its current session');
+$current=$_SESSION['portal_session'];registerPortalSession($db,$account);$other=$_SESSION['portal_session'];$_SESSION['portal_session']=$current;
+$beforeCodes=$db->query('SELECT hash FROM portal_recovery_codes ORDER BY hash')->fetchAll(PDO::FETCH_COLUMN);
+$beforeSessions=(int)$db->query('SELECT COUNT(*) FROM portal_sessions')->fetchColumn();
+$db->exec('CREATE TABLE grants(user_id INTEGER); INSERT INTO grants VALUES(1); CREATE TRIGGER reject_fixture_delete BEFORE DELETE ON grants BEGIN SELECT RAISE(ABORT,\'fixture rollback\'); END');
+try {
+    ProductionPortal\configureMfa($db,$account,static function()use($db,$secret){
+        $db->exec('DELETE FROM portal_mfa WHERE user_id=1');
+        return newRecoveryCodes($db,1);
+    });throw new RuntimeException('Failed configuration unexpectedly committed');
+}catch(PDOException $expected){}
+expect(ProductionPortal\mfaEnabled($db,1),'Failed configuration retains the existing factor');
+expect($db->query('SELECT hash FROM portal_recovery_codes ORDER BY hash')->fetchAll(PDO::FETCH_COLUMN)===$beforeCodes,'Failed configuration retains recovery codes');
+expect((int)$db->query('SELECT COUNT(*) FROM portal_sessions')->fetchColumn()===$beforeSessions,'Failed configuration rolls back session revocation');
+expect(validPortalSession($db,$account),'Failed configuration retains the current session');
 ob_end_clean();echo "PASS account sessions, TOTP, recovery and passkey origin\n";

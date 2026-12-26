@@ -72,7 +72,8 @@ function revokePortalSessions(PDO $db,int $userId,string $id,bool $others=false)
 {
     if(!validToken($id))throw new \InvalidArgumentException('Ungültige Sitzung.');
     $condition=$others?'id<>?':'id=?';
-    $db->beginTransaction();
+    $ownsTransaction=!$db->inTransaction();
+    if($ownsTransaction)$db->beginTransaction();
     try{
         $db->prepare("DELETE FROM portal_remembered_logins WHERE user_id=? AND token_hash IN
             (SELECT remember_hash FROM portal_sessions WHERE user_id=? AND $condition)")
@@ -83,8 +84,8 @@ function revokePortalSessions(PDO $db,int $userId,string $id,bool $others=false)
                 (SELECT remember_hash FROM portal_sessions WHERE user_id=? AND id=?)')->execute([$userId,$userId,$id]);
         }
         $db->prepare("DELETE FROM portal_sessions WHERE user_id=? AND $condition")->execute([$userId,$id]);
-        $db->commit();
-    }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        if($ownsTransaction)$db->commit();
+    }catch(\Throwable $e){if($ownsTransaction && $db->inTransaction())$db->rollBack();throw $e;}
 }
 
 function ownPortalSessions(PDO $db,int $userId): array

@@ -78,7 +78,8 @@ function verifyMfaCode(PDO $db,int $id,mixed $code): bool
 
 function newRecoveryCodes(PDO $db,int $id): array
 {
-    $db->beginTransaction();
+    $ownsTransaction=!$db->inTransaction();
+    if($ownsTransaction)$db->beginTransaction();
     try {
         $db->prepare('DELETE FROM portal_recovery_codes WHERE user_id=?')->execute([$id]);
         $s=$db->prepare('INSERT INTO portal_recovery_codes VALUES(?,?)');$codes=[];
@@ -86,8 +87,8 @@ function newRecoveryCodes(PDO $db,int $id): array
             $code=strtoupper(bin2hex(random_bytes(10)));$s->execute([$id,hash('sha256',$code)]);
             $codes[]=implode('-',str_split($code,5));
         }
-        $db->commit();return $codes;
-    }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+        if($ownsTransaction)$db->commit();return $codes;
+    }catch(\Throwable $e){if($ownsTransaction && $db->inTransaction())$db->rollBack();throw $e;}
 }
 
 function requireMfaPassword(array $account,mixed $password): void
@@ -99,14 +100,30 @@ function mfaChanged(PDO $db,array $account): void
 {
     revokePortalSessions($db,(int)$account['id'],$_SESSION['portal_session'],true);
     // The current remembered login predates this factor configuration as well.
-    forgetRememberedLogin($db);
+    $cookie=$_COOKIE[REMEMBER_COOKIE]??null;
+    if(validToken($cookie))$db->prepare('DELETE FROM portal_remembered_logins WHERE token_hash=?')->execute([hash('sha256',$cookie)]);
     $db->prepare('UPDATE portal_sessions SET remember_hash=\'\' WHERE id=?')->execute([$_SESSION['portal_session']]);
     foreach(['grants','portal_client_grants'] as $table){
         $exists=$db->prepare('SELECT 1 FROM sqlite_master WHERE type=\'table\' AND name=?');
         $exists->execute([$table]);$present=$exists->fetchColumn();$exists->closeCursor();
         if($present)$db->prepare('DELETE FROM '.$table.' WHERE user_id=?')->execute([$account['id']]);
     }
-    $_SESSION['mfa_verified']=time();
+}
+
+/** Commit factor data, recovery hashes and server-side revocation together. */
+function configureMfa(PDO $db,array $account,callable $change): mixed
+{
+    $db->beginTransaction();
+    try{
+        $result=$change();mfaChanged($db,$account);$db->commit();
+        rememberCookie('',time()-3600);unset($_COOKIE[REMEMBER_COOKIE],$_SESSION['remember_hash']);
+        $_SESSION['mfa_verified']=time();return $result;
+    }catch(\Throwable $e){if($db->inTransaction())$db->rollBack();throw $e;}
+}
+
+function recentMfa(): bool
+{
+    return is_int($_SESSION['mfa_verified']??null) && $_SESSION['mfa_verified']>time()-300;
 }
 
 function passkeyServer(string $url): \ReportUri\Passkeys\WebAuthn
@@ -130,13 +147,14 @@ function passkeyOrigin(string $json,string $url): void
     if(($data['origin']??null)!==$origin || (isset($data['crossOrigin'])&&$data['crossOrigin']!==false))throw new \DomainException('Der Passkey gehört nicht zu diesem Portal.',403);
 }
 
-function finishPortalLogin(PDO $db,array $account,bool $remember): void
+function finishPortalLogin(PDO $db,array $account,bool $remember,bool $secondFactor=false): void
 {
+    if(mfaEnabled($db,(int)$account['id'])&&!$secondFactor)throw new \DomainException('Bitte die zusätzliche Anmeldung bestätigen.',403);
     session_regenerate_id(true);
     unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge'],$_SESSION['totp_setup'],$_SESSION['recovery_codes']);
     $_SESSION['user_id']=(int)$account['id'];$_SESSION['expires']=time()+1800;
     $_SESSION['credential']=hash('sha256',$account['password']);$_SESSION['csrf']=token();
-    $_SESSION['mfa_verified']=time();
+    $_SESSION['mfa_verified']=$secondFactor?time():0;
     if($remember)rememberLogin($db,$account);else forgetRememberedLogin($db);
     registerPortalSession($db,$account,$remember?($_SESSION['remember_hash']??null):null);
 }
