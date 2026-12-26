@@ -54,6 +54,43 @@ require __DIR__.'/public/index.php';`);
   assert.equal(await tool.locator('[name=portal_key]').getAttribute('required'),null);
   // Metadata preview changes only this service form, and never saves it implicitly.
   await portal.goto(base+'index.php?page=system');
+  await portal.bringToFront();
+  await context.grantPermissions(['clipboard-read','clipboard-write'],{origin:new URL(base).origin});
+  const metadataValues=async()=>{
+    const xml=await portal.evaluate(async url=>{const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error('Metadata unavailable');return response.text();},base+'index.php?saml=metadata');
+    return portal.evaluate(xml=>{
+      const doc=new DOMParser().parseFromString(xml,'application/xml');
+      return {entity:doc.documentElement.getAttribute('entityID'),sso:doc.getElementsByTagNameNS('urn:oasis:names:tc:SAML:2.0:metadata','SingleSignOnService')[0].getAttribute('Location'),certificate:doc.getElementsByTagNameNS('http://www.w3.org/2000/09/xmldsig#','X509Certificate')[0].textContent};
+    },xml);
+  };
+  const pemBody=pem=>pem.replace(/-----BEGIN CERTIFICATE-----|-----END CERTIFICATE-----|\s/g,'');
+  const metadata=await metadataValues();
+  assert.equal(await portal.inputValue('#saml-idp-entity'),metadata.entity);
+  assert.equal(await portal.inputValue('#saml-idp-sso'),metadata.sso);
+  const certificate=await portal.inputValue('#saml-idp-certificate');assert.equal(pemBody(certificate),metadata.certificate);
+  assert(!(await portal.content()).includes('PRIVATE KEY'),'Private signing key entered HTML');
+  for(const field of ['saml-idp-entity','saml-idp-sso','saml-idp-certificate']){
+    assert(await portal.locator('#'+field).evaluate(el=>el.readOnly));
+    await portal.locator(`[data-copy-target="${field}"]`).click();
+    assert.equal(await portal.evaluate(()=>navigator.clipboard.readText()),await portal.inputValue('#'+field));
+  }
+  await portal.locator('[name=tool_url]').fill('https://draft.example.org/');
+  await portal.getByRole('button',{name:'SAML-Zertifikat ersetzen',exact:true}).click();
+  await portal.getByRole('alertdialog').getByRole('button',{name:'Abbrechen',exact:true}).click();
+  assert.equal(await portal.inputValue('#saml-idp-certificate'),certificate);
+  await portal.getByRole('button',{name:'SAML-Zertifikat ersetzen',exact:true}).click();
+  await portal.getByRole('alertdialog').getByRole('button',{name:'Zertifikat ersetzen',exact:true}).click();
+  await portal.waitForFunction(old=>document.getElementById('saml-idp-certificate').value!==old,certificate,{timeout:60000});
+  assert.equal(await portal.inputValue('[name=tool_url]'),'https://draft.example.org/');
+  assert.equal(pemBody(await portal.inputValue('#saml-idp-certificate')),(await metadataValues()).certificate);
+  await portal.locator('[data-copy-target="saml-idp-certificate"]').click();
+  assert.equal(await portal.evaluate(()=>navigator.clipboard.readText()),await portal.inputValue('#saml-idp-certificate'));
+  await portal.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw new DOMException('Denied','NotAllowedError');}}}));
+  await portal.locator('[data-copy-target="saml-idp-entity"]').click();
+  await portal.getByText('Automatisches Kopieren ist nicht verfügbar. Der Wert ist markiert; kopiere ihn mit Strg+C oder ⌘C.',{exact:true}).waitFor();
+  assert(await portal.locator('#saml-idp-entity').evaluate(el=>document.activeElement===el&&el.selectionEnd-el.selectionStart===el.value.length));
+  await portal.setViewportSize({width:320,height:760});assert(await portal.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile IdP fields overflow');
+  await portal.setViewportSize({width:393,height:850});
   const create=portal.locator('#connected-services details').filter({has:portal.getByText('SSO-Dienst hinzufügen',{exact:true})}).last();
   await create.locator('summary').first().click();
   const form=create.locator('form');await form.locator('[name=name]').fill('External fixture');await form.locator('[name=url]').fill('https://external.example.org/');
@@ -67,6 +104,6 @@ require __DIR__.'/public/index.php';`);
   await form.getByRole('button',{name:'Dienst anlegen',exact:true}).click();await portal.getByText('Externer SAML-Dienst',{exact:true}).waitFor();
   assert.equal(await portal.getByRole('heading',{name:'Kopplungsdaten',exact:true}).count(),0);
   assert(await portal.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile setup overflow');assert.deepEqual(errors,[]);
-  console.log('PASS guided setup, portal admin login and CSRF, clean one-time return, backend-only keys, live API credential, independent form/file preservation and external metadata preview/save');
+  console.log('PASS guided setup, CSRF, backend-only keys, IdP values matching metadata, clipboard and manual fallback, confirmed certificate refresh, draft preservation, mobile layout and external metadata preview/save');
  } finally {if(browser)await browser.close();if(server){server.kill();await new Promise(r=>server.once('exit',r));}await rm(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

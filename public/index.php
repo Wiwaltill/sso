@@ -578,7 +578,7 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
 <script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
-<?php if ($showProfile || $showTeam): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
+<?php if ($showProfile || $showTeam || $showSystem): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
 <?php if ($user): ?><script src="service-order.js?v=<?= (int) filemtime(__DIR__ . '/service-order.js') ?>" defer></script><script src="navigation.js?v=<?= (int) filemtime(__DIR__ . '/navigation.js') ?>" defer></script><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">
 <link rel="stylesheet" href="assets/bootstrap-icons/bootstrap-icons.css">

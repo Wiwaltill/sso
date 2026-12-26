@@ -17,6 +17,8 @@ Unter **System → Dienste koppeln → SSO-Dienst hinzufügen → SAML für exte
 
 Für eine manuelle Einrichtung einen Dienst mit seiner Startadresse anlegen. Unter **Abweichende Rücksprungadresse** die genaue HTTPS-ACS-URL des Service Providers eintragen; Antwortbindung ist HTTP-POST. Unter **SAML für externe Anwendungen** dessen Entity-ID (HTTPS oder URN) hinterlegen. Ohne eigene Angabe verwendet das Portal `urn:production-portal:service:` gefolgt von der Dienst-ID. Verschiedene Dienste dürfen dieselbe ACS-URL verwenden, ihre Entity-IDs müssen eindeutig sein.
 
+Unter **System → Dienste koppeln** werden IdP Entity-ID, SSO-Adresse und das öffentliche X.509-Signaturzertifikat im PEM-Format direkt mit Kopierbuttons angezeigt. Nach einem bestätigten Zertifikatswechsel aktualisieren sich die angezeigten Werte. Der private Schlüssel wird nicht ausgegeben.
+
 Die IdP-Metadaten sind über den Link in der Dienstverwaltung erreichbar, beispielsweise `https://portal.example.org/index.php?saml=metadata`. Sie enthalten Entity-ID, Signaturzertifikat und den HTTP-Redirect-Anmeldeendpunkt. Der Service Provider muss die Metadaten über einen vertrauenswürdigen Weg übernehmen und das Zertifikat fest konfigurieren. Die Portal-Adresse einschließlich vorhandener Basisparameter ist die IdP-Entity-ID.
 
 Danach die gewünschten Portalkonten persönlich für den Dienst freigeben. Auch Administratoren brauchen eine Freigabe. Die SAML-NameID ist die stabile Portal-Konto-ID als String mit Format `persistent`. Eine externe Anwendung muss Konten anhand von **IdP-Entity-ID und NameID** zuordnen. Keine automatische Zusammenführung nach E-Mail oder Benutzername. Attribute sind `username`, `name`, `email`, `first_name` und `last_name`; die eigene Anwendung verantwortet ihre Fachrollen.

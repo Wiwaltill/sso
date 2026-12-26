@@ -5,6 +5,28 @@
         <p class="text-body-secondary">Unsere Tools richten die Verbindung unter „Portal verbinden“ geführt ein: Portal-Adresse eingeben und hier bestätigen. Externe SAML-Dienste kannst du unten über ihre Metadaten hinzufügen. Die manuelle Kopplung bleibt verfügbar. Kontofreigaben kannst du hier beim Anlegen und Bearbeiten ändern oder unter <a href="?page=team#service-access">Team</a>.</p>
         <p>SAML 2.0: <a href="<?= e(ProductionPortal\withQuery($config['portal_url'],['saml'=>'metadata'])) ?>" target="_blank" rel="noopener noreferrer">IdP-Metadaten öffnen</a>. Für Portal-Tools bleiben die bisherigen Kopplungsdaten gültig. SAML benötigt PHP 8.3+, OpenSSL, DOM und zlib.</p>
         <?php if(ProductionPortal\samlAvailable()): $samlCertInfo=ProductionPortal\samlCertificateInfo($db); ?>
+        <?php $samlIdpFields=[
+            'saml-idp-entity'=>['IdP Entity-ID',ProductionPortal\httpsUrl($config['portal_url'])],
+            'saml-idp-sso'=>['SSO-Adresse',ProductionPortal\withQuery($config['portal_url'],['saml'=>'sso'])],
+            'saml-idp-certificate'=>['X.509-Zertifikat',(string)$db->query('SELECT certificate FROM portal_saml_key WHERE id=1')->fetchColumn()],
+        ]; ?>
+        <div class="border rounded p-3 mb-3 vstack gap-3" aria-label="IdP-Verbindungsdaten">
+            <h3 class="h6 mb-0">IdP-Verbindungsdaten für externe Anwendungen</h3>
+            <?php foreach($samlIdpFields as $fieldId=>[$fieldLabel,$fieldValue]): ?>
+                <div>
+                    <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                        <label class="form-label flex-grow-1 mb-0" for="<?= e($fieldId) ?>"><?= e($fieldLabel) ?></label>
+                        <button class="btn btn-sm btn-outline-secondary" type="button" data-copy-target="<?= e($fieldId) ?>" data-copy-label="<?= e($fieldLabel) ?>" aria-label="<?= e($fieldLabel) ?> kopieren"><i class="bi bi-clipboard-fill me-1" aria-hidden="true"></i>Kopieren</button>
+                    </div>
+                    <?php if($fieldId==='saml-idp-certificate'): ?>
+                        <textarea class="form-control font-monospace" id="<?= e($fieldId) ?>" rows="6" readonly spellcheck="false" aria-describedby="saml-public-certificate-note"><?= e($fieldValue) ?></textarea>
+                    <?php else: ?>
+                        <input class="form-control" id="<?= e($fieldId) ?>" value="<?= e($fieldValue) ?>" readonly spellcheck="false">
+                    <?php endif ?>
+                </div>
+            <?php endforeach ?>
+            <p class="small text-body-secondary mb-0" id="saml-public-certificate-note">Öffentliches Signaturzertifikat im PEM-Format, direkt für WordPress und andere SAML-Anwendungen kopierbar.</p>
+        </div>
         <p class="small <?= ($samlCertInfo['expires']??0)<time()+30*86400?'text-danger':'text-body-secondary' ?>">SAML-Signaturzertifikat gültig bis <?= e(gmdate('d.m.Y',(int)$samlCertInfo['expires'])) ?>. Der private Schlüssel bleibt in der Portal-Datenbank.</p>
         <form method="post" action="?page=system#connected-services" class="mb-3">
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="saml_rotate"><input type="hidden" name="confirm_saml_rotate" value="0">
