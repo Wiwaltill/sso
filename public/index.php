@@ -11,9 +11,10 @@ use function ProductionPortal\{initializeRememberedLogins, rememberedAccount, re
 use function ProductionPortal\{initializeEmail, accountEmail, saveAccountEmail, emailAddress, mailSettings, saveMailSettings, sendPortalEmail, deliverPasswordLink, allowEmailRequest};
 
 require_once dirname(__DIR__) . '/src/portal-updater/maintenance.php';
-PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', (($_GET['page'] ?? '')==='updates' || ($_POST['action'] ?? '')==='login'), 'index.php?page=updates');
+PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', (in_array($_GET['page']??'', ['updates','logout'],true) || in_array($_POST['action']??'', ['login','logout'],true)), 'index.php?page=updates');
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/auth.php';
+require_once dirname(__DIR__).'/src/auth-ui.php';
 require dirname(__DIR__) . '/src/email.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
@@ -115,7 +116,8 @@ $disabledSso = [];
 $serviceIcons = [];
 $hasLogo = false;
 $requestedPage = $_GET['page'] ?? '';
-$page = in_array($requestedPage, ['system', 'team', 'profile', 'updates'], true) ? $requestedPage : 'home';
+$page = in_array($requestedPage, ['system', 'team', 'profile', 'updates', 'logout'], true) ? $requestedPage : 'home';
+if(($_SERVER['REQUEST_METHOD']??'')==='GET' && isset($_GET['login']))unset($_SESSION['signed_out']);
 $_SESSION['csrf'] ??= token();
 
 try {
@@ -228,7 +230,8 @@ try {
         $destination = 'index.php';
         if ($action === 'logout') {
             forgetRememberedLogin($db);
-            $_SESSION = [];
+            $_SESSION = ['signed_out'=>true];
+            $destination='index.php?page=logout';
             session_regenerate_id(true);
         } elseif ($action === 'login') {
             $window = intdiv(time(), 900);
@@ -436,14 +439,15 @@ try {
     if($user && $samlRequest){
         unset($_SESSION['saml_requests'][$samlHandle]);
         $xml=ProductionPortal\samlResponse($db,httpsUrl($config['portal_url']),$samlRequest,(int)$user['id']);
-        ProductionPortal\samlPost($samlRequest['acs'],$xml,$samlRequest['relay']);
+        $stmt=$db->prepare('SELECT name FROM portal_clients WHERE id=?');$stmt->execute([$samlRequest['client']]);
+        ProductionPortal\samlPost($samlRequest['acs'],$xml,$samlRequest['relay'],$design,$hasLogo,(string)$stmt->fetchColumn());
     }
     $request = $_SESSION['request'] ?? null;
     if ($request && $request[3] <= time()) {
         unset($_SESSION['request']);
         $request = null;
     }
-    if ($user && $request) {
+    if ($user && $request && $page!=='logout') {
         unset($_SESSION['request']);
         if (isset($request[4])) {
             $code = issueConnectedGrant($db, $request, (int) $user['id']);
@@ -529,7 +533,7 @@ if ($user) {
     $cards = ProductionPortal\sortServiceItems($db, $cards);
 }
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
-$documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
+$documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
 ?>
 <!doctype html>
 <html lang="de" data-default-theme="<?= e($design['theme']) ?>" data-bs-theme="<?= $design['theme'] === 'dark' ? 'dark' : 'light' ?>">
@@ -634,7 +638,13 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <main class="container <?= $user && $page === 'home' ? 'portal-overview' : 'portal-container' ?> py-4">
     <?php if ($error): ?><div data-initial-toast data-type="danger" role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
     <?php if ($notice): ?><div data-initial-toast data-type="<?= $noticeWarning ? 'warning' : 'success' ?>" role="status" class="alert <?= $noticeWarning ? 'alert-warning' : 'alert-success' ?>"><?= e($notice) ?></div><?php endif ?>
-    <?php if (!$user): ?>
+    <?php if($page==='logout' || (!$user && !empty($_SESSION['signed_out']))): ?>
+        <section class="card shadow-sm mx-auto portal-login"><div class="card-body p-4">
+        <?php if($user): ?><h1 class="h3">Auch im Produktionsportal abmelden?</h1><p>Damit beendest du deine zentrale Portalanmeldung und die dauerhafte Anmeldung auf diesem Gerät. Bereits offene Sitzungen anderer Dienste können bestehen bleiben.</p>
+        <form method="post" action="index.php"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><button class="btn btn-primary" type="submit" name="action" value="logout">Überall abmelden</button> <a class="btn btn-outline-secondary" href="index.php">Zurück</a></form>
+        <?php else: PortalSuiteUi\AuthUi::logoutPanel('index.php?login=1'); ?><p class="small text-body-secondary mt-3 mb-0">Deine zentrale Portalanmeldung ist beendet. Bereits offene Sitzungen anderer Dienste können bestehen bleiben.</p><?php endif ?>
+        </div></section>
+    <?php elseif (!$user): ?>
         <section class="card shadow-sm mx-auto portal-login">
             <div class="card-body p-4">
                 <h1 class="h4 mb-3">Anmelden</h1>

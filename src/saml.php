@@ -181,15 +181,13 @@ function samlRedeem(PDO $db, string $client, string $keyHash, mixed $code, mixed
     return $user===false ? null : (string)$user;
 }
 
-function samlPost(string $acs, string $xml, string $relay): never
+function samlPost(string $acs, string $xml, string $relay, array $design=[], bool $hasLogo=false, string $service=""): never
 {
-    $escape=static fn(string $s):string=>htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
     $nonce=base64_encode(random_bytes(24));
-    header("Content-Security-Policy: default-src 'none'; script-src 'nonce-$nonce'; base-uri 'none'; frame-ancestors 'none'; form-action $acs");
+    require_once __DIR__ . '/saml-view.php';
+    header('Content-Security-Policy: '.samlPostPolicy($acs,$nonce));
     header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('Referrer-Policy: no-referrer');
-    echo '<!doctype html><html lang="de"><meta charset="utf-8"><title>Anmeldung fortsetzen</title><body><form method="post" action="'.$escape($acs).'">';
-    echo '<input type="hidden" name="SAMLResponse" value="'.base64_encode($xml).'"><input type="hidden" name="RelayState" value="'.$escape($relay).'">';
-    echo '<noscript><button>Anmeldung fortsetzen</button></noscript></form><script nonce="'.$nonce.'">document.forms[0].submit()</script></body></html>';
+    echo samlPostPage($acs,$xml,$relay,$nonce,$design,$hasLogo,$service);
     exit;
 }
 

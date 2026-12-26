@@ -50,3 +50,11 @@ php tests/saml.php "$FIXTURE_DIR" verify
 ```
 
 `FIXTURE_DIR` ist ein neu angelegter privater temporärer Ordner; keine Produktionskonfiguration verwenden. Der Tourlabel Creator bietet zusätzlich `SSO_ROOT` für `tests/portal_integration.php`. Geprüft werden Identitätserhalt, Signaturen, Aussteller, Audience, Zieladresse, Request-Zuordnung, Ablauf, parallele Versuche, Einmalverwendung und Freigabeprüfung. Vor produktivem Betrieb zusätzlich die konkreten Webserver-Routen, Sitzungscookies, Konto-/Adminzuordnungen und externen Service Provider prüfen.
+
+## Weiterleitung und Abmelden
+
+Die SAML-Übergabeseite übernimmt Firmenname, Logo, Farben und Darstellungsmodus des Portals. Sie sendet die Antwort automatisch an die registrierte ACS-Adresse. Ein dauerhaft sichtbarer Button **Weiter** erlaubt denselben POST auch ohne automatische Weiterleitung. Keine künstliche Wartezeit und keine Änderung der Identitäts- oder Freigabeprüfung.
+
+Nach dem Abmelden zeigen gekoppelte Tools dieselben Aktionen: **Erneut anmelden** startet einen neuen SP-initiierten SAML-Versuch, **Überall abmelden** öffnet die zentrale Portal-Adresse mit `page=logout`. Bestehende Basisparameter der konfigurierten Portal-Adresse bleiben erhalten. Keine Betreiber-Domain fest einbauen und keine Rücksprungadresse aus Browserparametern übernehmen.
+
+`GET ?page=logout` zeigt eine Bestätigung und verändert keine Anmeldung. Erst ein gleichseitiger POST mit gültigem Portal-CSRF-Token beendet die zentrale Sitzung und den Remember-me-Zugang auf diesem Gerät. Ist die Portalsitzung bereits beendet, erscheint direkt die Abmeldebestätigung. Der erneute Einstieg erfolgt über einen ausdrücklich gewählten Anmeldelink. Dies entspricht der Trennung bei SchulIT; es ist kein SAML Single Logout und beendet nicht sofort bereits offene Sitzungen anderer Anwendungen oder anderer Geräte. Die Oberfläche benennt diese Grenze ausdrücklich. Ohne aktive Kopplung bleiben lokale Anmeldung und Passwortdaten erhalten; ein zentraler Abmeldelink wird dann nicht angezeigt.

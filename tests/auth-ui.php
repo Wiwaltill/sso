@@ -1,0 +1,22 @@
+<?php
+declare(strict_types=1);
+require $argv[1]??__DIR__.'/../src/auth-ui.php';
+require __DIR__.'/../src/settings.php';
+require __DIR__.'/../src/saml-view.php';
+use PortalSuiteUi\AuthUi;
+function verify(bool $ok):void{if(!$ok)throw new RuntimeException('Authentication UI regression');}
+verify(AuthUi::logoutUrl('https://portal.example.org/sub/index.php?tenant=example&page=old')==='https://portal.example.org/sub/index.php?tenant=example&page=logout');
+foreach(['http://portal.example.org/','//portal.example.org/','https://user@portal.example.org/','https://portal.example.org/#test',"https://portal.example.org/\r\nX: bad"] as $bad){try{AuthUi::logoutUrl($bad);throw new LogicException('Unsafe issuer accepted');}catch(InvalidArgumentException){}}
+ob_start();AuthUi::logoutPanel('/login?one=1&two=2','https://portal.example.org/index.php?tenant=example');$panel=ob_get_clean();
+verify(str_contains($panel,'Erneut anmelden')&&str_contains($panel,'Überall abmelden')&&str_contains($panel,'tenant=example&amp;page=logout')&&!str_contains($panel,'<form'));
+ob_start();AuthUi::logoutPanel('/login');$local=ob_get_clean();verify(!str_contains($local,'data-logout-everywhere'));
+$_SERVER['SCRIPT_NAME']='/portal/index.php';
+$xml='<test>synthetic</test>';$relay='a&b';
+$html=ProductionPortal\samlPostPage('https://app.example.org/portal-login',$xml,$relay,'sample-nonce',['primary_color'=>'#f7941d','header_color'=>'#213c4a','theme'=>'dark','company_name'=>'Example <script>bad</script>'],false,'Tool <script>bad</script>');
+$doc=new DOMDocument();@$doc->loadHTML($html);$xpath=new DOMXPath($doc);
+verify($xpath->query('//button[@type="submit"]')->length===1);
+verify($xpath->query('//input[@name="SAMLResponse"]')->item(0)->getAttribute('value')===base64_encode($xml));
+verify($xpath->query('//input[@name="RelayState"]')->item(0)->getAttribute('value')===$relay);
+verify(!str_contains($html,'<script>bad</script>')&&str_contains($html,'requestSubmit()')&&!str_contains($html,'setTimeout'));
+verify(str_contains($html,'/portal/theme.js')&&str_contains($html,'data-bs-theme="dark"')&&str_contains($html,'data-suite-footer'));
+echo "PASS branded handoff, visible manual POST, escaping, payload preservation and shared logout actions\n";

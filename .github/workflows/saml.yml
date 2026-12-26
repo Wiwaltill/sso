@@ -43,7 +43,16 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          php portal/tests/auth-ui.php
+          php apps/power-planner/tests/logout-page.php
+          python3 apps/Tourlabel-Creator/tests/test_web.py
           for app in power-planner production-cloud vCard-CMS Tourlabel-Creator rider-generator; do
+            case "$app" in
+              power-planner) view=inc/saml/AuthUi.php ;;
+              vCard-CMS) view=public/includes/saml/AuthUi.php ;;
+              *) view=app/saml/AuthUi.php ;;
+            esac
+            php portal/tests/auth-ui.php "apps/$app/$view"
             fixture_dir=$(mktemp -d)
             chmod 700 "$fixture_dir"
             php portal/tests/saml.php "$fixture_dir" init
@@ -52,3 +61,19 @@ jobs:
             php "apps/$app/tests/saml.php" "$fixture_dir" verify
             rm -rf "$fixture_dir"
           done
+
+  auth-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: dom, openssl, zlib, pdo_sqlite, mbstring
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --prefix "$RUNNER_TEMP/auth-ui" playwright@1.58.2
+      - name: Branded automatic and manual handoff and CSRF-protected portal logout
+        run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/auth-ui-browser.cjs
