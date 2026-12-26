@@ -34,6 +34,14 @@ check(samlServiceRoles($db,$id,2)===['APP_ADMIN','APP_VIEWER'],'Invalid role ope
 reject(fn()=>saveConnectedServiceAccess($db,array_replace($access,['service_roles'=>['3'=>['APP_ADMIN']]])));
 reject(fn()=>saveConnectedServiceAccess($db,array_replace($access,['service_roles'=>'bad'])));
 reject(fn()=>saveConnectedServiceAccess($db,array_replace($access,['service_roles'=>['2'=>[['APP_ADMIN']]]])));
+$rows=['role_rows_present'=>'1','role_values'=>['APP_ADMIN','APP_VIEWER'],'role_labels'=>['Administration','Lesen']];
+saveConnectedService($db,array_replace($fields,$catalog,$rows));
+check(serviceRoleData($db)['catalog'][$id]['APP_ADMIN']==='Administration'&&samlServiceRoles($db,$id,2)===['APP_ADMIN','APP_VIEWER'],'Visual label editing changed role keys or assignments');
+foreach([
+ ['role_values'=>'bad'],['role_values'=>['APP_ADMIN']],['role_labels'=>[['bad'],'Lesen']],
+ ['role_values'=>['APP_ADMIN','APP_ADMIN']],['role_values'=>array_fill(0,51,'A'),'role_labels'=>array_fill(0,51,'A')],
+ ['role_values'=>['APP_ADMIN','bad value']],['role_labels'=>['','Lesen']],['role_values'=>['x'=>'APP_ADMIN','y'=>'APP_VIEWER']]
+] as $invalid)reject(fn()=>saveConnectedService($db,array_replace($fields,$catalog,$rows,$invalid)));
 $disabled=$catalog;unset($disabled['service_roles_enabled']);saveConnectedService($db,array_replace($fields,$disabled));
 check(samlServiceRoles($db,$id,2)===null&&serviceRoleData($db)['assignments'][$id][2]===['APP_ADMIN','APP_VIEWER'],'Disabling transmission erased existing assignments');
 saveConnectedService($db,array_replace($fields,$catalog));

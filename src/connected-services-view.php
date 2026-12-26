@@ -76,22 +76,8 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="client_id" value="<?= e($clientId) ?>">
                         <?php require __DIR__ . '/service-fields.php'; ?>
+                        <?php require __DIR__.'/service-role-editor.php'; ?>
                         <?php $roleServiceId=$clientId; $selectedServiceUsers=$service?array_map('strval',$clientAccess[$clientId]??[]):[]; require __DIR__.'/service-initial-access.php'; unset($roleServiceId); ?>
-                        <?php
-                        $roleCatalogText='';
-                        foreach($serviceRoles['catalog'][$clientId]??[] as $value=>$label)$roleCatalogText.=$value.' | '.$label."\n";
-                        if($editing&&is_string($_POST['service_role_catalog']??null))$roleCatalogText=$_POST['service_role_catalog'];
-                        $roleTransmission=$editing?isset($_POST['service_roles_enabled']):($serviceRoles['enabled'][$clientId]??false);
-                        ?>
-                        <details>
-                            <summary class="text-body-secondary">Dienstrollen (SAML)</summary>
-                            <div class="vstack gap-2 mt-2">
-                                <input type="hidden" name="role_catalog_present" value="1">
-                                <label class="form-check"><input class="form-check-input" type="checkbox" name="service_roles_enabled" <?= $roleTransmission?'checked':'' ?>> Zentrale Rollen als urn:roles übertragen</label>
-                                <label class="form-label">Rollenkatalog<textarea class="form-control font-monospace" name="service_role_catalog" rows="4" maxlength="20000" placeholder="APP_ADMIN | Verwaltung&#10;APP_VIEWER | Lesen"><?= e($roleCatalogText) ?></textarea></label>
-                                <p class="small text-body-secondary mb-0">Eine Rolle pro Zeile: Kennung | Bezeichnung, höchstens 50. Neue Rollen zuerst speichern, danach den Konten zuweisen. Die Zielanwendung muss urn:roles auf ihre eigenen Rollen abbilden. Die Portal-Administratorrolle wird nicht übertragen. Bestehende Anwendungsrollen bleiben bei deaktivierter Übertragung unverändert. Ohne Freigabe gewähren Rollen keinen Zugang.</p>
-                            </div>
-                        </details>
                         <details <?= $callbackOverride !== '' ? 'open' : '' ?>>
                             <summary class="text-body-secondary">Abweichende Rücksprungadresse</summary>
                             <label class="form-label mt-2 mb-0">HTTPS-Rücksprungadresse

@@ -1,7 +1,7 @@
 <?php declare(strict_types=1);
 // Caller supplies a trusted field prefix, the service catalog and selected values.
 if($roleCatalog): ?>
-<details class="ms-4 mb-2 text-break">
+<details class="ms-4 mb-2 text-break" open>
     <summary class="small text-body-secondary">Dienstrollen<?= $roleEnabled?'':' · Übertragung deaktiviert' ?></summary>
     <div class="mt-2">
         <?php foreach($roleCatalog as $roleValue=>$roleLabel): ?>

@@ -7,7 +7,7 @@ const assert=require('node:assert/strict');
 const net=require('node:net');
 (async()=>{
  const root=await mkdtemp(join(tmpdir(),'portal-roles-'));let server,browser;
- const logs=[];
+ const logs=[];const errors=[];
  try{
   await cp('src',join(root,'src'),{recursive:true});await cp('public',join(root,'public'),{recursive:true});
   execFileSync(process.env.PHP||'php',['tests/service-roles-fixture.php',root]);
@@ -18,10 +18,18 @@ const net=require('node:net');
   server.stdout.on('data',b=>logs.push(b.toString()));server.stderr.on('data',b=>logs.push(b.toString()));
   for(let i=0;i<80;i++){try{await fetch(base);break;}catch{if(i===79)throw Error('Server unavailable');await new Promise(r=>setTimeout(r,100));}}
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'google-chrome'});
-  const page=await browser.newPage({viewport:{width:393,height:850}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page=await browser.newPage({viewport:{width:393,height:850}});page.on('pageerror',e=>{errors.push(e.message);console.error('Page error:',e.message);});
+  // Static assets come from the disposable copy; PHP still handles all portal requests.
+  await page.route('**/*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.origin===new URL(base).origin&&!url.pathname.includes('..')&&/\.(?:js|css|svg|png|woff2?)$/.test(url.pathname)){
+      try{await route.fulfill({path:join(root,'public',url.pathname)});return;}catch{}
+    }
+    await route.continue();
+  });
   await page.goto(base);await page.fill('[name=username]','fixture');await page.fill('[name=password]','test-only-password');await page.getByRole('button',{name:'Anmelden',exact:true}).click();
   await page.locator('a[href="?page=profile"]').waitFor({state:'attached'});
-  const serviceForm=()=>page.locator('form').filter({has:page.locator('input[name=client_id][value]:not([value=""])')}).filter({has:page.locator('textarea[name=service_role_catalog]')});
+  const serviceForm=()=>page.locator('form').filter({has:page.locator('input[name=client_id][value]:not([value=""])')}).filter({has:page.locator('[data-role-editor]')});
   const save=async(form,button)=>{
     const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('index.php'));
     await button.click();const res=await response;const data=await res.json();assert.equal(res.status(),200,JSON.stringify(data));
@@ -29,12 +37,42 @@ const net=require('node:net');
   };
   await page.goto(base+'?page=system');let form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
   const client=await form.locator('[name=client_id]').inputValue();
-  await form.locator('textarea[name=service_role_catalog]').locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);
-  await form.locator('[name=service_role_catalog]').fill('APP_ADMIN | Verwaltung\nAPP_VIEWER | Lesen');await form.locator('[name=service_roles_enabled]').check();
+  await form.locator('[data-role-editor]').evaluate(el=>el.open=true);
+  for(const [name,key] of [['Verwaltung','APP_ADMIN'],['Lesen','APP_VIEWER']]){
+    await form.getByRole('button',{name:'Rolle hinzufügen',exact:true}).click();
+    const row=form.locator('[data-role-row]').last();await row.locator('[data-role-label]').fill(name);
+    assert.match(await row.locator('[data-role-value]').inputValue(),/^ROLE_/,'SAML key was not generated');
+    await row.locator('details').evaluate(el=>el.open=true);await row.locator('[data-role-value]').fill(key);
+  }
+  await form.locator('[name=service_roles_enabled]').check();
   await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
   form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
   const serviceRole=form.locator('[name="service_roles[2][]"][value=APP_ADMIN]');await serviceRole.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await serviceRole.check();
   await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
+  form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
+  const adminRow=form.locator('[data-role-row]').filter({has:page.locator('[data-role-value][value=APP_ADMIN]')});
+  assert(await adminRow.getByRole('button',{name:'Rolle entfernen',exact:true}).isDisabled(),'Assigned role was removable');
+  assert(await adminRow.locator('[data-role-value]').evaluate(el=>el.readOnly),'Stored SAML key became editable');
+  await adminRow.locator('[data-role-label]').fill('Administration');
+  await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
+  form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
+  await form.getByRole('button',{name:'Rolle hinzufügen',exact:true}).click();
+  const unused=form.locator('[data-role-row]').last();await unused.locator('[data-role-label]').fill('Temporäre Rolle');
+  await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
+  form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
+  await form.locator('[data-role-row]').filter({has:page.locator('[data-role-value][value=ROLE_TEMPORARE_ROLLE]')}).getByRole('button',{name:'Rolle entfernen',exact:true}).click();
+  await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
+  assert.equal(await serviceForm().locator('[data-role-row]').count(),2,'Role removal was not saved');
+  form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
+  for(const width of [320,393,768,1440]){
+    await page.setViewportSize({width,height:850});
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Role editor overflows viewport');
+  }
+  await page.setViewportSize({width:393,height:850});
+  if(process.env.ROLE_UI_SCREENSHOT){
+    await page.evaluate(()=>document.querySelectorAll('[data-toast-container] button').forEach(button=>button.click()));
+    await serviceForm().locator('[data-role-editor]').screenshot({path:process.env.ROLE_UI_SCREENSHOT});
+  }
   const rejected=await page.evaluate(async ({base,client})=>{
     const csrf=document.querySelector('[name=csrf]').value;
     return (await fetch(base+'?page=team',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({csrf,action:'client_access',client_id:client,role_assignments_present:'1'})})).status;
@@ -71,6 +109,6 @@ const net=require('node:net');
   },{base,client});assert.equal(denied,403,'Regular member changed service roles');await guestContext.close();
   assert.deepEqual(errors,[]);assert(!logs.join('').includes('Fatal error'));
   console.log('PASS role catalog opt-in, service/account/grant editors, async persistence, empty roles, new accounts and mobile layouts');
- }catch(e){console.error(logs.join('').slice(-2200));throw e;}
+ }catch(e){console.error('Browser errors:',errors);console.error(logs.join('').slice(-2200));throw e;}
  finally{await browser?.close();server?.kill();await rm(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

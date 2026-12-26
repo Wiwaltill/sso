@@ -27,14 +27,11 @@ Unterstützt werden SP-initiierte HTTP-Redirect-AuthnRequests und signierte HTTP
 
 ## Zentrale Rollen pro Nutzer und Dienst
 
-Unter **System → Dienste koppeln → Dienst bearbeiten → Dienstrollen (SAML)** einen eigenen Rollenkatalog anlegen: eine Zeile pro Rolle als `KENNUNG | Bezeichnung`, höchstens 50. Kennungen sind bis zu 128 Zeichen lang und bestehen aus Buchstaben, Zahlen, Punkt, Unterstrich, Doppelpunkt oder Bindestrich; das erste Zeichen ist ein Buchstabe oder eine Zahl. Die Bezeichnung ist optional und entspricht sonst der Kennung. Beispiel:
+Unter **System → Dienste koppeln → Dienst bearbeiten → Dienstrollen (SAML)** über **Rolle hinzufügen** eine Rolle anlegen und einen verständlichen Namen eingeben, beispielsweise „Redaktion“. Die Oberfläche erzeugt eine eindeutige SAML-Kennung, zum Beispiel `ROLE_REDAKTION`. Vor dem ersten Speichern kann sie unter **SAML-Kennung** angepasst werden, etwa an eine bereits vorhandene Zuordnung in der Zielanwendung. Gespeicherte Kennungen bleiben unverändert; der sichtbare Rollenname kann bearbeitet werden. Höchstens 50 Rollen pro Dienst sind möglich. Kennungen sind bis zu 128 Zeichen lang und bestehen aus Buchstaben, Zahlen, Punkt, Unterstrich, Doppelpunkt oder Bindestrich; das erste Zeichen ist ein Buchstabe oder eine Zahl.
 
-```text
-APP_ADMIN | Verwaltung
-APP_VIEWER | Lesen
-```
+Die Rollen mit dem Dienst speichern, danach unter **Konten und Rollen zuweisen** die gewünschten Konten freigeben und deren Rollen anhaken. Alternativ unter **Team → Freigegebene Konten** oder beim Anlegen/Bearbeiten eines Kontos zuweisen. Die Rollen stehen direkt unter dem jeweiligen Konto beziehungsweise Dienst. Alle drei Oberflächen bearbeiten dieselben Zuweisungen. Mehrere Rollen je Konto sind möglich. Rollen allein erteilen keine Dienstfreigabe. Die globale Portal-Administratorrolle ist unabhängig und wird nicht automatisch übertragen. Links ohne SSO erhalten keine SAML-Rollen.
 
-Zuerst den Katalog speichern, danach Rollen unter den freigegebenen Konten im Diensteditor, unter **Team → Freigegebene Konten** oder beim Anlegen/Bearbeiten eines Kontos auswählen. Alle drei Oberflächen bearbeiten dieselben Zuweisungen. Mehrere Rollen je Konto sind möglich. Rollen allein erteilen keine Dienstfreigabe. Die globale Portal-Administratorrolle ist unabhängig und wird nicht automatisch übertragen. Links ohne SSO erhalten keine SAML-Rollen.
+**Rolle entfernen** entfernt eine ungenutzte Rolle beim Speichern. Bei bestehenden Zuweisungen zeigt die Oberfläche deren Anzahl und sperrt das Entfernen. Zuerst diese Zuweisungen aufheben und speichern. Vorhandene Rollen aus dem früheren Textkatalog werden automatisch in der Rollenliste dargestellt; Kennungen und Zuweisungen bleiben erhalten.
 
 Die Checkbox **Zentrale Rollen als urn:roles übertragen** aktiviert die Übertragung ausschließlich für diesen Dienst. Bestehende Dienste beginnen ohne diese Übertragung; Konten, bisherige App-Rollen, IDs, Kopplungsschlüssel und Freigaben werden nicht migriert oder überschrieben. Das Deaktivieren erhält Katalog und Zuweisungen. Eine Rolle mit bestehenden Zuweisungen kann erst entfernt werden, wenn diese Zuweisungen zuvor gespeichert entfernt wurden. Freigabeentzug entfernt die betroffenen Rollenzuweisungen, damit sie bei einer späteren Freigabe nicht unbemerkt zurückkehren. Inaktive Konten behalten ihre gespeicherten Zuweisungen, dürfen sich aber nicht anmelden.
 

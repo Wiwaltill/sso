@@ -24,13 +24,28 @@ function serviceRoleData(PDO $db): array
 function saveServiceRoleCatalog(PDO $db,string $client,array $input): void
 {
     if(!isset($input['role_catalog_present']))return;
-    $text=$input['service_role_catalog']??'';
-    if(!is_string($text)||strlen($text)>20000||preg_match('//u',$text)!==1)throw new InvalidArgumentException('Bitte den Rollenkatalog prüfen (höchstens 50 Rollen).');
+    $entries=[];
+    if(isset($input['role_rows_present'])){
+        $values=$input['role_values']??[];$labels=$input['role_labels']??[];
+        if(!is_array($values)||!is_array($labels)||!array_is_list($values)||!array_is_list($labels)||count($values)!==count($labels)||count($values)>50)throw new InvalidArgumentException('Bitte die Rollenliste prüfen (höchstens 50 Rollen).');
+        foreach($values as $i=>$value){
+            if(!is_string($value)||!is_string($labels[$i]))throw new InvalidArgumentException('Bitte die Rollenliste prüfen.');
+            if(trim($value)===''&&trim($labels[$i])==='')continue;
+            $entries[]=[$value,$labels[$i]];
+        }
+    }else{
+        // Accept already opened forms from before the visual role editor.
+        $text=$input['service_role_catalog']??'';
+        if(!is_string($text)||strlen($text)>20000||preg_match('//u',$text)!==1)throw new InvalidArgumentException('Bitte den Rollenkatalog prüfen (höchstens 50 Rollen).');
+        foreach(preg_split('/\R/u',$text)?:[] as $line){
+            if(trim($line)==='')continue;
+            $parts=explode('|',$line,2);$entries[]=[$parts[0],$parts[1]??$parts[0]];
+        }
+    }
     $roles=[];
-    foreach(preg_split('/\R/u',$text)?:[] as $line){
-        if(trim($line)==='')continue;
-        $parts=explode('|',$line,2);$value=trim($parts[0]);$label=trim($parts[1]??$value);
-        if(!preg_match('/\A[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\z/',$value)||$label===''||strlen($label)>240||preg_match('/[\x00-\x1f\x7f]/',$label)||isset($roles[$value]))throw new InvalidArgumentException('Rollen benötigen eine eindeutige Kennung (Buchstaben, Zahlen, Punkt, Unterstrich, Doppelpunkt oder Bindestrich) und eine Bezeichnung.');
+    foreach($entries as [$value,$label]){
+        $value=trim($value);$label=trim($label);
+        if(!preg_match('/\A[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}\z/',$value)||$label===''||strlen($label)>240||preg_match('//u',$label)!==1||preg_match('/[\x00-\x1f\x7f]/',$label)||isset($roles[$value]))throw new InvalidArgumentException('Jede Rolle benötigt einen Namen und eine eindeutige SAML-Kennung (Buchstaben, Zahlen, Punkt, Unterstrich, Doppelpunkt oder Bindestrich).');
         $roles[$value]=$label;
         if(count($roles)>50)throw new InvalidArgumentException('Pro Dienst sind höchstens 50 Rollen möglich.');
     }

@@ -598,6 +598,7 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
     --portal-header-ink: <?= brandInk($design['header_color']) ?>;
 }
 </style>
+<script src="service-roles.js?v=<?= (int) filemtime(__DIR__.'/service-roles.js') ?>" defer></script>
 <script src="pairing.js?v=<?= (int) filemtime(__DIR__.'/pairing.js') ?>" defer></script>
 </head>
 <body>
