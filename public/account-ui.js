@@ -104,6 +104,8 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             for (const tool of form.querySelectorAll('input[name="tools[]"]')) tool.checked = account?.tools?.includes(tool.value) ?? false;
             for (const role of form.querySelectorAll('input[data-role-tool]')) role.checked = account?.service_roles?.[role.dataset.roleTool]?.includes(role.value) ?? false;
             for (const link of form.querySelectorAll('input[name="links[]"]')) link.checked = account?.links?.includes(link.value) ?? false;
+            for (const picker of form.querySelectorAll('[data-role-picker]')) picker.open = false;
+            window.PortalServiceRoles?.refresh(form);
             dialog.querySelector('h2').textContent = account ? 'Teamkonto bearbeiten' : 'Konto anlegen';
             dialog.querySelector('[data-account-save-label]').textContent = account ? 'Änderungen speichern' : 'Konto anlegen';
         }

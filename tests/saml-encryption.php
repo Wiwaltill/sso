@@ -59,6 +59,7 @@ foreach([['signing',$otherPublic],['encryption',$public],['',$otherPublic],['enc
 $metadata.='<AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="'.$acs.'" index="0"/></SPSSODescriptor></EntityDescriptor>';
 $entries=parseServiceMetadata($metadata);check(count($entries[0]['encryption_certificates'])===3,'Metadata lost encryption rollover certificate or accepted signing-only certificate twice');
 check($entries[0]['encryption_certificates'][2]['valid_now']===false,'Expired rollover certificate was not labelled');
+check(count($entries[0]['signing_certificates'])===1,'Signing-only certificate was not separately available for explicit adoption');
 check($entries[0]['encryption_certificates'][0]['certificate']===spEncryptionCertificate($public),'Metadata changed public certificate');
 check(samlEncryptionSettings($db,$id)['certificate']===spEncryptionCertificate($public),'Metadata preview silently replaced saved encryption configuration');
 $db->prepare("UPDATE portal_client_encryption SET certificate='' WHERE client_id=?")->execute([$id]);

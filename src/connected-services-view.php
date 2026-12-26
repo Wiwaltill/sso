@@ -10,8 +10,13 @@
             'saml-idp-sso'=>['SSO-Adresse',ProductionPortal\withQuery($config['portal_url'],['saml'=>'sso'])],
             'saml-idp-certificate'=>['X.509-Zertifikat',(string)$db->query('SELECT certificate FROM portal_saml_key WHERE id=1')->fetchColumn()],
         ]; ?>
-        <div class="border rounded p-3 mb-3 vstack gap-3" aria-label="IdP-Verbindungsdaten">
-            <h3 class="h6 mb-0">IdP-Verbindungsdaten für externe Anwendungen</h3>
+        <button class="btn btn-outline-secondary mb-3" type="button" data-open-dialog="saml-idp-dialog"><i class="bi bi-key-fill me-1" aria-hidden="true"></i>IdP-Verbindungsdaten anzeigen</button>
+        <dialog class="account-dialog portal-idp-dialog shadow" id="saml-idp-dialog" aria-labelledby="saml-idp-dialog-title">
+            <div class="d-flex justify-content-between align-items-center gap-3 border-bottom p-3">
+                <h2 class="h5 mb-0" id="saml-idp-dialog-title">IdP-Verbindungsdaten</h2>
+                <button class="btn-close flex-shrink-0" type="button" aria-label="Schließen" data-close-dialog></button>
+            </div>
+            <div class="p-3 vstack gap-3" aria-label="IdP-Verbindungsdaten">
             <?php foreach($samlIdpFields as $fieldId=>[$fieldLabel,$fieldValue]): ?>
                 <div>
                     <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
@@ -26,12 +31,13 @@
                 </div>
             <?php endforeach ?>
             <p class="small text-body-secondary mb-0" id="saml-public-certificate-note">Öffentliches Signaturzertifikat im PEM-Format, direkt für WordPress und andere SAML-Anwendungen kopierbar.</p>
-        </div>
         <p class="small <?= ($samlCertInfo['expires']??0)<time()+30*86400?'text-danger':'text-body-secondary' ?>">SAML-Signaturzertifikat gültig bis <?= e(gmdate('d.m.Y',(int)$samlCertInfo['expires'])) ?>. Der private Schlüssel bleibt in der Portal-Datenbank.</p>
         <form method="post" action="?page=system#connected-services" class="mb-3">
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="saml_rotate"><input type="hidden" name="confirm_saml_rotate" value="0">
             <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-key-fill me-1" aria-hidden="true"></i>SAML-Zertifikat ersetzen</button>
         </form>
+            </div>
+        </dialog>
         <?php else: ?><p class="text-warning">SAML ist mit den vorhandenen PHP-Erweiterungen oder der PHP-Version nicht verfügbar.</p><?php endif ?>
         <form method="post" action="?page=system#connected-services" class="border rounded p-3 mb-3 vstack gap-2">
             <h3 class="h6">Unser Tool automatisch verbinden</h3>

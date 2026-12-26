@@ -116,10 +116,20 @@ function parseServiceMetadata(string $xml): array
                 $certificates[$fingerprint]=['certificate'=>$pem,'fingerprint'=>$fingerprint,'expires'=>(int)$certInfo['validTo_time_t'],'valid_now'=>$certInfo['validFrom_time_t']<=time()&&$certInfo['validTo_time_t']>time()];
                 if(count($certificates)>10)throw new \InvalidArgumentException('Die Metadaten enthalten zu viele Verschlüsselungszertifikate.');
             }
+            $signingCertificates=[];
+            foreach($xp->query('./md:SPSSODescriptor/md:KeyDescriptor[@use="signing"]/ds:KeyInfo/ds:X509Data/ds:X509Certificate',$entity) as $certNode){
+                $raw=preg_replace('/\s+/','',$certNode->textContent);
+                try{$pem=spEncryptionCertificate("-----BEGIN CERTIFICATE-----\n".chunk_split($raw,64,"\n")."-----END CERTIFICATE-----\n",false);}
+                catch(\InvalidArgumentException){continue;}
+                $fingerprint=openssl_x509_fingerprint($pem,'sha256');$certInfo=openssl_x509_parse($pem);
+                $signingCertificates[$fingerprint]=['certificate'=>$pem,'fingerprint'=>$fingerprint,'expires'=>(int)$certInfo['validTo_time_t'],'valid_now'=>$certInfo['validFrom_time_t']<=time()&&$certInfo['validTo_time_t']>time()];
+                if(count($signingCertificates)>10)throw new \InvalidArgumentException('Die Metadaten enthalten zu viele SP-Zertifikate.');
+            }
+            $signingCertificates=array_values($signingCertificates);usort($signingCertificates,static fn(array $a,array $b):int=>(int)$b['valid_now']<=>(int)$a['valid_now']);
             $certificates=array_values($certificates);usort($certificates,static fn(array $a,array $b):int=>(int)$b['valid_now']<=>(int)$a['valid_now']);
             foreach($xp->query('./md:SPSSODescriptor/md:AssertionConsumerService[@Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"]',$entity) as $acs){
                 try{$url=httpsUrl($acs->getAttribute('Location'));}catch(\RuntimeException){continue;}
-                $services[]=['entity'=>$id,'callback'=>$url,'encryption_certificates'=>array_values($certificates)];
+                $services[]=['entity'=>$id,'callback'=>$url,'encryption_certificates'=>array_values($certificates),'signing_certificates'=>$signingCertificates];
             }
         }
         if(!$services||count($services)>30)throw new \InvalidArgumentException('Keine eindeutige Auswahl unterstützter SAML-Dienste mit HTTPS-ACS (HTTP-POST) gefunden.');

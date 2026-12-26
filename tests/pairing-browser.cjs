@@ -69,12 +69,16 @@ require __DIR__.'/public/index.php';`);
   assert.equal(await portal.inputValue('#saml-idp-sso'),metadata.sso);
   const certificate=await portal.inputValue('#saml-idp-certificate');assert.equal(pemBody(certificate),metadata.certificate);
   assert(!(await portal.content()).includes('PRIVATE KEY'),'Private signing key entered HTML');
+  assert.equal(await portal.locator('#saml-idp-dialog').evaluate(el=>el.open),false,'IdP details are expanded by default');
+  await portal.getByRole('button',{name:'IdP-Verbindungsdaten anzeigen',exact:true}).click();
   for(const field of ['saml-idp-entity','saml-idp-sso','saml-idp-certificate']){
     assert(await portal.locator('#'+field).evaluate(el=>el.readOnly));
     await portal.locator(`[data-copy-target="${field}"]`).click();
     assert.equal(await portal.evaluate(()=>navigator.clipboard.readText()),await portal.inputValue('#'+field));
   }
+  await portal.locator('#saml-idp-dialog [data-close-dialog]').click();await portal.waitForFunction(()=>!document.querySelector('#saml-idp-dialog').open);
   await portal.locator('[name=tool_url]').fill('https://draft.example.org/');
+  await portal.getByRole('button',{name:'IdP-Verbindungsdaten anzeigen',exact:true}).click();
   await portal.getByRole('button',{name:'SAML-Zertifikat ersetzen',exact:true}).click();
   await portal.getByRole('alertdialog').getByRole('button',{name:'Abbrechen',exact:true}).click();
   assert.equal(await portal.inputValue('#saml-idp-certificate'),certificate);
@@ -91,6 +95,7 @@ require __DIR__.'/public/index.php';`);
   assert(await portal.locator('#saml-idp-entity').evaluate(el=>document.activeElement===el&&el.selectionEnd-el.selectionStart===el.value.length));
   await portal.setViewportSize({width:320,height:760});assert(await portal.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Mobile IdP fields overflow');
   await portal.setViewportSize({width:393,height:850});
+  await portal.locator('#saml-idp-dialog [data-close-dialog]').click();await portal.waitForFunction(()=>!document.querySelector('#saml-idp-dialog').open);
   const create=portal.locator('#connected-services details').filter({has:portal.getByText('SSO-Dienst hinzufügen',{exact:true})}).last();
   await create.locator('summary').first().click();
   const form=create.locator('form');await form.locator('[name=name]').fill('External fixture');await form.locator('[name=url]').fill('https://external.example.org/');

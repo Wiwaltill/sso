@@ -52,6 +52,16 @@ const net=require('node:net');
   await page.fill('[name=tool_url]','https://draft.example.org/');await form().locator('[name=saml_encrypt]').check();await submit(200);await open();
   assert.equal(await page.inputValue('[name=tool_url]'),'https://draft.example.org/','Encryption save erased unrelated draft');
   await page.reload();await open();assert(await form().locator('[name=saml_encrypt]').isChecked());assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1]);
+  await form().locator('[name=metadata_xml]').locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);
+  await form().locator('[name=metadata_xml]').fill(xml.replaceAll('use="encryption"','use="signing"'));
+  await form().getByRole('button',{name:'Metadaten laden und prüfen',exact:true}).click();
+  await form().locator('[data-adopt-signing-certificate]').waitFor();
+  assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1],'Signing-only metadata erased or silently replaced saved encryption certificate');
+  await form().locator('[data-encryption-choice] select').selectOption('0');
+  assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1],'Signing-only certificate was silently adopted');
+  await form().getByRole('button',{name:'Zertifikat auch für Verschlüsselung übernehmen',exact:true}).click();
+  assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[0],'Explicit signing-certificate adoption failed');
+  await page.reload();await open();assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1],'Preview silently persisted certificate');
   const test=async(status)=>{
     const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('index.php'));
     await form().getByRole('button',{name:'Verschlüsselung testen',exact:true}).click();const res=await response;const result=await res.json();assert.equal(res.status(),status,JSON.stringify(result));

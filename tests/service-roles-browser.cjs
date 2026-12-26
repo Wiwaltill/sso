@@ -47,7 +47,14 @@ const net=require('node:net');
   await form.locator('[name=service_roles_enabled]').check();
   await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
   form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
-  const serviceRole=form.locator('[name="service_roles[2][]"][value=APP_ADMIN]');await serviceRole.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await serviceRole.check();
+  const serviceRole=form.locator('[name="service_roles[2][]"][value=APP_ADMIN]');
+  const grant=form.locator('[name="initial_users[]"][value="2"]');
+  await grant.uncheck();assert(await serviceRole.locator('xpath=ancestor::details[1]').isHidden(),'Role dropdown remained visible without access');assert(await serviceRole.isDisabled(),'Role values remained enabled without access');
+  await grant.check();await serviceRole.locator('xpath=ancestor::details[1]').locator('summary').click();await serviceRole.check();
+  await form.locator('[name="service_roles[2][]"][value=APP_VIEWER]').check();
+  assert.equal(await serviceRole.locator('xpath=ancestor::details[1]').locator('[data-role-caption]').innerText(),'2 Rollen','Multiple roles were not represented compactly');
+  await page.keyboard.press('Escape');assert(await serviceRole.locator('xpath=ancestor::details[1]').evaluate(el=>!el.open),'Escape did not close role dropdown');
+
   await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
   form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
   const adminRow=form.locator('[data-role-row]').filter({has:page.locator('[data-role-value][value=APP_ADMIN]')});
@@ -82,24 +89,31 @@ const net=require('node:net');
   let dialog=page.locator('#team-dialog');let role=dialog.locator(`[data-role-tool="${client}"][value=APP_ADMIN]`);
   assert(await role.isChecked(),'Service editor assignment missing in account dialog');
   assert.equal(await dialog.locator('[name=admin]').isChecked(),false,'Service role changed portal admin');
-  await role.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await role.uncheck();await dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`).check();
+  await role.locator('xpath=ancestor::details[1]').locator('summary').click();await role.uncheck();await dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`).check();
   await save(dialog.locator('form'),dialog.getByRole('button',{name:'Änderungen speichern',exact:true}));
   await page.goto(base+'?page=team');
   let grants=page.locator('#service-access form').filter({has:page.locator(`input[name=client_id][value="${client}"]`)});
   await grants.locator('xpath=..').evaluate(el=>el.open=true);
   assert(await grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]').isChecked(),'Account editor assignment missing in service access');
   assert.equal(await grants.locator('[name="service_roles[2][]"][value=APP_ADMIN]').isChecked(),false);
-  const viewer=grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]');await viewer.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await viewer.uncheck();
+  const viewer=grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]');await viewer.locator('xpath=ancestor::details[1]').locator('summary').click();await viewer.uncheck();
   await save(grants,grants.getByRole('button',{name:'Freigaben speichern',exact:true}));
   await page.goto(base+'?page=team');await edit.click();dialog=page.locator('#team-dialog');assert.equal(await dialog.locator('[data-role-tool]:checked').count(),0,'Explicit empty roles not saved');
   await dialog.getByRole('button',{name:'Schließen',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#team-dialog').open);
   await page.getByRole('button',{name:'Konto',exact:true}).click();dialog=page.locator('#team-dialog');assert.equal(await dialog.locator('[data-role-tool]:checked').count(),0,'New account inherited previous account roles');
   await dialog.locator('[name=first_name]').fill('New');await dialog.locator('[name=username]').fill('new-member');await dialog.locator('[name=email]').fill('new-member@example.org');await dialog.locator('[name=active]').uncheck();await dialog.locator(`[name="tools[]"][value="${client}"]`).check();
-  role=dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`);await role.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await role.check();
+  role=dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`);await role.locator('xpath=ancestor::details[1]').locator('summary').click();await role.check();
   await save(dialog.locator('form'),dialog.getByRole('button',{name:'Konto anlegen',exact:true}));
   await page.goto(base+'?page=team');await page.locator('article').filter({hasText:'new-member@example.org'}).getByRole('button',{name:'Bearbeiten',exact:true}).click();
   assert(await page.locator(`#team-dialog [data-role-tool="${client}"][value=APP_VIEWER]`).isChecked(),'New account role not saved');
-  for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Role form overflows viewport');}
+  for(const width of [320,393,768,1440]){
+    await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Role form overflows viewport');
+    const picker=page.locator('#team-dialog [data-role-picker]').first();await picker.locator('summary').click();
+    await page.waitForFunction(()=>{const panel=document.querySelector('#team-dialog [data-role-picker][open] .dropdown-menu');if(!panel)return false;const r=panel.getBoundingClientRect();return r.left>=0&&r.right<=document.documentElement.clientWidth+1&&r.top>=0&&r.bottom<=innerHeight+1;});
+    const choice=picker.locator('[value=APP_VIEWER]');await choice.uncheck();await choice.check();
+    await page.keyboard.press('Escape');assert(await page.locator('#team-dialog').evaluate(el=>el.open),'Role Escape closed account dialog');
+  }
+
   const guestContext=await browser.newContext();const guest=await guestContext.newPage();await guest.goto(base);
   await guest.fill('[name=username]','member');await guest.fill('[name=password]','test-only-password');await guest.getByRole('button',{name:'Anmelden',exact:true}).click();
   await guest.locator('a[href="?page=profile"]').waitFor({state:'attached'});

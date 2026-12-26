@@ -26,7 +26,7 @@
         if (!next || fresh.querySelector('input[autocomplete="current-password"][name="password"]')) throw Error('Gespeichert. Bitte neu anmelden, um die Ansicht zu aktualisieren.');
         // Move untouched form nodes, retaining inputs, file selections and event listeners.
         const active=document.activeElement;
-        const openDialogs = [...document.querySelectorAll('dialog[open]')].filter(el => !el.contains(submitted)).map(el => el.id);
+        const openDialogs = [...document.querySelectorAll('dialog[open]')].filter(el => !el.contains(submitted) || el.id === 'saml-idp-dialog').map(el => el.id);
         const retained = new Map([...document.querySelectorAll('main form')].filter(f => f !== submitted && hasDraft(f)).map(f => [key(f), f]));
         for (const form of next.querySelectorAll('form')) {
             const old = retained.get(key(form));
@@ -114,26 +114,41 @@
                 const apply = () => {
                     const item = result.metadata[Number(select.value)];
                     form.querySelector('[data-saml-encryption-result]')?.replaceChildren();
+                    const previousEntity = form.elements.saml_entity_id.value;
                     form.elements.saml_entity_id.value = item.entity;
                     form.elements.callback.value = item.callback;
                     form.elements.external_saml.checked = true;
                     form.elements.callback.closest('details').open = true;
                     const field = form.elements.saml_sp_certificate;
                     if (field) {
-                        const certificates = item.encryption_certificates || [];
-                        field.value = certificates[0]?.certificate || '';
+                        const declared = item.encryption_certificates || [];
+                        const signingOnly = !declared.length && Boolean(item.signing_certificates?.length);
+                        const certificates = declared.length ? declared : (item.signing_certificates || []);
+                        if (previousEntity !== item.entity) field.value = '';
+                        if (declared.length) field.value = declared[0].certificate;
                         preview.querySelector('[data-encryption-choice]')?.remove();
-                        const choice = document.createElement('label'); choice.className = 'form-label d-block text-break'; choice.dataset.encryptionChoice = '';
-                        choice.textContent = certificates.length ? 'Öffentliches SP-Verschlüsselungszertifikat – vor dem Speichern prüfen:' : 'Keine Verschlüsselungszertifikate in diesen Metadaten. Bei Bedarf ein öffentliches SP-Zertifikat manuell eintragen.';
+                        const choice = document.createElement('div'); choice.className = 'small text-break'; choice.dataset.encryptionChoice = '';
+                        const explanation = document.createElement('p'); explanation.className = 'mb-2';
+                        explanation.textContent = signingOnly
+                            ? 'Das SP-Zertifikat ist in den Metadaten nur zur Signatur ausgewiesen. WordPress kann es so veröffentlichen, solange „Reject Unencrypted Assertions“ ausgeschaltet ist. Nur übernehmen, wenn die Anwendung dasselbe Schlüsselpaar auch zur Entschlüsselung verwendet.'
+                            : declared.length ? 'Öffentliches SP-Verschlüsselungszertifikat übernommen. Vor dem Speichern prüfen.' : 'Kein Verschlüsselungszertifikat in diesen Metadaten. Ein vorhandenes Zertifikat derselben SP-Entity-ID bleibt erhalten; alternativ das öffentliche SP-Zertifikat manuell eintragen.';
+                        choice.append(explanation);
                         if (certificates.length) {
-                            const certSelect = document.createElement('select'); certSelect.className = 'form-select';
+                            const certSelect = document.createElement('select'); certSelect.className = 'form-select form-select-sm'; certSelect.setAttribute('aria-label',signingOnly ? 'SP-Signaturzertifikat auswählen' : 'SP-Verschlüsselungszertifikat auswählen');
                             certificates.forEach((cert,index) => {
                                 const option = document.createElement('option'); option.value = String(index);
                                 option.textContent = `SHA-256 ${cert.fingerprint} · gültig bis ${new Date(cert.expires * 1000).toLocaleDateString('de-DE')}${cert.valid_now === false ? ' · aktuell nicht gültig' : ''}`;
                                 certSelect.append(option);
                             });
-                            certSelect.addEventListener('change', () => { field.value = certificates[Number(certSelect.value)].certificate; drafts.add(form); });
-                            choice.append(certSelect); field.closest('details').open = true;
+                            const adopt = () => { field.value = certificates[Number(certSelect.value)].certificate; field.closest('details').open = true; drafts.add(form); form.querySelector('[data-saml-encryption-result]')?.replaceChildren(); };
+                            certSelect.addEventListener('change', () => { if (!signingOnly) adopt(); });
+                            choice.append(certSelect);
+                            if (signingOnly) {
+                                const button = document.createElement('button'); button.type = 'button'; button.className = 'btn btn-sm btn-outline-secondary mt-2'; button.dataset.adoptSigningCertificate = '';
+                                button.textContent = 'Zertifikat auch für Verschlüsselung übernehmen';
+                                button.addEventListener('click', () => { adopt(); explanation.textContent = 'Öffentliches SP-Zertifikat ausdrücklich zur Verschlüsselung übernommen. Änderungen erst nach dem Speichern wirksam.'; });
+                                choice.append(button);
+                            } else field.closest('details').open = true;
                         }
                         preview.append(choice);
                     }

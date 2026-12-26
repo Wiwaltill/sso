@@ -71,18 +71,21 @@
                             <legend class="visually-hidden">Konten für <?= e($client['name']) ?> freigeben</legend>
                             <?php foreach ($accounts as $account): ?>
                                 <?php if (!$account['active']) continue; ?>
-                                <label class="form-check">
-                                    <input class="form-check-input" type="checkbox" name="users[]" value="<?= (int) $account['id'] ?>"
+                                <div class="portal-access-row" data-role-access>
+                                <label class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" data-service-grant name="users[]" value="<?= (int) $account['id'] ?>"
                                         <?= in_array((string) $account['id'], $chosenUsers, true) ? 'checked' : '' ?>>
                                     <?= e(profileName($account)) ?> · <?= e($account['username']) ?>
                                 </label>
                                 <?php if($client['access_action']==='client_access'){
+                                    $roleGranted=in_array((string)$account['id'],$chosenUsers,true);
                                     $roleCatalog=$serviceRoles['catalog'][$clientId]??[];$roleEnabled=$serviceRoles['enabled'][$clientId]??false;
                                     $rolePrefix='service_roles['.$account['id'].']';
                                     $roleSelected=$editingAccess&&isset($_POST['role_assignments_present'])?($_POST['service_roles'][$account['id']]??[]):($serviceRoles['assignments'][$clientId][$account['id']]??[]);
                                     $roleSelected=is_array($roleSelected)?$roleSelected:[];
                                     require __DIR__.'/service-role-fields.php';
                                 } ?>
+                                </div>
                             <?php endforeach ?>
                         </fieldset>
                         <?php if($client['access_action']==='client_access'): ?><input type="hidden" name="role_form_complete" value="1"><?php endif ?>
@@ -120,12 +123,15 @@
         <fieldset>
             <legend class="h6">Tools freigeben</legend>
             <?php foreach ($managedClients as $client): ?>
-                <label class="form-check"><input class="form-check-input" type="checkbox" name="tools[]" value="<?= e($client['id']) ?>"> <?= e($client['name']) ?></label>
+                <div class="portal-access-row" data-role-access>
+                <label class="form-check mb-0"><input class="form-check-input" type="checkbox" data-service-grant name="tools[]" value="<?= e($client['id']) ?>"> <?= e($client['name']) ?></label>
                 <?php
+                $roleGranted=false;
                 $roleCatalog=$serviceRoles['catalog'][$client['id']]??[];$roleEnabled=$serviceRoles['enabled'][$client['id']]??false;
                 $rolePrefix='tool_roles['.$client['id'].']';$roleSelected=[];$roleTool=$client['id'];
                 require __DIR__.'/service-role-fields.php';unset($roleTool);
                 ?>
+                </div>
             <?php endforeach ?>
             <?php foreach($services as $link): ?><label class="form-check"><input class="form-check-input" type="checkbox" name="links[]" value="<?= (int)$link['id'] ?>"> <?= e($link['name']) ?> <span class="small text-body-secondary">· Link ohne SSO</span></label><?php endforeach ?>
             <?php if (!$managedClients && !$apps && !$services): ?><p class="small text-body-secondary">Noch keine Tools gekoppelt.</p><?php endif ?>
