@@ -91,15 +91,25 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             const account = trigger.dataset.account ? JSON.parse(trigger.dataset.account) : null;
             const form = dialog.querySelector('form');
             const fields = form.elements;
+            form.querySelectorAll('[data-self-preserve]').forEach(input => input.remove());
             form.reset();
             fields.id.value = account?.id ?? '';
             fields.id.disabled = !account;
             fields.username.readOnly = Boolean(account);
             fields.email.required = !account;
+            fields.email.readOnly = Boolean(account?.self);
+            const selfNote = form.querySelector('[data-self-account-note]'); if (selfNote) selfNote.hidden = !account?.self;
             for (const name of ['first_name', 'last_name', 'username', 'email']) fields[name].value = account?.[name] ?? '';
             for (const name of ['active', 'admin', 'stromplaner', 'production-cloud']) {
                 if (!fields[name]) continue;
+                fields[name].disabled = false;
                 fields[name].checked = account ? Boolean(Number(account[name])) : name === 'active';
+            }
+            if (account?.self) {
+                for (const name of ['active','admin']) {
+                    fields[name].disabled = true;
+                    const preserve = document.createElement('input'); preserve.type = 'hidden'; preserve.name = name; preserve.value = '1'; preserve.dataset.selfPreserve = ''; form.append(preserve);
+                }
             }
             for (const tool of form.querySelectorAll('input[name="tools[]"]')) tool.checked = account?.tools?.includes(tool.value) ?? false;
             for (const role of form.querySelectorAll('input[data-role-tool]')) role.checked = account?.service_roles?.[role.dataset.roleTool]?.includes(role.value) ?? false;

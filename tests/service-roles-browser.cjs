@@ -85,9 +85,30 @@ const net=require('node:net');
     return (await fetch(base+'?page=team',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({csrf,action:'client_access',client_id:client,role_assignments_present:'1'})})).status;
   },{base,client});assert.equal(rejected,422,'Truncated role form changed grants');
   await page.goto(base+'?page=team');
+  const own=page.locator('article').filter({has:page.locator('a[href="?page=profile"]')});
+  assert.equal(await own.getByRole('button',{name:'Löschen',exact:true}).count(),0,'Own delete action became visible');
+  await own.getByRole('button',{name:'Bearbeiten',exact:true}).click();
+  let selfDialog=page.locator('#team-dialog');
+  for(const name of ['admin','active'])assert(await selfDialog.locator(`input[type=checkbox][name="${name}"]`).isDisabled(),'Own access protection missing');
+  assert(await selfDialog.locator('[name=email]').evaluate(el=>el.readOnly),'Own email bypassed profile confirmation');
+  const selfRole=selfDialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`);await selfRole.locator('xpath=ancestor::details[1]').locator('summary').click();await selfRole.check();
+  await save(selfDialog.locator('form'),selfDialog.getByRole('button',{name:'Änderungen speichern',exact:true}));
+  await page.goto(base+'?page=team');await own.getByRole('button',{name:'Bearbeiten',exact:true}).click();selfDialog=page.locator('#team-dialog');
+  assert(await selfDialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`).isChecked(),'Own service role was not saved');
+  const rejectedSelfChanges=await page.evaluate(async base=>{
+    const form=document.querySelector('#team-dialog form'), statuses=[];
+    for(const field of ['admin','active','email']){
+      const data=new FormData(form);if(field==='email')data.set(field,'changed@example.org');else data.delete(field);
+      statuses.push((await fetch(base+'?page=team',{method:'POST',headers:{'X-Portal-Async':'1'},body:data})).status);
+    }
+    return statuses;
+  },base);assert.deepEqual(rejectedSelfChanges,[422,422,422],'Self-edit bypassed portal access or email protections');
+  await selfDialog.getByRole('button',{name:'Schließen',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#team-dialog').open);
   const edit=page.locator('article').filter({hasText:'member@example.org'}).getByRole('button',{name:'Bearbeiten',exact:true});await edit.click();
   let dialog=page.locator('#team-dialog');let role=dialog.locator(`[data-role-tool="${client}"][value=APP_ADMIN]`);
   assert(await role.isChecked(),'Service editor assignment missing in account dialog');
+  for(const name of ['admin','active'])assert.equal(await dialog.locator(`input[type=checkbox][name="${name}"]`).isDisabled(),false,'Own-account constraints leaked into another account');
+  assert.equal(await dialog.locator('[name=email]').evaluate(el=>el.readOnly),false);
   assert.equal(await dialog.locator('[name=admin]').isChecked(),false,'Service role changed portal admin');
   await role.locator('xpath=ancestor::details[1]').locator('summary').click();await role.uncheck();await dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`).check();
   await save(dialog.locator('form'),dialog.getByRole('button',{name:'Änderungen speichern',exact:true}));

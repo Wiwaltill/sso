@@ -18,13 +18,14 @@
                     </div>
                 </div>
                 <div class="d-flex align-items-center flex-wrap gap-2">
-                <?php if ((int) $account['id'] !== (int) $user['id']): ?>
                     <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'admin', 'production-cloud'])); ?>
                     <?php $payload['tools'] = array_values(array_filter(array_column($managedClients, 'id'), static fn(string $id): bool => in_array((string) $account['id'], array_map('strval', $clientAccess[$id] ?? []), true))); ?>
                     <?php $payload['service_roles']=[];foreach($serviceRoles['assignments'] as $roleClient=>$roleUsers)$payload['service_roles'][$roleClient]=$roleUsers[$account['id']]??[]; ?>
+                    <?php $payload['self']=(int)$account['id']===(int)$user['id']; ?>
                     <?php $payload['links']=array_values(array_map('strval',array_column(array_filter($services,static fn(array $link):bool=>in_array((string)$account['id'],array_map('strval',$linkAccess[$link['id']]??[]),true)),'id'))); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
+                <?php if ((int) $account['id'] !== (int) $user['id']): ?>
                     <?php if ($account['active'] && $account['email'] !== ''): ?>
                         <form method="post" action="?page=team">
                             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
@@ -116,6 +117,7 @@
         </label>
         <input type="hidden" name="role_present" value="1">
         <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label>
+        <small class="text-body-secondary" data-self-account-note hidden>Dein eigenes Konto bleibt aktiv und Administrator. Deine E-Mail-Adresse kannst du unter „Mein Profil“ mit Passwortbestätigung ändern.</small>
         <small class="text-body-secondary">Administratoren verwalten Konten, Dienstfreigaben und Systemeinstellungen. Tool-Freigaben werden separat ausgewählt.</small>
         <input type="hidden" name="tools_present" value="1">
         <input type="hidden" name="tool_roles_present" value="1">

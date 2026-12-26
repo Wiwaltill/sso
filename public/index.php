@@ -455,6 +455,7 @@ try {
             if (isset($_POST['tools_present'])) ProductionPortal\saveAccountTools($db, $profileId, $_POST['tools'] ?? []);
             ProductionPortal\saveAccountServiceRoles($db,$profileId,$_POST);
             if (isset($_POST['link_tools_present'])) ProductionPortal\saveAccountLinkServices($db,$profileId,$_POST['links']??[]);
+            if($profileId===(int)$user['id']&&$email!==$user['email'])throw new InvalidArgumentException('Deine eigene E-Mail-Adresse bitte im Profil mit Passwortbestätigung ändern.');
             saveAccountEmail($db, $profileId, $email);
             saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));
             $db->commit();
