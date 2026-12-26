@@ -43,6 +43,14 @@ Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; 
 - Auf kleinen Bildschirmen den ausgeschriebenen Firmennamen ausblenden. Beide Logos, die Trennlinie und der App-Name bleiben sichtbar.
 - Die bisherige Headerhöhe und die zentral festgelegten Farben beibehalten.
 
+### Anmelde-, Abmelde- und Passwortseiten der angebundenen Tools vereinheitlichen
+
+- Anmelde- und Abmeldeseiten einschließlich Bestätigungen sowie „Passwort vergessen“ und die Vergabe eines neuen Passworts im Stromplaner, in der Production Cloud, im vCard CMS, Tourlabel Creator und Rider Generator an den aktuellen Portal-Look angleichen.
+- Dieselbe Gestaltung mit passenden Bootstrap-Icons, zentriertem Kopfbereich, Firmenfarben, Logo, Footer, Trennlinien und einheitlichen Aktionen verwenden. Mobile Darstellung und Hell-/Dunkelmodus berücksichtigen.
+- Passwortanzeige, verständliche Fehlermeldungen, asynchrone Rückmeldungen und Bedienung ohne JavaScript erhalten. Nach erneuter Anmeldung zum zuvor gewählten zulässigen Ziel zurückkehren.
+- SSO-Konten weiterhin zentral anmelden und ihre Passwörter im Portal verwalten; die Sperre lokaler Anmeldungen bei aktiver Kopplung erhalten. Eigenständige lokale Anmeldung und Passwortabläufe ungekoppelter Tools berücksichtigen.
+- Bestehende Konten, Zuordnungen, Freigaben, Sitzungs- und Tokenprüfungen erhalten. Abmeldung aus einem Tool und zentrale Portalabmeldung weiterhin klar unterscheiden.
+
 ## Umsetzung und Veröffentlichung
 
 Erst nach dem gemeinsamen Umsetzungsauftrag die betroffenen Repositories prüfen und Änderungen durchführen. Releases, Tags und Versionsänderungen benötigen weiterhin eine ausdrückliche Freigabe.
