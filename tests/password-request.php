@@ -13,7 +13,7 @@ register_shutdown_function(static function () use ($root): void {
     }
     rmdir($root);
 });
-foreach (['local.php','auth.php','email.php','email-template.php','settings.php','footer.php'] as $name) copy(__DIR__.'/../src/'.$name,$root.'/src/'.$name);
+foreach (['local.php','auth.php','email.php','email-template.php','settings.php','saml-view.php'] as $name) copy(__DIR__.'/../src/'.$name,$root.'/src/'.$name);
 foreach (['password.php','toast.js','async-forms.js','portal.css'] as $name) copy(__DIR__.'/../public/'.$name,$root.'/public/'.$name);
 file_put_contents($root.'/config.local.php',"<?php return ['portal_url'=>'https://portal.example.org/index.php'];");
 define('PORTAL_TEST_CAPTURE',$root.'/capture.json');

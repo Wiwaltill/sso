@@ -44,6 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           php portal/tests/auth-ui.php
+          php portal/tests/email.php
+          php portal/tests/password-request.php
           php portal/tests/saml-consent.php
           php portal/tests/service-roles.php
           php portal/tests/team.php
