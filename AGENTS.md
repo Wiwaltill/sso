@@ -20,6 +20,10 @@ Keine persönlichen Betreiber-Domains, produktiven Instanzadressen, privaten abs
 
 Vor jedem Commit die betroffenen Dateien und den Diff gezielt auf solche Angaben prüfen. Vorhandene private Angaben entfernen statt in Negativtests oder Kommentaren erneut abzuschreiben. Anwendungsfunktionen nicht an Domains einzelner Installationen binden. Öffentliche Projekt-/Quellenlinks und beabsichtigte Urheberhinweise sind keine Instanzkonfiguration. Generische virtuelle Pfade unveränderter Drittbibliotheken sind keine privaten Rechnerpfade; keine fremden Bibliotheken dafür funktional verändern.
 
+## Veröffentlichte Referenzen
+
+Externe Projekte oder Organisationen, die intern als technische Vorbilder dienen, nicht ohne ausdrücklichen Veröffentlichungswunsch des Benutzers in öffentlichen Dateien als Vorbild, Vergleich oder Orientierung nennen oder verlinken. Ein Auftrag, sich technisch an einer Lösung zu orientieren, ist keine Freigabe zur Veröffentlichung dieser Referenz. Diese Vorgabe gilt auch für öffentliche Commit-Beschreibungen, PR-Texte und Release-Notizen sowie die anderen Portal-Tools in dieser Zusammenarbeit. Funktionen und Abläufe neutral anhand der eigenen Implementierung beschreiben. Notwendige Angaben zu tatsächlich eingesetzten Bibliotheken, Protokollen und unterstützten Integrationen sowie Lizenz- und Urheberhinweise erhalten.
+
 ## Programmdateiverzeichnis
 
 Bei Änderungen an Programmdateien zuerst die zum Commit gehörenden neuen Dateien gezielt in den Git-Index aufnehmen, dann `php src/portal-updater/build-manifest.php` ausführen und das erzeugte `src/portal-updater/program-files.php` ebenfalls committen. Nach weiteren erfassten Änderungen erneut erzeugen. `--check` prüft die Aktualität. Das gilt auch bei Release-Vorbereitungen; es ist keine Release-Freigabe. Schutzpfade, unbekannte Dateien und private Statusdaten gemäß den [Regeln zur Hintergrundbereinigung](integrations/background-cleanup.md) behandeln.

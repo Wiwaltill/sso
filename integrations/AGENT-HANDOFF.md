@@ -11,6 +11,8 @@ Dieses Dokument bündelt die Vorgaben des Betreibers für neue Anwendungen im Pr
 3. Die aktuelle Implementierung der passenden Referenz-App prüfen. Ein alter Screenshot, Patch oder Übergabetext ersetzt keinen Codeabgleich. Widersprüche benennen; den API-Vertrag nicht eigenmächtig erweitern.
 4. Änderungen im beauftragten Zielprojekt umsetzen. Änderungen am SSO oder anderen Tools nur im ausdrücklich beauftragten Umfang. Eine neue App darf keine Anpassung anderer Installationen voraussetzen.
 
+Interne technische Vorbilder und Vergleiche mit externen Projekten oder Organisationen ohne ausdrücklichen Veröffentlichungswunsch nicht in öffentliche Dateien, Commit-/PR-Texte oder Release-Notizen aufnehmen. Die Bitte, sich an einer Lösung zu orientieren, erlaubt keine öffentliche Nennung dieser Referenz. Abläufe anhand der eigenen Implementierung neutral beschreiben; notwendige Angaben zu tatsächlichen Abhängigkeiten, Protokollen, unterstützten Integrationen und Lizenzen erhalten.
+
 ## Referenzen im bestehenden Verbund
 
 | Projekt | Besonders relevante Stellen |
