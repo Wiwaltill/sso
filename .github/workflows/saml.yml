@@ -58,8 +58,12 @@ jobs:
           php portal/tests/pairing.php
           php portal/tests/saml-callbacks.php apps/power-planner/app/saml/vendor/autoload.php
           php portal/tests/saml-encryption.php apps/power-planner/app/saml/vendor/autoload.php
+          php portal/tests/updater-storage.php
+          php apps/production-cloud/tests/updater-storage.php
+          php apps/vCard-CMS/tests/backup-storage.php
           php portal/tests/cleanup.php
           python3 portal/tests/cleanup-builder.py
+          python3 portal/tests/cleanup-scheduling.py
           php portal/src/portal-updater/build-manifest.php --check
           php apps/power-planner/tests/logout-page.php
           python3 apps/Tourlabel-Creator/tests/test_web.py
@@ -79,6 +83,10 @@ jobs:
             cmp portal/src/portal-pairing/Http.php "apps/$app/$pairing/Http.php"
             cmp portal/src/portal-pairing/Wizard.php "apps/$app/$pairing/Wizard.php"
             maintenance="${view%/saml/AuthUi.php}/portal-updater"
+            cmp portal/src/portal-updater/engine.php "apps/$app/$maintenance/engine.php"
+            cmp portal/src/portal-updater/controller.php "apps/$app/$maintenance/controller.php"
+            cmp portal/src/portal-updater/cleanup.php "apps/$app/$maintenance/cleanup.php"
+            php portal/tests/updater-storage.php "apps/$app/$maintenance"
             php portal/tests/cleanup.php "apps/$app/$maintenance/cleanup.php"
             php "apps/$app/$maintenance/build-manifest.php" --check
             fixture_dir=$(mktemp -d)

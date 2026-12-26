@@ -6,7 +6,7 @@ Das Portal und die fünf angebundenen Tools bringen ein eigenes Programmdateiver
 
 Beim Upload mit FileZilla auch die Dateien im jeweiligen `portal-updater`-Verzeichnis übertragen. Dazu gehört `program-files.php`; diese Datei beendet direkte HTTP-Aufrufe mit 404 und gibt ihren Inhalt nicht aus.
 
-Die Anwendung startet bei normalen GET-Aufrufen kleine Arbeitspakete nach der Antwort. Unter PHP-FPM wird die Browserantwort zuvor abgeschlossen. Ohne PHP-FPM läuft ein begrenztes Paket am Request-Ende. Es gibt keine sichtbaren Meldungen und keine Änderungen an Formularen. Ohne Seitenaufrufe gibt es auch keine Hintergrundarbeit.
+Die Anwendung startet nur bei geeigneten normalen GET-Seitenaufrufen kleine Arbeitspakete nach der Antwort. JSON-/AJAX-Aufrufe, API-Anfragen und die automatischen Sitzungsprüfungen starten keine Bereinigung. Unter PHP-FPM wird die Browserantwort zuvor abgeschlossen. Ohne PHP-FPM läuft ein begrenztes Paket am Request-Ende. Es gibt keine sichtbaren Meldungen und keine Änderungen an Formularen. Ohne Seitenaufrufe gibt es auch keine Hintergrundarbeit.
 
 Vor einer Bereinigung muss der vollständige verwaltete Programmstand exakt zum mitgelieferten Dateiverzeichnis passen. Große Dateien werden in Blöcken geprüft. Fehlende, teilweise übertragene oder abweichende Dateien verhindern die Bereinigung. Nach dem ersten vollständigen Prüfdurchlauf folgen mindestens drei Minuten Ruhe und ein zweiter vollständiger Durchlauf. Änderungen am bereits geprüften Bestand starten die Prüfung neu. Es wird der Programmstand geprüft, nicht die FTP-Verbindung überwacht; private Konfiguration und Nutzdaten sind ausdrücklich kein Teil dieser Soll-Liste.
 
@@ -16,9 +16,24 @@ Der Code wird atomar in eine private Quarantäne verschoben und dort nochmals ge
 
 Konfiguration, Datenbanken, Uploads, private Speicher, Backups, Server-Konfiguration und weitere anwendungsspezifische Datenbereiche sind geschützt. Symlinks werden nicht verfolgt und mehrfach verlinkte Dateien nicht verschoben. Laufende beziehungsweise unterbrochene Updater-Vorgänge sperren die Hintergrundbereinigung über dieselbe private Sperrdatei.
 
-Unbekannte oder lokal veränderte Dateien werden ausschließlich mit relativem Namen und Statuscode in der begrenzten privaten `cleanup/inventory.json` erfasst. Unbekannte Verzeichnisse werden nicht rekursiv durchsucht; Dateiinhalte werden nicht protokolliert. Der Prüffortschritt liegt in `cleanup/progress.json`. Diese Dateien und die Quarantäne gehören niemals ins Repository oder in einen öffentlichen Diagnose-Endpunkt. Wiederholte Anfragen werden gedrosselt; nach Abschluss erfolgt eine erneute Bestandsaufnahme erst nach mehreren Stunden.
+Unbekannte oder lokal veränderte Dateien werden ausschließlich mit relativem Namen und Statuscode in der begrenzten privaten `cleanup/inventory.json` erfasst. Unbekannte Verzeichnisse werden nicht rekursiv durchsucht; Dateiinhalte werden nicht protokolliert. Der Prüffortschritt liegt in `cleanup/progress.json`. Diese Dateien und die Quarantäne gehören niemals ins Repository oder in einen öffentlichen Diagnose-Endpunkt. Aktive Pakete laufen höchstens alle 15 Sekunden mit maximal acht 64-KiB-Blöcken und ungefähr 10 ms Arbeitsbudget für die blockweise Prüfung; Sicherheits- und Metadatenprüfungen kommen hinzu. Innerhalb des Ruhefensters wird die Programmliste nicht geöffnet und kein Fortschritt gespeichert. Nach Abschluss erfolgt kein periodischer Vollscan desselben Programmstands. Höchstens einmal pro Minute wird anhand einer kleinen Manifestprobe geprüft, ob ein neuer Upload vorliegt. Eine geänderte Dateiliste startet die erforderliche Prüfung erneut.
 
 Bei der ersten Installation dieses Mechanismus wird eine Ausgangsbasis aufgebaut. Alte Dateien ohne nachweisbare Zuordnung werden dabei nur protokolliert. Ein bloßer Dateiname oder die Vermutung, eine Datei sei alt, ist keine Löschfreigabe.
+
+## Privater Speicher und verzögerte Anlage
+
+Updater und Bereinigung speichern ausschließlich innerhalb des privaten Projektordners, außerhalb von `public/` und des tatsächlich konfigurierten Webroots. Keine automatischen Ausweichordner neben der Anwendung anlegen.
+
+| Anwendung | Privater Status-/Sicherungsspeicher |
+| --- | --- |
+| Produktionsportal und Stromplaner | `.portal-updater/` |
+| Production Cloud | `.portal-updater/` im privaten Nutzdatenspeicher, sofern dieser innerhalb des Projekts liegt; sonst `.portal-updater/` im Projektstamm |
+| Tourlabel Creator und Rider Generator | `storage/.portal-updater/` |
+| vCard CMS | `data/` für Updaterstatus, `data/cleanup/` für die Bereinigung und `data/backups/` für Datensicherungen |
+
+Das reine Öffnen des Updaters, Anzeigen vorhandener Sicherungen oder Prüfen eines Releases legt keine Sicherungsordner an. Release-Abfragen können ohne Verzeichnis nur in der Sitzung gespeichert werden. Arbeitsverzeichnisse werden erst beim bestätigten Installationsvorgang benötigt; ZIP-Sicherungen entstehen erst beim tatsächlichen Sichern. Quarantäne entsteht erst für eine nachweislich alte Datei. Für die einmalige Ausgangsprüfung beziehungsweise einen neuen Upload kann die Bereinigung private Statusdaten benötigen. Bei fehlendem Programmdateiverzeichnis legt sie keinen Statusordner an.
+
+Vorhandene externe Altverzeichnisse und Archive nicht automatisch löschen oder im normalen Seitenaufruf kopieren. Vor einem Pfadwechsel einen laufenden Updatevorgang beenden beziehungsweise wiederherstellen und benötigte Sicherungen bewusst in den neuen privaten Speicher übernehmen. Ein externer `UPDATE_BACKUP_DIR` des Stromplaners wird nicht mehr für neue Schreibzugriffe akzeptiert; den Konfigurationseintrag entfernen oder auf einen privaten Unterordner innerhalb des Projekts ändern. Unterbrochene Altvorgänge bleiben für die Wartungserkennung sichtbar. Bei Production Cloud betrifft dies nur den Updaterstatus; der konfigurierte Nutzdatenspeicher wird nicht verschoben.
 
 ## Entwicklung
 

@@ -87,6 +87,18 @@ try{
     $unsafe=$config;$unsafe['state']=$root.'/public/unsafe';check(Cleanup::tick($unsafe,$clock)['phase']==='disabled'&&!file_exists($root.'/public/unsafe'),'Public state directory accepted');
     $_SERVER['DOCUMENT_ROOT']=$root;check(Cleanup::tick($config,$clock)['phase']==='disabled','Actual document root was ignored');unset($_SERVER['DOCUMENT_ROOT']);
     check(!Cleanup::path('../config.local.php')&&!Cleanup::path('/etc/passwd')&&!Cleanup::path('app/../../file.php'),'Traversal accepted');
+    $budgetRoot=$root.'/budget-fixture';mkdir($budgetRoot.'/app',0700,true);mkdir($budgetRoot.'/public',0700,true);
+    $budgetBytes=str_repeat('x',Cleanup::CHUNK*32);file_put_contents($budgetRoot.'/app/large.js',$budgetBytes);
+    manifest($budgetRoot.'/app/program-files.php',['app/large.js'=>entry($budgetBytes)]);
+    $budget=Cleanup::tick(['root'=>$budgetRoot,'webroot'=>$budgetRoot.'/public','state'=>$budgetRoot.'/private','manifest'=>$budgetRoot.'/app/program-files.php'],$clock);
+    check(($budget['index']??-1)===0&&($budget['slot']['chunk']??0)>0&&$budget['slot']['chunk']<=8,'Default cleanup read more than eight chunks');
+    $missing=$config;$missing['state']=$root.'/never-needed';$missing['manifest']=$root.'/missing-inventory.php';
+    check(Cleanup::tick($missing,$clock)['phase']==='awaiting_manifest'&&!file_exists($missing['state']),'Missing inventory created unnecessary state');
+    $outside=$config;$outside['state']=$root.'-outside';check(Cleanup::tick($outside,$clock)['phase']==='disabled'&&!file_exists($outside['state']),'External cleanup state accepted');
+    // A completed generation must stay idle even after the former six-hour rescan deadline.
+    $done=['generation'=>Cleanup::decode($file)['generation'],'phase'=>'done'];file_put_contents($root.'/private-state/cleanup/progress.json',json_encode($done));
+    @touch($root.'/private-state/cleanup/next-run',0);$clock+=86400;
+    check(Cleanup::tick($config,$clock)['phase']==='done','Unchanged generation restarted its full scan');
     echo "PASS complete-upload proof, quiet period, chunked batches, private quarantine or conservative recovery, changed/unknown preservation, protected data, symlinks, updater locks and private-state guards\n";
 }finally{
     $remove=static function(string $p)use(&$remove):void{if(is_link($p)||!is_dir($p)){if(file_exists($p)||is_link($p))unlink($p);return;}foreach(new FilesystemIterator($p) as $f)$remove($f->getPathname());rmdir($p);};$remove($root);

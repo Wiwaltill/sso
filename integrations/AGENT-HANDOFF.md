@@ -142,3 +142,5 @@ Beim ausdrücklichen Release-Auftrag Manifest, Tag und stabiles Release aufeinan
 Für Weiterleitung und die beiden Abmeldeaktionen **Erneut anmelden** / **Überall abmelden** gelten die [SAML-Vorgaben](saml.md#weiterleitung-und-abmelden). Die zentrale Bestätigung benötigt einen gültigen Portal-CSRF-Token; die zugehörigen Tool-Tickets werden widerrufen. Externe Teilnehmer benötigen eingerichtetes SAML Single Logout; fehlende Bestätigungen werden ausgewiesen. Andere Geräte bleiben bei normalem Logout erhalten.
 
 Für FTP-Uploads und automatische Altdatei-Bereinigung gelten die [verbindlichen Regeln für Programmdateiverzeichnisse und Schutzpfade](background-cleanup.md). Vor jedem Commit muss das jeweilige Dateiverzeichnis aktuell sein; unbekannte Betreiberdateien bleiben unangetastet und Befunde privat.
+
+Updater und Hintergrundbereinigung: [private Speicher und Performance-Regeln](background-cleanup.md#privater-speicher-und-verzögerte-anlage) beachten. Keine automatischen Geschwisterordner, keine Verzeichnisanlage bei rein lesenden Zugriffen, keine periodischen Vollscans unveränderter Programmstände.
