@@ -100,6 +100,13 @@ const net=require('node:net');
     return (await fetch(base+'?page=team',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({csrf,action:'client_access',client_id:client,role_assignments_present:'1'})})).status;
   },{base,client});assert.equal(rejected,422,'Truncated role form changed grants');
   await page.goto(base+'?page=team');
+  const memberInline=()=>page.locator('article').filter({hasText:'member@example.org'}).locator('form').filter({has:page.locator('[name=action][value=account_role]')});
+  assert(await memberInline().locator('[name=role]').isVisible(),'Account role must be editable directly in the list');
+  for(const role of ['admin','user']){
+    await memberInline().locator('[name=role]').selectOption(role);
+    await save(memberInline(),memberInline().getByRole('button',{name:'Speichern',exact:true}));
+    await page.goto(base+'?page=team');assert.equal(await memberInline().locator('[name=role]').inputValue(),role,'Inline role was not persisted');
+  }
   const own=page.locator('article').filter({has:page.locator('a[href="?page=profile"]')});
   assert.equal(await own.getByRole('button',{name:'Löschen',exact:true}).count(),0,'Own delete action became visible');
   await own.getByRole('button',{name:'Bearbeiten',exact:true}).click();

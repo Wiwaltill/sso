@@ -439,6 +439,15 @@ try {
             ProductionPortal\deleteTeamAccount($db, $id, (int) $user['id']);
             $_SESSION['notice'] = 'Konto und zugehörige Portaldaten gelöscht.';
             $destination .= '?page=team';
+        } elseif ($action === 'account_role' && !empty($user['admin'])) {
+            $id=filter_var($_POST['id']??null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+            $role=$_POST['role']??null;if(!$id||!in_array($role,['admin','user'],true))throw new InvalidArgumentException('Ungültiges Konto oder Rolle.');
+            $active=isset($_POST['active']);
+            $db->beginTransaction();
+            ProductionPortal\saveAccountRole($db,$id,$role==='admin',$active,(int)$user['id']);
+            if(!$active)foreach(['portal_remembered_logins','portal_sessions','portal_password_links'] as $table)$db->prepare('DELETE FROM '.$table.' WHERE user_id=?')->execute([$id]);
+            $db->commit();
+            $_SESSION['notice']='Rolle und Kontostatus gespeichert.';$destination.='?page=team';
         } elseif ($action === 'account' && !empty($user['admin'])) {
             $destination .= '?page=team';
             $name = username(is_string($_POST['username'] ?? null) ? $_POST['username'] : '');
@@ -490,7 +499,7 @@ try {
         } else {
             throw new DomainException('Für diese Aktion fehlt die Freigabe.', 403);
         }
-        if(in_array($action,['profile','remove_avatar','account','design','service_order','service','service_delete','client_save'],true))ProductionPortal\queueConnectedNotification($db);
+        if(in_array($action,['profile','remove_avatar','account','account_role','design','service_order','service','service_delete','client_save'],true))ProductionPortal\queueConnectedNotification($db);
         if ($async) {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);

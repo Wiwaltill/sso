@@ -1,12 +1,12 @@
-<?php declare(strict_types=1); ?>
-<div class="suite-profile"><div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
-    <h1 class="h3 mb-0">Mein Profil</h1>
+<?php declare(strict_types=1);require_once __DIR__.'/AccountUi.php'; ?>
+<div class="suite-profile"><div class="mb-3">
+    <?php PortalSuiteUi\AccountUi::profileHeader(['name'=>profileName($user),'username'=>$user['username'],'email'=>$user['email'],'avatar'=>!empty($user['avatar_type'])?'avatar.php?id='.(int)$user['id']:'','role'=>$user['admin']?'Admin':'Nutzer','sso'=>false]); ?>
     <button class="btn btn-outline-primary" type="button" data-open-dialog="password-dialog">
         <i class="bi bi-key-fill service-icon" aria-hidden="true"></i>
         Passwort ändern
     </button>
 </div>
-<section class="card shadow-sm">
+<section class="card suite-profile-card">
     <div class="card-body p-4">
         <form method="post" action="?page=profile" enctype="multipart/form-data" class="vstack gap-3">
             <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">

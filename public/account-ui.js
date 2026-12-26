@@ -95,6 +95,7 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             form.reset();
             fields.id.value = account?.id ?? '';
             fields.id.disabled = !account;
+            form.querySelector('[data-account-role-fields]').hidden = Boolean(account);
             fields.username.readOnly = Boolean(account);
             fields.email.required = !account;
             fields.email.readOnly = Boolean(account?.self);

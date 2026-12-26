@@ -1,4 +1,4 @@
-<?php declare(strict_types=1); ?>
+<?php declare(strict_types=1);require_once __DIR__.'/AccountUi.php'; ?>
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h1 class="h3 mb-0">Team</h1>
     <button class="btn btn-primary" type="button" data-open-dialog="team-dialog"><i class="bi bi-plus-lg service-icon me-1" aria-hidden="true"></i>Konto</button>
@@ -6,18 +6,11 @@
 <section class="card card-body suite-team"><h2 class="h5">Konten</h2><div class="vstack gap-0">
     <?php foreach ($accounts as $account): ?>
         <article class="suite-account-row border-top">
-            <div class="py-2 d-flex justify-content-between align-items-center gap-3 flex-wrap">
-                <div class="d-flex align-items-center gap-3">
-                    <?php profileAvatar($account); ?>
-                    <div class="text-break">
-                        <strong><?= e(profileName($account)) ?></strong>
-                        <?php if (!$account['active']): ?><span class="badge text-bg-secondary">Inaktiv</span><?php endif ?>
-                        <div class="text-body-secondary small">
-                            <?= e($account['username']) ?><?= $account['email'] !== '' ? ' · ' . e($account['email']) : ' · E-Mail fehlt' ?> · ID <?= (int) $account['id'] ?> · <?= $account['admin'] ? 'Administrator' : 'Teammitglied' ?>
-                        </div>
-                    </div>
-                </div>
-                <div class="d-flex align-items-center flex-wrap gap-2">
+            <form method="post" action="?page=team" class="py-2">
+                <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><input type="hidden" name="action" value="account_role"><input type="hidden" name="id" value="<?= (int)$account['id'] ?>">
+                <?php PortalSuiteUi\AccountUi::row(['name'=>profileName($account),'username'=>$account['username'],'email'=>$account['email'],'self'=>(int)$account['id']===(int)$user['id']],fn()=>PortalSuiteUi\AccountUi::controls(['name'=>profileName($account),'roles'=>['admin'=>'Admin','user'=>'Nutzer'],'role'=>$account['admin']?'admin':'user','active'=>$account['active'],'disabled'=>(int)$account['id']===(int)$user['id']])); ?>
+            </form>
+            <div class="d-flex align-items-center flex-wrap gap-2 pb-2">
                     <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'admin', 'production-cloud'])); ?>
                     <?php $payload['tools'] = array_values(array_filter(array_column($managedClients, 'id'), static fn(string $id): bool => in_array((string) $account['id'], array_map('strval', $clientAccess[$id] ?? []), true))); ?>
                     <?php $payload['service_roles']=[];foreach($serviceRoles['assignments'] as $roleClient=>$roleUsers)$payload['service_roles'][$roleClient]=$roleUsers[$account['id']]??[]; ?>
@@ -42,7 +35,6 @@
                 <?php elseif ((int) $account['id'] === (int) $user['id']): ?>
                     <a class="btn btn-sm btn-outline-primary" href="?page=profile">Mein Profil</a>
                 <?php endif ?>
-                </div>
             </div>
         </article>
     <?php endforeach ?>
@@ -116,11 +108,11 @@
                 <p class="small text-body-secondary mb-0">Neue aktive Konten erhalten per E-Mail einen Link und vergeben ihr Passwort selbst. Für bestehende Konten kann ein Link zum Passwortzurücksetzen gesendet werden.</p>
             </div>
         </div>
-        <label class="form-check">
+        <div data-account-role-fields><label class="form-check">
             <input class="form-check-input" type="checkbox" name="active" checked> Aktiv
         </label>
         <input type="hidden" name="role_present" value="1">
-        <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label>
+        <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label></div>
         <small class="text-body-secondary" data-self-account-note hidden>Dein eigenes Konto bleibt aktiv und Administrator. Persönliche Angaben bearbeitest du unter „Mein Profil“.</small>
         <small class="text-body-secondary">Administratoren verwalten Konten, Dienstfreigaben und Systemeinstellungen. Tool-Freigaben werden separat ausgewählt.</small>
         <input type="hidden" name="tools_present" value="1">

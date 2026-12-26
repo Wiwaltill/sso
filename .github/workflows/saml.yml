@@ -46,6 +46,7 @@ jobs:
           php portal/tests/auth.php
           php portal/tests/security-account.php
           php portal/tests/auth-ui.php
+          php portal/tests/account-ui.php
           php portal/tests/email.php
           php portal/tests/password-request.php
           php portal/tests/saml-consent.php
@@ -67,6 +68,9 @@ jobs:
               *) view=app/saml/AuthUi.php ;;
             esac
             php portal/tests/auth-ui.php "apps/$app/$view"
+            account_view="${view%/saml/AuthUi.php}/AccountUi.php"
+            cmp portal/src/AccountUi.php "apps/$app/$account_view"
+            php portal/tests/account-ui.php "apps/$app/$account_view"
             pairing="${view%/saml/AuthUi.php}/portal-pairing"
             cmp portal/src/portal-pairing/Http.php "apps/$app/$pairing/Http.php"
             cmp portal/src/portal-pairing/Wizard.php "apps/$app/$pairing/Wizard.php"
@@ -95,6 +99,10 @@ jobs:
         with:
           node-version: 24
       - run: npm install --prefix "$RUNNER_TEMP/auth-ui" playwright@1.58.2
+      - name: Shared inline account rows and responsive profile layout
+        run: |
+          php tests/account-ui.php src/AccountUi.php "$RUNNER_TEMP/account-ui.html"
+          NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/account-ui-browser.cjs "$RUNNER_TEMP/account-ui.html" public/assets/bootstrap/bootstrap.min.css public/portal.css
       - name: Branded automatic and manual handoff and CSRF-protected portal logout
         run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/auth-ui-browser.cjs
       - name: Guided tool pairing and external SAML metadata preview
