@@ -41,10 +41,11 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
 </head><body class="d-flex flex-column min-vh-100"><header class="portal-navbar shadow-sm py-3"><div class="container d-flex align-items-center gap-2 text-break">
 <?php if($hasLogo): ?><img class="portal-logo" src="<?= $e($assets) ?>brand-logo.php" alt=""><?php endif ?><strong class="navbar-brand text-wrap"><?= $e($company!==''?$company.' · Produktionsportal':'Produktionsportal') ?></strong></div></header>
 <main class="container py-5 flex-grow-1"><section class="card shadow-sm mx-auto <?= $confirm?'portal-consent':'portal-login' ?>"><div class="card-body p-4">
-<?php if(!$confirm): ?><div class="text-center"><i class="bi bi-box-arrow-in-right display-5 text-body-secondary d-block mb-3" aria-hidden="true"></i><?php endif ?>
+<div class="text-center"><i class="bi bi-box-arrow-in-right display-5 text-body-secondary d-block mb-3" aria-hidden="true"></i>
 <h1 class="h4"<?= $confirm?' tabindex="-1" autofocus':'' ?>><?= $heading ?></h1>
 <?php if($confirm): ?>
-<p>Mit der Anmeldung werden folgende Daten an <strong><?= $e($service) ?></strong> übermittelt:</p>
+<p class="text-break">Mit der Anmeldung werden folgende Daten an <strong><?= $e($service) ?></strong> übermittelt:</p>
+</div>
 <?php if($consent['changed']): ?><p class="alert alert-warning" role="alert">Die Datenfelder haben sich inzwischen geändert. Bitte prüfe die aktualisierte Liste und bestätige erneut.</p><?php endif ?>
 <table class="table portal-consent-data"><caption class="visually-hidden">Übermittelte Daten und Werte</caption><thead><tr><th scope="col">Datenfeld</th><th scope="col">Wert</th></tr></thead><tbody>
 <?php $labels=['NameID'=>'Konto-ID','username'=>'Benutzername','name'=>'Anzeigename','first_name'=>'Vorname','last_name'=>'Nachname','email'=>'E-Mail-Adresse','urn:roles'=>'Dienstrollen'];
@@ -53,12 +54,13 @@ foreach(['NameID'=>[$consent['subject']]]+$consent['attributes'] as $field=>$val
 <?php endforeach ?>
 <tr><th scope="row">Technischer Einmalcode</th><td class="small text-body-secondary">Kurzlebiger Code für die Portal-Anbindung. Wird erst nach der Bestätigung erzeugt; enthält kein Passwort.</td></tr>
 </tbody></table>
-<p class="small text-body-secondary">„Bestätigen &amp; merken“ merkt sich die Datenfelder für dein Konto und diesen Dienst. Ändert sich die Feldliste, fragen wir erneut. Änderungen einzelner Werte lösen keine neue Abfrage aus.</p>
-<form method="post" action="<?= $e(withQuery('index.php',['saml_login'=>$consent['handle']])) ?>" class="d-flex flex-wrap gap-2" data-saml-consent>
+<p class="small text-body-secondary mb-0">„Bestätigen &amp; merken“ merkt sich die Datenfelder für dein Konto und diesen Dienst. Ändert sich die Feldliste, fragen wir erneut. Änderungen einzelner Werte lösen keine neue Abfrage aus.</p>
+<hr class="my-4">
+<form method="post" action="<?= $e(withQuery('index.php',['saml_login'=>$consent['handle']])) ?>" class="row g-2" data-saml-consent>
 <input type="hidden" name="action" value="saml_consent"><input type="hidden" name="csrf" value="<?= $e($consent['csrf']) ?>"><input type="hidden" name="saml_handle" value="<?= $e($consent['handle']) ?>">
-<button class="btn btn-outline-primary" type="submit" name="decision" value="once">Bestätigen</button>
-<button class="btn btn-primary" type="submit" name="decision" value="remember">Bestätigen &amp; merken</button>
-<button class="btn btn-outline-secondary" type="submit" name="decision" value="cancel">Abbrechen</button>
+<div class="col-md-4"><button class="btn btn-outline-primary w-100" type="submit" name="decision" value="once">Bestätigen</button></div>
+<div class="col-md-4"><button class="btn btn-primary w-100" type="submit" name="decision" value="remember">Bestätigen &amp; merken</button></div>
+<div class="col-md-4"><button class="btn btn-secondary w-100" type="submit" name="decision" value="cancel">Abbrechen</button></div>
 </form>
 <?php else: ?>
 <p role="status" class="text-break"><?php if($launch): ?><strong><?= $e($service) ?></strong> wird für dich geöffnet.<?php else: ?>Deine Anmeldung im Produktionsportal war erfolgreich.<?= $service!==''?' Du wirst jetzt zu <strong>'.$e($service).'</strong> weitergeleitet.':'' ?><?php endif ?></p>
