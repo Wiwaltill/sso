@@ -14,7 +14,6 @@ require_once dirname(__DIR__) . '/src/portal-updater/maintenance.php';
 PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', (in_array($_GET['page']??'', ['updates','logout'],true) || in_array($_POST['action']??'', ['login','logout'],true)), 'index.php?page=updates');
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/auth.php';
-require_once dirname(__DIR__).'/src/auth-ui.php';
 require dirname(__DIR__) . '/src/email.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
@@ -560,6 +559,14 @@ try {
     error_log('Production Portal: ' . get_class($exception));
 }
 if ($async && $error !== null) asyncReply(http_response_code() ?: 500, ['message'=>$error]);
+if ($page==='logout' || (!$user && !empty($_SESSION['signed_out'])) || ($_POST['action'] ?? '')==='logout') {
+    require_once dirname(__DIR__).'/src/saml-view.php';
+    if($error!==null)ProductionPortal\samlFailure($error,http_response_code() ?: 500,$design,$hasLogo);
+    header('Content-Type: text/html; charset=utf-8');
+    echo ProductionPortal\portalLogoutPage($user!==null,$styleNonce,$design,$hasLogo,$_SESSION['csrf']);
+    exit;
+}
+
 if ($error !== null && ($_POST['action'] ?? '') !== 'login'
     && (($_GET['saml'] ?? '') === 'sso' || isset($_GET['saml_login']) || isset($_GET['launch']) || ($_POST['action'] ?? '') === 'saml_consent')) {
     require_once dirname(__DIR__).'/src/saml-view.php';
@@ -611,7 +618,7 @@ if ($user && isset($_GET['launch']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'G
     }
 }
 $title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
-$documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
+$documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
 ?>
 <!doctype html>
 <html lang="de" data-default-theme="<?= e($design['theme']) ?>" data-bs-theme="<?= $design['theme'] === 'dark' ? 'dark' : 'light' ?>">
@@ -718,13 +725,7 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
 <main class="container <?= $user && $page === 'home' ? 'portal-overview' : 'portal-container' ?> py-4">
     <?php if ($error): ?><div data-initial-toast data-type="danger" role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
     <?php if ($notice): ?><div data-initial-toast data-type="<?= $noticeWarning ? 'warning' : 'success' ?>" role="status" class="alert <?= $noticeWarning ? 'alert-warning' : 'alert-success' ?>"><?= e($notice) ?></div><?php endif ?>
-    <?php if($page==='logout' || (!$user && !empty($_SESSION['signed_out']))): ?>
-        <section class="card shadow-sm mx-auto portal-login"><div class="card-body p-4">
-        <?php if($user): ?><h1 class="h3">Auch im Produktionsportal abmelden?</h1><p>Damit beendest du deine zentrale Portalanmeldung und die dauerhafte Anmeldung auf diesem Gerät. Bereits offene Sitzungen anderer Dienste können bestehen bleiben.</p>
-        <form method="post" action="index.php"><input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>"><button class="btn btn-primary" type="submit" name="action" value="logout">Überall abmelden</button> <a class="btn btn-outline-secondary" href="index.php">Zurück</a></form>
-        <?php else: PortalSuiteUi\AuthUi::logoutPanel('index.php?login=1'); ?><p class="small text-body-secondary mt-3 mb-0">Deine zentrale Portalanmeldung ist beendet. Bereits offene Sitzungen anderer Dienste können bestehen bleiben.</p><?php endif ?>
-        </div></section>
-    <?php elseif (!$user): ?>
+    <?php if (!$user): ?>
         <section class="card shadow-sm mx-auto portal-login">
             <div class="card-body p-4">
                 <h1 class="h4 mb-3">Anmelden</h1>
