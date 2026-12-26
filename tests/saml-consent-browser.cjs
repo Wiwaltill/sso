@@ -80,7 +80,7 @@ const net=require('node:net');
   const second=await ctx.newPage();await start(second,'b');await submit(second,'once');await done(second);await second.close();
   await submit(page,'cancel');
   const nojs=await context({javaScriptEnabled:false,storageState:await ctx.storageState(),viewport:{width:320,height:900}});const manual=await nojs.newPage();await start(manual,'b');await submit(manual,'once');
-  await manual.getByRole('button',{name:'Weiter',exact:true}).click({force:true});await done(manual);await nojs.close();
+  await manual.getByRole('button',{name:'Zum Dienst',exact:true}).click({force:true});await done(manual);await nojs.close();
   fixture('roles-off');await start(page);fixture('revoke');const beforeRevoke=received.length;const revokeResponse=page.waitForResponse(r=>r.request().method()==='POST');await submit(page,'remember');assert.equal((await revokeResponse).status(),403);assert.equal(received.length,beforeRevoke);assert.equal(await page.locator('input[name=SAMLResponse]').count(),0);
   assert.deepEqual(errors,[]);assert(!logs.join('').includes('Fatal error'));
   console.log('PASS SAML consent: first login, once/remember/cancel, value and field changes, stale forms, real response, CSRF, user/service isolation, parallel tabs, passive requests, grant revocation, no-JS and mobile layout');

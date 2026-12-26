@@ -19,12 +19,14 @@ $doc=new DOMDocument();@$doc->loadHTML($html);$xpath=new DOMXPath($doc);
 verify($xpath->query('//button[@type="submit"]')->length===1);
 verify($xpath->query('//input[@name="SAMLResponse"]')->item(0)->getAttribute('value')===base64_encode($xml));
 verify($xpath->query('//input[@name="RelayState"]')->item(0)->getAttribute('value')===$relay);
-verify(!str_contains($html,'<script>bad</script>')&&str_contains($html,'requestSubmit()')&&!str_contains($html,'setTimeout'));
+verify(!str_contains($html,'<script>bad</script>')&&str_contains($html,'/portal/service-transfer.js'));
+verify(str_contains($html,'bi-box-arrow-in-right')&&str_contains($html,'Anmeldung im Produktionsportal war erfolgreich.')&&str_contains($html,'Zum Dienst'));
+verify($xpath->query('//a[@id="portal-transfer-cancel" and @href="/portal/index.php"]')->length===1);
 verify(str_contains($html,'/portal/theme.js')&&str_contains($html,'data-bs-theme="dark"')&&str_contains($html,'data-suite-footer'));
 echo "PASS branded handoff, visible manual POST, escaping, payload preservation and shared logout actions\n";
 
 $launch=ProductionPortal\serviceLaunchPage('https://app.example.org/admin?view=team&sort=name','sample-nonce',['theme'=>'dark','company_name'=>'Example'],false,'Tool <script>bad</script>');
-verify(str_contains($launch,'Dienst wird geöffnet')&&str_contains($launch,'id="portal-service-continue"')&&str_contains($launch,'location.replace')&&str_contains($launch,',900)'));
+verify(str_contains($launch,'Dienst wird geöffnet')&&str_contains($launch,'id="portal-service-continue"')&&str_contains($launch,'service-transfer.js')&&!str_contains($launch,'war erfolgreich'));
 verify(str_contains($launch,'/admin?view=team&amp;sort=name')&&!str_contains($launch,'SAMLResponse')&&!str_contains($launch,'<script>bad</script>'));
 verify(ProductionPortal\loginReturnTarget('index.php?launch=client%3Aexample&url=https%3A%2F%2Fother.example.org')==='index.php?launch=client%3Aexample');
 verify(ProductionPortal\loginReturnTarget('index.php?launch[]=client:example')==='index.php');
