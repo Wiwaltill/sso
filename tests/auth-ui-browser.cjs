@@ -12,7 +12,7 @@ const net=require('node:net')
  try{
    await cp('src',join(root,'src'),{recursive:true})
    await cp('public',join(root,'public'),{recursive:true})
-   execFileSync(process.env.PHP||'php',['tests/auth-ui-fixture.php',root])
+   execFileSync(process.env.PHP||'php',['tests/auth-ui-fixture.php',root,'--services'])
    const reservation=net.createServer();await new Promise(r=>reservation.listen(0,'127.0.0.1',r));const port=reservation.address().port;await new Promise(r=>reservation.close(r))
    const base=`http://127.0.0.1:${port}/`
    await writeFile(join(root,'router.php'),`<?php

@@ -8,6 +8,8 @@ ProductionPortal\initializePortal($root,'fixture',password_hash('test-only-passw
 $db=ProductionPortal\portalDb($root);$db->exec('UPDATE users SET stromplaner=0,"production-cloud"=0');
 file_put_contents($root.'/config.local.php','<?php return '.var_export(['portal_url'=>'https://portal.example.org/index.php','apps'=>[]],true).';');
 
+// Other suites reuse only the empty portal; service navigation is an explicit scenario.
+if (($argv[2] ?? '') !== '--services') return;
 require __DIR__.'/../src/settings.php';
 require __DIR__.'/../src/connected-services.php';
 ProductionPortal\portalSettings($db);
