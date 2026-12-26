@@ -18,6 +18,7 @@ function initializeMfa(PDO $db): void
 {
     $db->exec('CREATE TABLE IF NOT EXISTS portal_mfa(user_id INTEGER PRIMARY KEY, secret TEXT NOT NULL, last_step INTEGER NOT NULL DEFAULT -1)');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_passkeys(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, public_key TEXT NOT NULL, counter INTEGER NOT NULL DEFAULT 0, created INTEGER NOT NULL)');
+    $db->exec('CREATE TABLE IF NOT EXISTS portal_passkey_metadata(passkey_id TEXT PRIMARY KEY,user_id INTEGER NOT NULL,device TEXT NOT NULL,browser TEXT NOT NULL,platform TEXT NOT NULL,application TEXT NOT NULL)');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_recovery_codes(user_id INTEGER NOT NULL, hash TEXT NOT NULL, PRIMARY KEY(user_id,hash))');
     $db->exec('CREATE TABLE IF NOT EXISTS portal_mfa_attempts(user_id INTEGER NOT NULL, window INTEGER NOT NULL, attempts INTEGER NOT NULL, PRIMARY KEY(user_id,window))');
     $db->prepare('DELETE FROM portal_mfa_attempts WHERE window<?')->execute([intdiv(time(),900)-1]);
@@ -159,7 +160,7 @@ function finishPortalLogin(PDO $db,array $account,bool $remember,bool $secondFac
 {
     if(mfaEnabled($db,(int)$account['id'])&&!$secondFactor)throw new \DomainException('Bitte die zusätzliche Anmeldung bestätigen.',403);
     session_regenerate_id(true);
-    unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge'],$_SESSION['totp_setup'],$_SESSION['recovery_codes']);
+    unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge'],$_SESSION['passkey_login'],$_SESSION['saml_logout'],$_SESSION['logout_results'],$_SESSION['totp_setup'],$_SESSION['recovery_codes']);
     $_SESSION['user_id']=(int)$account['id'];$_SESSION['expires']=time()+1800;
     $_SESSION['credential']=hash('sha256',$account['password']);$_SESSION['csrf']=token();
     $_SESSION['mfa_verified']=$secondFactor?time():0;

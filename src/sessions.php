@@ -83,6 +83,10 @@ function revokePortalSessions(PDO $db,int $userId,string $id,bool $others=false)
             $db->prepare('DELETE FROM portal_remembered_logins WHERE user_id=? AND token_hash NOT IN
                 (SELECT remember_hash FROM portal_sessions WHERE user_id=? AND id=?)')->execute([$userId,$userId,$id]);
         }
+        foreach(['portal_service_codes','portal_service_tickets','portal_saml_participants'] as $table){
+            $present=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");$present->execute([$table]);$exists=$present->fetchColumn();$present->closeCursor();
+            if($exists)$db->prepare("DELETE FROM $table WHERE user_id=? AND portal_session IN (SELECT id FROM portal_sessions WHERE user_id=? AND $condition)")->execute([$userId,$userId,$id]);
+        }
         $db->prepare("DELETE FROM portal_sessions WHERE user_id=? AND $condition")->execute([$userId,$id]);
         if($ownsTransaction)$db->commit();
     }catch(\Throwable $e){if($ownsTransaction && $db->inTransaction())$db->rollBack();throw $e;}

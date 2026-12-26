@@ -11,7 +11,7 @@ if(!$factorAccount){
 }
 $factorId=(int)$factorAccount['id'];
 if($action==='mfa_cancel'){
-    unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge']);$destination='index.php';
+    unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge'],$_SESSION['passkey_login']);$destination='index.php';
 }elseif($action==='mfa_verify' && !$user){
     if(!ProductionPortal\verifyMfaCode($db,$factorId,$_POST['code']??null))throw new DomainException('Der Code ist ungültig oder wurde bereits verwendet.',401);
     $destination=loginReturnTarget($pending['return_to']);
@@ -40,7 +40,7 @@ if($action==='mfa_cancel'){
     $codes=ProductionPortal\configureMfa($db,$user,static function()use($db,$factorId,$action){
         if($action==='mfa_recovery')return ProductionPortal\newRecoveryCodes($db,$factorId);
         if($action==='mfa_disable')$db->prepare('DELETE FROM portal_mfa WHERE user_id=?')->execute([$factorId]);
-        else $db->prepare('DELETE FROM portal_passkeys WHERE id=? AND user_id=?')->execute([$_POST['key_id']??'',$factorId]);
+        else { $db->prepare('DELETE FROM portal_passkey_metadata WHERE passkey_id=? AND user_id=?')->execute([$_POST['key_id']??'',$factorId]);$db->prepare('DELETE FROM portal_passkeys WHERE id=? AND user_id=?')->execute([$_POST['key_id']??'',$factorId]); }
         if(!ProductionPortal\mfaEnabled($db,$factorId))$db->prepare('DELETE FROM portal_recovery_codes WHERE user_id=?')->execute([$factorId]);
         return null;
     });
@@ -54,7 +54,7 @@ if($action==='mfa_cancel'){
     if(!$register&&!$ids)throw new DomainException('Für dieses Konto ist kein Passkey hinterlegt.',400);
     if($register&&count($ids)>=10)throw new DomainException('Höchstens zehn Passkeys pro Konto.',400);
     $server=ProductionPortal\passkeyServer($config['portal_url']);
-    $args=$register?$server->getCreateArgs(hash('sha256','portal-user-'.$factorId,true),$user['username'],profileName($user),60,false,true,null,$ids):$server->getGetArgs($ids,60,true,true,true,true,true,true);
+    $args=$register?$server->getCreateArgs(hash('sha256','portal-user-'.$factorId,true),$user['username'],profileName($user),60,true,true,null,$ids):$server->getGetArgs($ids,60,true,true,true,true,true,true);
     $_SESSION['passkey_challenge']=['challenge'=>$server->getChallenge()->getBinaryString(),'expires'=>time()+120,'id'=>$factorId,'register'=>(bool)$register,'credential'=>hash('sha256',$factorAccount['password'])];
     asyncReply(200,['options'=>$args,'register'=>(bool)$register,'csrf'=>$_SESSION['csrf']]);
 }elseif($action==='passkey_verify'){
@@ -68,6 +68,8 @@ if($action==='mfa_cancel'){
         $name=is_string($_POST['key_name']??null)?trim($_POST['key_name']):'';
         $codes=ProductionPortal\configureMfa($db,$user,static function()use($db,$data,$factorId,$name){
             $db->prepare('INSERT INTO portal_passkeys VALUES(?,?,?,?,?,?)')->execute([bin2hex($data->credentialId),$factorId,substr($name?:'Passkey',0,80),$data->credentialPublicKey,(int)$data->signatureCounter,time()]);
+            [$device,$browser,$platform]=ProductionPortal\sessionDevice($_SERVER['HTTP_USER_AGENT']??'');
+            $db->prepare('INSERT INTO portal_passkey_metadata VALUES(?,?,?,?,?,?)')->execute([bin2hex($data->credentialId),$factorId,$device,$browser,$platform,'Produktionsportal']);
             return !$db->query('SELECT COUNT(*) FROM portal_recovery_codes WHERE user_id='.$factorId)->fetchColumn()?ProductionPortal\newRecoveryCodes($db,$factorId):null;
         });
         if(is_array($codes))$_SESSION['recovery_codes']=$codes;

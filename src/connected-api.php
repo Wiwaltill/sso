@@ -8,11 +8,6 @@ require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/saml.php';
 require_once __DIR__.'/service-pairing.php';
 
-function connectedServicesSignature(string $clientId, string $keyHash, string $subject, int $expires, string $passwordHash): string
-{
-    return hash_hmac('sha256', "portal-services-v1\0$clientId\0$keyHash\0$subject\0$expires", $passwordHash);
-}
-
 // Called only after client authentication; restrict data to active service grants.
 function connectedProfile(PDO $db, string $clientId, string $subject): ?array
 {
@@ -151,7 +146,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             $stmt->execute([$subject, $id, $hash]);
             $account = $stmt->fetch(PDO::FETCH_ASSOC);
             $stmt->closeCursor();
-            if (!$account || !hash_equals(connectedServicesSignature($id, $hash, $subject, (int)$parts[1], $account['password']), $parts[2])) {
+            if (!$account || !validServiceTicket($db,$id,$hash,$account,$ticket)) {
                 $reply(403, ['error' => 'invalid_services_ticket']);
             }
             if ($endpoint === 'v1/avatar') {
@@ -195,10 +190,11 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             if (!validToken($code) || ($endpoint === 'v1/exchange' && !validToken($verifier))) {
                 $reply(400, ['error' => 'invalid_grant']);
             }
+            $portalSession=serviceCodeSession($db,$code,$id);
             $subject = $endpoint === 'v1/saml-session'
                 ? samlRedeem($db,$id,$hash,$code,$_POST['sub']??null)
                 : redeemConnectedGrant($db, $id, $hash, $code, $verifier);
-            if ($subject === null) {
+            if ($subject === null || $portalSession===null) {
                 $reply(400, ['error' => 'invalid_grant']);
             }
             confirmConnectedService($db, $id, $hash, $client['callback']);
@@ -208,7 +204,8 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
             $profile = profileFields($db, (int) $subject);
             $name = trim(($profile['first_name'] ?? '') . ' ' . ($profile['last_name'] ?? ''));
             $expires = time() + 8 * 3600;
-            $ticket = $expires . '.' . connectedServicesSignature($id, $hash, $subject, $expires, $account['password']);
+            $ticket=issueServiceTicket($db,$id,$hash,$account,$portalSession,$expires);
+            $db->prepare('DELETE FROM portal_service_codes WHERE code=?')->execute([hash('sha256',$code)]);
             $reply(200, ['iss' => $issuer, 'sub' => $subject, 'name' => $name !== '' ? $name : $account['username'],
                 'username' => $account['username'], 'services_ticket' => $ticket, 'services_expires' => $expires]);
         }

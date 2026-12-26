@@ -40,11 +40,11 @@ function samlErrorPage(string $message,int $status,string $nonce,array $design,b
     ]]);
 }
 
-function portalLogoutPage(bool $authenticated,string $nonce,array $design,bool $hasLogo,string $csrf): string
+function portalLogoutPage(bool $authenticated,string $nonce,array $design,bool $hasLogo,string $csrf,array $details=[]): string
 {
     return portalTransferPage('',null,'',$nonce,$design,$hasLogo,'',['logout'=>[
         'authenticated'=>$authenticated,'csrf'=>$csrf
-    ]]);
+    ]+$details]);
 }
 
 function portalLoginPage(string $nonce,array $design,bool $hasLogo,array $login): string
@@ -72,7 +72,7 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
     $launch=$xml===null;
     $heading=match(true){
         $failed=>$failure['title'],
-        $signout=>$logout['authenticated']?'Abmeldung bestätigen':'Du bist abgemeldet.',
+        $signout=>!empty($logout['progress'])?'Dienste werden abgemeldet':($logout['authenticated']?'Abmeldung bestätigen':'Du bist abgemeldet.'),
         $passwordPage=>$password['set']?'Passwort festlegen':'Passwort vergessen?',
         $signin=>!empty($login['mfa'])?'Anmeldung bestätigen':'Anmelden',
         $confirm=>'Anmeldung bestätigen',
@@ -161,11 +161,19 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
 <hr class="my-4">
 <div class="row g-2"><div class="col-sm-6"><button class="btn btn-primary w-100" type="submit" name="action" value="login">Anmelden</button></div>
 <div class="col-sm-6"><a class="btn btn-secondary w-100" href="<?= $e($assets) ?>password.php">Passwort vergessen?</a></div></div>
-</form>
+<button class="btn btn-outline-primary w-100 mt-3" type="button" data-passkey data-passkey-login><i class="bi bi-key-fill me-1" aria-hidden="true"></i>Mit Passkey anmelden</button><p class="small mt-2 mb-0" role="status" data-passkey-status></p>
+<noscript><p class="small mt-2">Die Anmeldung mit Passkey benötigt JavaScript.</p></noscript>
+</form><script src="<?= $e($assets) ?>passkeys.js?v=<?= (int)filemtime(__DIR__.'/../public/passkeys.js') ?>" defer></script>
 <?php endif ?>
+<?php elseif($signout&&!empty($logout['progress'])): $progress=$logout['progress']; ?>
+<p class="text-body-secondary">Abmeldung bei <strong><?= $e($progress['service']['name']) ?></strong>.</p><p class="small mb-0"><?= $progress['auto']?'Die Abmeldung wird automatisch fortgesetzt.':'Die Abmeldung wurde noch nicht bestätigt. Du kannst sie erneut aufrufen oder diesen Dienst überspringen.' ?></p></div><hr class="my-4">
+<?php if($progress['post']): ?><form method="post" action="<?= $e($progress['url']) ?>" data-slo-post data-slo-auto="<?= $progress['auto']?'1':'0' ?>"><input type="hidden" name="SAMLRequest" value="<?= $e($progress['xml']) ?>"><input type="hidden" name="RelayState" value="<?= $e($progress['relay']) ?>"><button class="btn btn-primary w-100">Beim Dienst abmelden</button></form>
+<?php else: ?><a class="btn btn-primary w-100" href="<?= $e($progress['url']) ?>" data-slo-target data-slo-auto="<?= $progress['auto']?'1':'0' ?>">Beim Dienst abmelden</a><?php endif ?>
+<form method="post" action="<?= $e($progress['return_url']) ?>" class="mt-3"><input type="hidden" name="csrf" value="<?= $e($logout['csrf']) ?>"><input type="hidden" name="action" value="saml_logout_skip"><input type="hidden" name="relay" value="<?= $e($progress['relay']) ?>"><button class="btn btn-outline-secondary w-100">Dienst überspringen</button></form><script src="<?= $e($assets) ?>saml-logout.js" defer></script>
 <?php elseif($signout): ?>
 <p class="text-break" role="status"><?= $logout['authenticated']?'Damit beendest du deine zentrale Portalanmeldung und die dauerhafte Anmeldung auf diesem Gerät.':'Deine zentrale Portalanmeldung auf diesem Gerät wurde beendet.' ?></p>
-<p class="small text-body-secondary mb-0">Bereits offene Sitzungen anderer Dienste können bis zu ihrer eigenen Abmeldung oder ihrem Ablauf bestehen bleiben.</p>
+<p class="small text-body-secondary mb-0">Unsere Tools übernehmen die zentrale Abmeldung auf sichtbaren Seiten automatisch, gewöhnlich innerhalb von 30 Sekunden. Externe Dienste benötigen eine konfigurierte SAML-Abmeldung.</p>
+<?php foreach($logout['results']??[] as $result): ?><p class="small <?= $result['ok']?'text-success':'text-warning-emphasis' ?>"><?= $e($result['name'].': '.$result['message']) ?></p><?php endforeach ?>
 </div>
 <hr class="my-4">
 <?php if($logout['authenticated']): ?>

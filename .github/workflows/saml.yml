@@ -51,6 +51,8 @@ jobs:
           php portal/tests/password-request.php
           php portal/tests/saml-consent.php
           php portal/tests/service-roles.php
+          php portal/tests/service-sessions.php
+          php portal/tests/saml-logout.php apps/power-planner/inc/saml/vendor/autoload.php
           php portal/tests/team.php
           php portal/tests/service-create-access.php
           php portal/tests/pairing.php
@@ -63,10 +65,12 @@ jobs:
           python3 apps/Tourlabel-Creator/tests/test_web.py
           for app in power-planner production-cloud vCard-CMS Tourlabel-Creator rider-generator; do
             case "$app" in
-              power-planner) view=inc/saml/AuthUi.php ;;
-              vCard-CMS) view=public/includes/saml/AuthUi.php ;;
-              *) view=app/saml/AuthUi.php ;;
+              power-planner) view=inc/saml/AuthUi.php; watch=assets/js/session-watch.js ;;
+              vCard-CMS) view=public/includes/saml/AuthUi.php; watch=public/assets/js/session-watch.js ;;
+              rider-generator) view=app/saml/AuthUi.php; watch=public/session-watch.js ;;
+              *) view=app/saml/AuthUi.php; watch=public/assets/session-watch.js ;;
             esac
+            cmp portal/public/session-watch.js "apps/$app/$watch"
             php portal/tests/auth-ui.php "apps/$app/$view"
             account_view="${view%/saml/AuthUi.php}/AccountUi.php"
             cmp portal/src/AccountUi.php "apps/$app/$account_view"
@@ -119,3 +123,9 @@ jobs:
 
       - name: Second-factor enrollment, passkeys, recovery and session revocation
         run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/account-security-browser.cjs
+
+      - name: Session-bound tickets and external SAML logout
+        run: |
+          node tests/session-watch.cjs
+          python3 tests/service-session-http.py
+          NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/saml-logout-browser.cjs

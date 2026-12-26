@@ -21,6 +21,7 @@ if($mode==='init'){
 }
 $inputs=json_decode(file_get_contents($directory.'/requests.json'),true,512,JSON_THROW_ON_ERROR);
 $responses=[];
+$_SESSION=['portal_session'=>str_repeat('c',64)];
 foreach($inputs as $input){
     $request=samlRequest($db,$issuer,$input);
     $xml=samlResponse($db,$issuer,$request,7);
@@ -30,6 +31,10 @@ foreach($inputs as $input){
     check(!str_contains($xml,'services_ticket'),'Backend service ticket entered browser response');
     $doc=new DOMDocument();$doc->loadXML($xml);$xp=new DOMXPath($doc);$xp->registerNamespace('a','urn:oasis:names:tc:SAML:2.0:assertion');
     $code=$xp->evaluate('string(//a:Attribute[@Name="portal_api_code"]/a:AttributeValue)');
+    check(ProductionPortal\serviceCodeSession($db,$code,$client)===$_SESSION['portal_session'],'SAML API code lost its portal session binding');
+    $index=$xp->evaluate('string(//a:AuthnStatement/@SessionIndex)');
+    $participant=$db->prepare('SELECT portal_session FROM portal_saml_participants WHERE client_id=? AND user_id=7 AND session_index=?');$participant->execute([$client,$index]);
+    check($participant->fetchColumn()===$_SESSION['portal_session'],'SAML participant was not recorded for central logout');$participant->closeCursor();
     check(samlRedeem($db,$client,'wrong',$code,'7')===null,'Wrong key redeemed code');
     check(samlRedeem($db,$client,$hash,$code,'8')===null,'Wrong subject redeemed code');
     check(samlRedeem($db,$client,$hash,$code,'7')==='7','API code did not preserve stable subject');

@@ -30,7 +30,7 @@ Portal-Adresse im Beispiel ist `https://portal.example.org/index.php`. Antworten
 
 Für die POST-Anfragen sendet das Backend den Kopplungsschlüssel im Header `X-Portal-Key` und die Dienst-ID als `client_id` im Body (`application/x-www-form-urlencoded`). Prüfung und Codeaustausch erfolgen über HTTPS. Ein ungültiger Schlüssel oder gelöschter Dienst liefert HTTP 401 mit `invalid_client`. Ein ungültiger, abgelaufener oder bereits eingelöster Code liefert HTTP 400 mit `invalid_grant`.
 
-Der Dienstewähler verwendet `services_ticket` aus dem Codeaustausch ausschließlich serverseitig. `services_expires` gibt den Ablaufzeitpunkt als Unix-Zeit an. Die API prüft bei jedem Abruf die Freigabe und das aktive Portalkonto erneut.
+Der Dienstewähler verwendet `services_ticket` aus dem Codeaustausch ausschließlich serverseitig. `services_expires` gibt den Ablaufzeitpunkt als Unix-Zeit an. Die API prüft bei jedem Abruf die Freigabe, das aktive Portalkonto und die ursprüngliche Portalsitzung erneut. Tickets sind opake, serverseitig widerrufbare Berechtigungen; das Format bleibt unverändert. Portal-Logout widerruft die zugehörigen Tickets. Anwendungen prüfen ihre Sitzung über `services`, speichern erfolgreiche Antworten höchstens 60 Sekunden und beenden die lokale SSO-Sitzung bei Ablehnung. Sichtbare Seiten verwenden zusätzlich den gemeinsamen Hintergrundcheck; siehe [SAML-Abmeldung](saml.md#zentrale-saml-abmeldung).
 
 ## Anmeldung
 
@@ -40,7 +40,7 @@ Der Dienstewähler verwendet `services_ticket` aus dem Codeaustausch ausschließ
 4. Die Anwendung prüft den zurückgegebenen `state` gegen die eigene Sitzung und verbraucht den ausstehenden Login. Anschließend sendet ihr Backend `code` und den ursprünglichen `verifier` zusammen mit den Kopplungsdaten an den Exchange-Endpunkt.
 5. Die Anwendung prüft `iss` gegen die konfigurierte Portal-Adresse, löst `(iss, sub)` gegen ihre Kontozuordnung auf und eröffnet eine neue lokale Sitzung für das zugeordnete aktive Konto. Fehlende Zuordnungen führen zu einem Fehler. `sub` ist ein String und innerhalb einer Portalinstanz eine stabile Konto-ID.
 
-Freigaben werden bei Ausgabe und Einlösung des Codes geprüft. Das Ersetzen des Schlüssels und das Entfernen eines Dienstes machen seine offenen Codes ungültig. Bereits eröffnete lokale Sitzungen verwaltet die jeweilige Anwendung.
+Freigaben werden bei Ausgabe und Einlösung des Codes geprüft. Das Ersetzen des Schlüssels und das Entfernen eines Dienstes machen seine offenen Codes ungültig. Bereits eröffnete lokale SSO-Sitzungen müssen über ihr sitzungsgebundenes Ticket erneut geprüft werden.
 
 ## Personalisierung
 
@@ -82,7 +82,7 @@ Zusätzliche Dienste ohne SSO werden im `services`-Array nur ausgegeben, wenn da
 
 ## SAML-Ergänzung
 
-Der authentifizierte Connection-Endpunkt liefert zusätzlich `saml` mit `entity_id`, `sso_url`, `metadata_url`, `certificate`, `sp_entity_id` und `acs_url`, beziehungsweise `null`, wenn SAML auf dem Server nicht verfügbar ist. Die bisherigen Felder bleiben unverändert.
+Der authentifizierte Connection-Endpunkt liefert zusätzlich `saml` mit `entity_id`, `sso_url`, `slo_url`, `metadata_url`, `certificate`, `sp_entity_id` und `acs_url`, beziehungsweise `null`, wenn SAML auf dem Server nicht verfügbar ist. Die bisherigen Felder bleiben unverändert.
 
 `POST ?api=v1/saml-session` verwendet die bestehende Dienstauthentifizierung und nimmt `sub` und `code` entgegen. Der Code stammt aus dem SAML-Attribut `portal_api_code`, ist dienst-/kontogebunden, 60 Sekunden gültig und einmal verwendbar. Die Antwort entspricht dem bisherigen erfolgreichen Exchange mit `iss`, `sub`, `name`, `username`, `services_ticket` und `services_expires`. Bei ungültigem Code gilt HTTP 400 `invalid_grant`. Die gültige SAML-Antwort muss vor diesem Aufruf unabhängig geprüft sein. Siehe [SAML-Leitfaden](saml.md).
 

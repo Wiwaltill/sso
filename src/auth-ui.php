@@ -21,7 +21,7 @@ final class AuthUi
         echo '<a class="btn btn-primary" data-login-again href="'.$e($login).'">Erneut anmelden</a>';
         if($issuer!==null)echo '<a class="btn btn-outline-secondary" data-logout-everywhere href="'.$e(self::logoutUrl($issuer)).'">Überall abmelden</a>';
         echo '</div>';
-        if($issuer!==null)echo '<p class="small text-body-secondary mt-3 mb-0">„Überall abmelden“ beendet zusätzlich deine Anmeldung im Produktionsportal. Bereits offene Sitzungen anderer Dienste können bis zu ihrer eigenen Abmeldung oder ihrem Ablauf bestehen bleiben.</p>';
+        if($issuer!==null)echo '<p class="small text-body-secondary mt-3 mb-0">„Überall abmelden“ beendet zusätzlich deine Anmeldung im Produktionsportal. Die angebundenen Portal-Tools verlieren ihren Sitzungszugang. Externe Dienste werden über ihre eingerichtete SAML-Abmeldung einbezogen; fehlende Bestätigungen zeigt das Portal an.</p>';
         echo '</section>';
     }
 }

@@ -8,6 +8,7 @@
         <?php $samlIdpFields=[
             'saml-idp-entity'=>['IdP Entity-ID',ProductionPortal\httpsUrl($config['portal_url'])],
             'saml-idp-sso'=>['SSO-Adresse',ProductionPortal\withQuery($config['portal_url'],['saml'=>'sso'])],
+            'saml-idp-slo'=>['SAML-Abmeldeadresse (SLO)',ProductionPortal\withQuery($config['portal_url'],['saml'=>'slo'])],
             'saml-idp-certificate'=>['X.509-Zertifikat',(string)$db->query('SELECT certificate FROM portal_saml_key WHERE id=1')->fetchColumn()],
         ]; ?>
         <button class="btn btn-outline-secondary mb-3" type="button" data-open-dialog="saml-idp-dialog"><i class="bi bi-key-fill me-1" aria-hidden="true"></i>IdP-Verbindungsdaten anzeigen</button>
@@ -92,6 +93,8 @@
                             </label>
                         </details>
                         <details><summary class="text-body-secondary">SAML für externe Anwendungen · Metadaten importieren</summary>
+                            <?php $logoutService=$service?ProductionPortal\samlLogoutService($db,$clientId):null; ?>
+                            <p class="small text-body-secondary mt-2"><?= $logoutService&&$logoutService['endpoints']?'Zentrale SAML-Abmeldung eingerichtet.':'Zentrale SAML-Abmeldung noch nicht eingerichtet. Single Logout im Dienst aktivieren, seine Metadaten erneut importieren und speichern.' ?></p>
                             <div class="vstack gap-2 mt-2" data-metadata-import>
                                 <label class="form-label">Metadaten-Adresse<input class="form-control" type="url" name="metadata_url" maxlength="2048" placeholder="https://service.example.org/saml/metadata"></label>
                                 <label class="form-label">Oder Metadaten-XML einfügen<textarea class="form-control font-monospace" name="metadata_xml" rows="3" maxlength="1048576"></textarea></label>

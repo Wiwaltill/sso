@@ -114,6 +114,9 @@
                 const apply = () => {
                     const item = result.metadata[Number(select.value)];
                     form.querySelector('[data-saml-encryption-result]')?.replaceChildren();
+                    let logoutField=form.querySelector('input[name=saml_logout_metadata]');
+                    if(!logoutField){logoutField=document.createElement('input');logoutField.type='hidden';logoutField.name='saml_logout_metadata';form.append(logoutField);}
+                    logoutField.value=JSON.stringify({entity:item.entity,single_logout:item.single_logout||{},signing_certificates:item.signing_certificates||[]});
                     const previousEntity = form.elements.saml_entity_id.value;
                     form.elements.saml_entity_id.value = item.entity;
                     form.elements.callback.value = item.callback;
@@ -152,6 +155,10 @@
                         }
                         preview.append(choice);
                     }
+                    const logoutNote=document.createElement('p');logoutNote.className='small text-body-secondary mt-2';
+                    const endpoint=item.single_logout?.redirect||item.single_logout?.post;
+                    logoutNote.textContent=endpoint?`Zentrale SAML-Abmeldung: ${endpoint}. Wird mit dem Dienst gespeichert.`:'Diese Metadaten enthalten keinen SAML-Abmelde-Endpunkt. Die externe Sitzung kann damit nicht zentral beendet werden.';
+                    preview.append(logoutNote);
                     drafts.add(form);
                 };
                 select.addEventListener('change', apply); label.append(select); preview.replaceChildren(label); apply();

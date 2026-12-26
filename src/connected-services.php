@@ -10,6 +10,7 @@ require_once __DIR__.'/service-pairing.php';
 require_once __DIR__.'/service-roles.php';
 require_once __DIR__.'/saml-encryption.php';
 require_once __DIR__.'/saml-consent.php';
+require_once __DIR__.'/service-sessions.php';
 
 function initializeConnectedServices(PDO $db): void
 {
@@ -133,6 +134,7 @@ function saveConnectedService(PDO $db, array $input, bool $transaction=true): ?a
         }
         $db->prepare('UPDATE portal_clients SET saml_entity_id=?,api_enabled=? WHERE id=?')->execute([$entity,(int)$apiEnabled,$id]);
         if(!$apiEnabled){$db->prepare('DELETE FROM portal_client_keys WHERE client_id=?')->execute([$id]);$db->prepare('DELETE FROM portal_pair_codes WHERE client_id=?')->execute([$id]);$credentials=null;}
+        saveSamlLogoutMetadata($db,$id,$input);
         saveSamlEncryption($db,$id,$input);
         saveServiceRoleCatalog($db,$id,$input);
         if($initialUsers!==null)saveConnectedServiceAccess($db,array_replace($input,['client_id'=>$id,'users'=>array_map('strval',$initialUsers)]),false);
@@ -208,6 +210,7 @@ function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array
     if (!validToken($id)) {
         throw new InvalidArgumentException('Ungültige Dienst-ID.');
     }
+    initializeServiceSessions($db);initializeSamlLogout($db);
     $db->beginTransaction();
     $secret = token();
     $stmt = $remove
@@ -221,7 +224,9 @@ function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array
     $db->prepare('DELETE FROM portal_pair_codes WHERE client_id=?')->execute([$id]);
     $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
     $db->prepare('DELETE FROM portal_client_status WHERE client_id = ?')->execute([$id]);
+    foreach(['portal_service_codes','portal_service_tickets'] as $table)$db->prepare("DELETE FROM $table WHERE client_id=?")->execute([$id]);
     if ($remove) {
+        foreach(['portal_saml_participants','portal_saml_logout_services'] as $table)$db->prepare("DELETE FROM $table WHERE client_id=?")->execute([$id]);
         foreach(['portal_saml_confirmations','portal_client_encryption','portal_client_roles','portal_client_role_options','portal_client_role_settings'] as $table)$db->prepare("DELETE FROM $table WHERE client_id=?")->execute([$id]);
         $db->prepare('DELETE FROM portal_client_users WHERE client_id = ?')->execute([$id]);
     }
@@ -248,6 +253,7 @@ function issueConnectedGrant(PDO $db, array $request, int $userId): string
     if ($stmt->rowCount() !== 1) {
         throw new \DomainException('Für dieses Konto ist der Dienst nicht freigeschaltet oder die Verbindung wurde geändert.', 403);
     }
+    bindServiceCode($db,$code,$id,$userId);
     return $code;
 }
 

@@ -22,6 +22,7 @@ require dirname(__DIR__) . '/src/profile.php';
 require dirname(__DIR__) . '/src/team.php';
 require dirname(__DIR__) . '/src/connected-services.php';
 require dirname(__DIR__) . '/src/connected-api.php';
+require_once dirname(__DIR__).'/src/saml-logout-flow.php';
 ini_set('display_errors', '0');
 header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer');
@@ -57,6 +58,18 @@ register_shutdown_function(static function()use($file){
     if(!file_exists($file))return;
     try{$cfg=require $file;$db=portalDb(dirname(__DIR__));if($db->inTransaction())return;ProductionPortal\dispatchConnectedNotifications($db,httpsUrl($cfg['portal_url']));}catch(Throwable $e){}
 });
+
+if(($_GET['saml']??'')==='slo'&&($_SERVER['REQUEST_METHOD']??'')==='POST'){
+    $cfg=require $file;$issuer=ProductionPortal\httpsUrl($cfg['portal_url']);$parts=parse_url($issuer);
+    $origin='https://'.strtolower($parts['host']).(isset($parts['port'])?':'.$parts['port']:'');
+    $sameOrigin=($_SERVER['HTTP_ORIGIN']??'')===$origin||($_SERVER['HTTP_SEC_FETCH_SITE']??'')==='same-origin';
+    if(($_POST['portal_slo_bridge']??'')==='1'&&!$sameOrigin){http_response_code(403);exit('Die Abmeldung benötigt einen Aufruf innerhalb des Portals.');}
+    if(($_POST['portal_slo_bridge']??'')!=='1'){
+        $field=isset($_POST['SAMLRequest'])?'SAMLRequest':'SAMLResponse';$value=$_POST[$field]??null;$relay=$_POST['RelayState']??'';
+        if(!is_string($value)||strlen($value)>100000||!is_string($relay)||strlen($relay)>2048){http_response_code(400);exit('Ungültige SAML-Abmeldung.');}
+        ProductionPortal\samlLogoutPostPage(ProductionPortal\withQuery($issuer,['saml'=>'slo']),$field,$value,$relay,true);
+    }
+}
 
 session_name('production_portal');
 session_start([
@@ -168,6 +181,7 @@ try {
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
     $serviceIcons = $settings['service_icons'];
+    if(in_array($_GET['saml']??'', ['slo','logout'],true))ProductionPortal\handleSamlLogout($db,httpsUrl($config['portal_url']),$user,$design,$hasLogo,$styleNonce);
     if(($_GET['pair']??'')==='start'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')throw new DomainException('Die Einrichtungsanfrage benötigt GET.',405);
         $pending=ProductionPortal\pairingRequest($_GET);$handle=token();unset($_SESSION['request'],$_SESSION['signed_out']);
@@ -237,11 +251,11 @@ try {
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
-    if ($async && !$user && !in_array($_POST['action'] ?? '', ['login', 'logout', 'mfa_verify','passkey_options','passkey_verify','mfa_cancel'], true)) {
+    if ($async && !$user && !in_array($_POST['action'] ?? '', ['login', 'logout', 'mfa_verify','passkey_options','passkey_verify','passkey_login_options','passkey_login_verify','mfa_cancel'], true)) {
         asyncReply(401, ['message'=>'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an. Deine Eingaben bleiben bis dahin in dieser Seite erhalten.']);
     }
     if ($page !== 'updates' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
-        && ($user || in_array($_POST['action'] ?? '', ['login', 'logout', 'mfa_verify','passkey_options','passkey_verify','mfa_cancel'], true))) {
+        && ($user || in_array($_POST['action'] ?? '', ['login', 'logout', 'mfa_verify','passkey_options','passkey_verify','passkey_login_options','passkey_login_verify','mfa_cancel'], true))) {
         $csrf = $_POST['csrf'] ?? null;
         if (!validToken($csrf) || !hash_equals($_SESSION['csrf'], $csrf)) {
             throw new DomainException('Bitte lade das Portal neu und versuche es erneut.', 403);
@@ -252,10 +266,12 @@ try {
             && (isset($_POST['role_catalog_present'])||isset($_POST['role_assignments_present'])||isset($_POST['tool_roles_present'])||isset($_POST['saml_encryption_present']))
             && ($_POST['role_form_complete']??'')!=='1')throw new InvalidArgumentException('Das Formular wurde nicht vollständig übertragen. Es wurde nichts gespeichert. Bitte die PHP-Eingabegrenzen prüfen.');
         if ($action === 'logout') {
+            $flow=$user&&isset($_SESSION['portal_session'])?ProductionPortal\beginSamlLogout($db,(int)$user['id'],$_SESSION['portal_session']):null;
             if($user && isset($_SESSION['portal_session']))ProductionPortal\revokePortalSessions($db,(int)$user['id'],$_SESSION['portal_session']);
             forgetRememberedLogin($db);
-            $_SESSION = ['signed_out'=>true];
-            $destination='index.php?page=logout';
+            $_SESSION = ['signed_out'=>true,'csrf'=>token()];
+            if($flow&&($flow['queue']||$flow['results']))$_SESSION['saml_logout']=$flow;
+            $destination=isset($_SESSION['saml_logout'])?withQuery(httpsUrl($config['portal_url']),['saml'=>'logout']):'index.php?page=logout';
             session_regenerate_id(true);
         } elseif ($action === 'login') {
             $window = intdiv(time(), 900);
@@ -268,6 +284,7 @@ try {
             if ($attempts > 20) {
                 throw new DomainException('Zu viele Anmeldeversuche. Bitte warte bis zum nächsten Viertelstundenwechsel.', 429);
             }
+            unset($_SESSION['passkey_login']);
             $name = $_POST['username'] ?? null;
             $password = $_POST['password'] ?? null;
             $account = ProductionPortal\loginAccount($db, $name);
@@ -283,6 +300,8 @@ try {
                 $_SESSION['mfa_pending']=['id'=>(int)$account['id'],'credential'=>hash('sha256',$account['password']),'expires'=>time()+300,'remember'=>($_POST['remember']??'')==='1','return_to'=>$destination];
                 $_SESSION['csrf']=token();$destination='index.php?mfa=1';
             }else ProductionPortal\finishPortalLogin($db,$account,($_POST['remember']??'')==='1');
+        } elseif(in_array($action,['passkey_login_options','passkey_login_verify'],true)){
+            require dirname(__DIR__).'/src/passkey-login-actions.php';
         } elseif (str_starts_with((string)$action,'mfa_') || str_starts_with((string)$action,'passkey_')) {
             try { require dirname(__DIR__).'/src/mfa-actions.php'; }
             catch(ReportUri\Passkeys\WebAuthnException $exception){throw new DomainException('Der Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.',403);}
@@ -504,7 +523,7 @@ try {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);
             unset($_SESSION['notice'], $_SESSION['notice_warning']);
-            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout','pair_approve','mfa_verify','passkey_verify','mfa_cancel'], true)||($action==='session_revoke'&&$destination==='index.php?page=logout')]);
+            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout','pair_approve','mfa_verify','passkey_verify','passkey_login_verify','mfa_cancel'], true)||($action==='session_revoke'&&$destination==='index.php?page=logout')]);
         }
         header('Location: ' . $destination, true, 303);
         exit;
@@ -595,12 +614,12 @@ if ($page==='logout' || (!$user && !empty($_SESSION['signed_out'])) || ($_POST['
     require_once dirname(__DIR__).'/src/saml-view.php';
     if($error!==null)ProductionPortal\samlFailure($error,http_response_code() ?: 500,$design,$hasLogo);
     header('Content-Type: text/html; charset=utf-8');
-    echo ProductionPortal\portalLogoutPage($user!==null,$styleNonce,$design,$hasLogo,$_SESSION['csrf']);
+    echo ProductionPortal\portalLogoutPage($user!==null,$styleNonce,$design,$hasLogo,$_SESSION['csrf'],['results'=>$_SESSION['logout_results']??[]]);
     exit;
 }
 
 if ($error !== null && ($_POST['action'] ?? '') !== 'login'
-    && (($_GET['saml'] ?? '') === 'sso' || isset($_GET['saml_login']) || isset($_GET['launch']) || ($_POST['action'] ?? '') === 'saml_consent')) {
+    && (in_array($_GET['saml'] ?? '', ['sso','slo','logout'], true) || isset($_GET['saml_login']) || isset($_GET['launch']) || ($_POST['action'] ?? '') === 'saml_consent')) {
     require_once dirname(__DIR__).'/src/saml-view.php';
     ProductionPortal\samlFailure($error,http_response_code() ?: 500,$design,$hasLogo,$serviceFailureExpired);
 }
@@ -673,7 +692,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <script src="toast.js?v=<?= (int) filemtime(__DIR__ . '/toast.js') ?>" defer></script>
 <script src="async-forms.js?v=<?= (int) filemtime(__DIR__ . '/async-forms.js') ?>" defer></script>
 <script src="theme.js?v=<?= (int) filemtime(__DIR__ . '/theme.js') ?>"></script>
-<?php if($showProfile): ?><script src="assets/qr/qrcode.js?v=<?= (int)filemtime(__DIR__.'/assets/qr/qrcode.js') ?>" defer></script><script src="totp-qr.js?v=<?= (int)filemtime(__DIR__.'/totp-qr.js') ?>" defer></script><?php endif ?>
+<?php if($showProfile): ?><script src="security-profile.js?v=<?= (int)filemtime(__DIR__.'/security-profile.js') ?>" defer></script><script src="assets/qr/qrcode.js?v=<?= (int)filemtime(__DIR__.'/assets/qr/qrcode.js') ?>" defer></script><script src="totp-qr.js?v=<?= (int)filemtime(__DIR__.'/totp-qr.js') ?>" defer></script><?php endif ?>
 <?php if ($showProfile || $showTeam || $showSystem): ?><script src="account-ui.js?v=<?= (int) filemtime(__DIR__ . '/account-ui.js') ?>" defer></script><?php endif ?>
 <?php if ($user): ?><script src="service-order.js?v=<?= (int) filemtime(__DIR__ . '/service-order.js') ?>" defer></script><script src="navigation.js?v=<?= (int) filemtime(__DIR__ . '/navigation.js') ?>" defer></script><script src="services-menu.js?v=<?= (int) filemtime(__DIR__ . '/services-menu.js') ?>" defer></script><?php endif ?>
 <link rel="stylesheet" href="assets/bootstrap/bootstrap.min.css">

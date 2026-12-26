@@ -89,6 +89,8 @@ function authenticatedPairingClient(PDO $db,string $id,string $key): ?array
     $s->execute([$id,$hash,$client['secret_hash']]);return $s->fetchColumn()?$client:null;
 }
 
+require_once __DIR__.'/saml-logout.php';
+
 function parseServiceMetadata(string $xml): array
 {
     if(strlen($xml)>1024*1024||preg_match('/<!DOCTYPE|<!ENTITY/i',$xml))throw new \InvalidArgumentException('Metadaten mit DTD oder externen Entitäten sind nicht erlaubt.');
@@ -117,7 +119,7 @@ function parseServiceMetadata(string $xml): array
                 if(count($certificates)>10)throw new \InvalidArgumentException('Die Metadaten enthalten zu viele Verschlüsselungszertifikate.');
             }
             $signingCertificates=[];
-            foreach($xp->query('./md:SPSSODescriptor/md:KeyDescriptor[@use="signing"]/ds:KeyInfo/ds:X509Data/ds:X509Certificate',$entity) as $certNode){
+            foreach($xp->query('./md:SPSSODescriptor/md:KeyDescriptor[not(@use) or @use="signing"]/ds:KeyInfo/ds:X509Data/ds:X509Certificate',$entity) as $certNode){
                 $raw=preg_replace('/\s+/','',$certNode->textContent);
                 try{$pem=spEncryptionCertificate("-----BEGIN CERTIFICATE-----\n".chunk_split($raw,64,"\n")."-----END CERTIFICATE-----\n",false);}
                 catch(\InvalidArgumentException){continue;}
@@ -127,9 +129,16 @@ function parseServiceMetadata(string $xml): array
             }
             $signingCertificates=array_values($signingCertificates);usort($signingCertificates,static fn(array $a,array $b):int=>(int)$b['valid_now']<=>(int)$a['valid_now']);
             $certificates=array_values($certificates);usort($certificates,static fn(array $a,array $b):int=>(int)$b['valid_now']<=>(int)$a['valid_now']);
+            $logout=[];
+            foreach($xp->query('./md:SPSSODescriptor/md:SingleLogoutService',$entity) as $endpoint){
+                $binding=['urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect'=>'redirect','urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST'=>'post'][$endpoint->getAttribute('Binding')]??null;
+                if($binding===null)continue;
+                $logout[$binding]=httpsUrl($endpoint->getAttribute('Location'));
+                if($endpoint->hasAttribute('ResponseLocation'))$logout[$binding.'_response']=httpsUrl($endpoint->getAttribute('ResponseLocation'));
+            }
             foreach($xp->query('./md:SPSSODescriptor/md:AssertionConsumerService[@Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"]',$entity) as $acs){
                 try{$url=httpsUrl($acs->getAttribute('Location'));}catch(\RuntimeException){continue;}
-                $services[]=['entity'=>$id,'callback'=>$url,'encryption_certificates'=>array_values($certificates),'signing_certificates'=>$signingCertificates];
+                $services[]=['entity'=>$id,'callback'=>$url,'encryption_certificates'=>array_values($certificates),'signing_certificates'=>$signingCertificates,'single_logout'=>$logout];
             }
         }
         if(!$services||count($services)>30)throw new \InvalidArgumentException('Keine eindeutige Auswahl unterstützter SAML-Dienste mit HTTPS-ACS (HTTP-POST) gefunden.');

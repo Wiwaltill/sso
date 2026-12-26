@@ -63,7 +63,7 @@ function samlConfiguration(PDO $db, string $issuer, string $entity, string $call
     if (!samlAvailable()) return null;
     $key = samlCredentials($db);
     return ['entity_id'=>$issuer, 'sso_url'=>withQuery($issuer, ['saml'=>'sso']),
-        'metadata_url'=>withQuery($issuer, ['saml'=>'metadata']), 'certificate'=>$key['certificate'],
+        'metadata_url'=>withQuery($issuer, ['saml'=>'metadata']), 'slo_url'=>withQuery($issuer,['saml'=>'slo']), 'certificate'=>$key['certificate'],
         'sp_entity_id'=>$entity, 'acs_url'=>$callback];
 }
 
@@ -155,7 +155,7 @@ function samlResponse(PDO $db, string $issuer, array $request, int $userId, ?arr
     $assertion->setNotBefore($now-30); $assertion->setNotOnOrAfter($now+120);
     $assertion->setValidAudiences([$request['entity']]);
     $assertion->setAuthnInstant($now); $assertion->setSessionNotOnOrAfter($now+1800);
-    $assertion->setSessionIndex('_'.bin2hex(random_bytes(24)));
+    $sessionIndex='_'.bin2hex(random_bytes(24));$assertion->setSessionIndex($sessionIndex);
     $assertion->setAuthnContextClassRef('urn:oasis:names:tc:SAML:2.0:ac:classes:PasswordProtectedTransport');
     $data=new \SAML2\XML\saml\SubjectConfirmationData();
     $data->setRecipient($request['acs']); $data->setInResponseTo($request['id']); $data->setNotOnOrAfter($now+120);
@@ -183,6 +183,8 @@ function samlResponse(PDO $db, string $issuer, array $request, int $userId, ?arr
         $db->prepare('DELETE FROM portal_saml_codes WHERE expires<?')->execute([$now]);
         $db->prepare('INSERT INTO portal_saml_requests VALUES (?,?)')->execute([$request['id'],$now+1200]);
         $db->prepare('INSERT INTO portal_saml_codes VALUES (?,?,?,?,?)')->execute([hash('sha256',$code),$request['client'],$request['key_hash'],$userId,$now+60]);
+        bindServiceCode($db,$code,$request['client'],$userId);
+        registerSamlParticipant($db,$request['client'],$userId,$sessionIndex);
         $db->commit();
     } catch (\Throwable $e) { if($db->inTransaction())$db->rollBack(); throw new DomainException('Die SAML-Anfrage wurde bereits verwendet.',400); }
     return $xml;
@@ -214,5 +216,5 @@ function samlMetadata(PDO $db, string $issuer): string
     $cert=samlCredentials($db)['certificate'];
     $cert=preg_replace('/-----[^-]+-----|\s/', '', $cert);
     $e=static fn(string $s):string=>htmlspecialchars($s,ENT_QUOTES|ENT_XML1,'UTF-8');
-    return '<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="'.$e($issuer).'"><md:IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol" WantAuthnRequestsSigned="false"><md:KeyDescriptor use="signing"><ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:X509Data><ds:X509Certificate>'.$cert.'</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor><md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat><md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="'.$e(withQuery($issuer,['saml'=>'sso'])).'"/></md:IDPSSODescriptor></md:EntityDescriptor>';
+    return '<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="'.$e($issuer).'"><md:IDPSSODescriptor protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol" WantAuthnRequestsSigned="false"><md:KeyDescriptor use="signing"><ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:X509Data><ds:X509Certificate>'.$cert.'</ds:X509Certificate></ds:X509Data></ds:KeyInfo></md:KeyDescriptor><md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat><md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="'.$e(withQuery($issuer,['saml'=>'slo'])).'"/><md:SingleLogoutService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="'.$e(withQuery($issuer,['saml'=>'slo'])).'"/><md:SingleSignOnService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-Redirect" Location="'.$e(withQuery($issuer,['saml'=>'sso'])).'"/></md:IDPSSODescriptor></md:EntityDescriptor>';
 }
