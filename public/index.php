@@ -652,6 +652,7 @@ if ($user && isset($_GET['launch']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'G
         exit;
     }
 }
+$title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
 $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
 ?>
 <!doctype html>
