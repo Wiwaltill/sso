@@ -78,6 +78,16 @@ Authentifizierungs-Regressionsprüfungen: `php tests/auth.php` (PHP 8.2+ mit PDO
 
 Alle Oberflächensymbole stammen aus lokal ausgelieferten Bootstrap Icons (1.11.3). Bestehende Dienstsymbol-Kennungen bleiben erhalten und werden auf passende Bootstrap-Glyphen abgebildet.
 
+## Zusätzliche Anmeldung und Geräte
+
+Unter **Profil → Zwei-Faktor-Anmeldung** lassen sich eine Authenticator-App (TOTP) und bis zu zehn Passkeys beziehungsweise Sicherheitsschlüssel einrichten. Die Einrichtung wird mit dem aktuellen Passwort bestätigt. Für TOTP den angezeigten Schlüssel in der Authenticator-App hinterlegen und den ersten sechsstelligen Code bestätigen. Passkeys benötigen HTTPS, JavaScript und einen unterstützten Browser mit Gerätebestätigung.
+
+Nach dem Passwort folgt die zusätzliche Prüfung, bevor Dienste geöffnet oder Anmeldecodes ausgegeben werden. Einmalige Wiederherstellungscodes werden bei der Einrichtung angezeigt und müssen außerhalb des Portals sicher aufbewahrt werden. Neue Codes ersetzen die bisherigen. Eine Passwortzurücksetzung entfernt die zweite Prüfung nicht. Bei Änderungen der Faktoren werden andere Portalsitzungen und dauerhafte Anmeldungen widerrufen.
+
+Die Übersicht zeigt das eigene Profil, kompakte Dienstkacheln und **aktive Portalsitzungen** mit Gerät, Browser, Betriebssystem und Anmeldezeit. Eine einzelne Sitzung oder alle anderen Sitzungen lassen sich abmelden; ihre dauerhaften Anmeldungen werden ebenfalls widerrufen. Bereits offene Sitzungen angebundener Dienste bleiben bis zu ihrer eigenen Abmeldung oder ihrem Ablauf möglich. Die aktuelle Sitzung ist ausdrücklich gekennzeichnet.
+
+Die zusätzliche Prüfung ist für bestehende Konten zunächst ausgeschaltet. Bestehende Konten, Freigaben, Identitäten und Kopplungen bleiben erhalten. Die Tabellen werden automatisch angelegt; eine SSO-Neukopplung ist nicht erforderlich.
+
 ## E-Mail, Einladungen und Passwort vergessen
 
 1. Unter **Profil** die eigene E-Mail-Adresse hinterlegen. Zum Ändern der Adresse ist das aktuelle Passwort erforderlich. Bestehende Konten behalten ihre IDs, Passwörter und Freigaben; fehlende E-Mail-Adressen verhindern die bisherige Anmeldung nicht.

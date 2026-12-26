@@ -1,5 +1,5 @@
 <?php declare(strict_types=1); ?>
-<div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
+<div class="suite-profile"><div class="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
     <h1 class="h3 mb-0">Mein Profil</h1>
     <button class="btn btn-outline-primary" type="button" data-open-dialog="password-dialog">
         <i class="bi bi-key-fill service-icon" aria-hidden="true"></i>
@@ -71,3 +71,7 @@
         <button class="btn btn-primary align-self-end"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Passwort speichern</button>
     </form>
 </dialog>
+
+<?php require __DIR__.'/mfa-profile-view.php'; ?>
+
+</div>

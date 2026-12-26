@@ -43,6 +43,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          php portal/tests/auth.php
+          php portal/tests/security-account.php
           php portal/tests/auth-ui.php
           php portal/tests/email.php
           php portal/tests/password-request.php
@@ -106,3 +108,6 @@ jobs:
 
       - name: First-login data confirmation and remembered field sets
         run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/saml-consent-browser.cjs
+
+      - name: Second-factor enrollment, passkeys, recovery and session revocation
+        run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/account-security-browser.cjs

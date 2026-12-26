@@ -14,6 +14,8 @@ require_once dirname(__DIR__) . '/src/portal-updater/maintenance.php';
 PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', (in_array($_GET['page']??'', ['updates','logout'],true) || in_array($_POST['action']??'', ['login','logout'],true)), 'index.php?page=updates');
 require dirname(__DIR__) . '/src/local.php';
 require dirname(__DIR__) . '/src/auth.php';
+require dirname(__DIR__) . '/src/sessions.php';
+require dirname(__DIR__) . '/src/mfa.php';
 require dirname(__DIR__) . '/src/email.php';
 require dirname(__DIR__) . '/src/settings.php';
 require dirname(__DIR__) . '/src/profile.php';
@@ -133,12 +135,15 @@ try {
     }
     $db = portalDb(dirname(__DIR__));
     initializeRememberedLogins($db);
+    ProductionPortal\initializeSessions($db);
+    ProductionPortal\initializeMfa($db);
     ProductionPortal\initializeTeam($db);
     initializeEmail($db);
     initializeProfiles($db);
     if (($_SESSION['expires'] ?? 0) > time()) {
         $user = portalUser($db, $_SESSION['user_id']);
-        if (!$user || !hash_equals($_SESSION['credential'] ?? '', hash('sha256', $user['password']))) {
+        if (!$user || !hash_equals($_SESSION['credential'] ?? '', hash('sha256', $user['password']))
+            || !ProductionPortal\validPortalSession($db,$user)) {
             unset($_SESSION['user_id'], $_SESSION['expires'], $_SESSION['credential']);
             $user = null;
         }
@@ -148,6 +153,7 @@ try {
         $_SESSION['user_id'] = (int) $user['id'];
         $_SESSION['expires'] = time() + 1800;
         $_SESSION['credential'] = hash('sha256', $user['password']);
+        ProductionPortal\restorePortalSession($db,$user);
     }
     if ($user) {
         $user['email'] = accountEmail($db, (int) $user['id']);
@@ -231,11 +237,11 @@ try {
             ORDER BY active DESC, COALESCE(NULLIF(TRIM(first_name || ' ' || last_name), ''), username) COLLATE NOCASE")
             ->fetchAll(PDO::FETCH_ASSOC);
     }
-    if ($async && !$user && !in_array($_POST['action'] ?? '', ['login', 'logout'], true)) {
+    if ($async && !$user && !in_array($_POST['action'] ?? '', ['login', 'logout', 'mfa_verify','passkey_options','passkey_verify','mfa_cancel'], true)) {
         asyncReply(401, ['message'=>'Deine Sitzung ist abgelaufen. Bitte melde dich erneut an. Deine Eingaben bleiben bis dahin in dieser Seite erhalten.']);
     }
     if ($page !== 'updates' && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
-        && ($user || in_array($_POST['action'] ?? '', ['login', 'logout'], true))) {
+        && ($user || in_array($_POST['action'] ?? '', ['login', 'logout', 'mfa_verify','passkey_options','passkey_verify','mfa_cancel'], true))) {
         $csrf = $_POST['csrf'] ?? null;
         if (!validToken($csrf) || !hash_equals($_SESSION['csrf'], $csrf)) {
             throw new DomainException('Bitte lade das Portal neu und versuche es erneut.', 403);
@@ -246,6 +252,7 @@ try {
             && (isset($_POST['role_catalog_present'])||isset($_POST['role_assignments_present'])||isset($_POST['tool_roles_present'])||isset($_POST['saml_encryption_present']))
             && ($_POST['role_form_complete']??'')!=='1')throw new InvalidArgumentException('Das Formular wurde nicht vollständig übertragen. Es wurde nichts gespeichert. Bitte die PHP-Eingabegrenzen prüfen.');
         if ($action === 'logout') {
+            if($user && isset($_SESSION['portal_session']))ProductionPortal\revokePortalSessions($db,(int)$user['id'],$_SESSION['portal_session']);
             forgetRememberedLogin($db);
             $_SESSION = ['signed_out'=>true];
             $destination='index.php?page=logout';
@@ -269,17 +276,24 @@ try {
                 || !password_verify($password, $hash) || !$account) {
                 throw new DomainException('Benutzername, E-Mail-Adresse oder Passwort ist ungültig.', 401);
             }
-            session_regenerate_id(true);
-            $_SESSION['user_id'] = (int) $account['id'];
-            $_SESSION['expires'] = time() + 1800;
-            $_SESSION['credential'] = hash('sha256', $account['password']);
-            $_SESSION['csrf'] = token();
-            if (($_POST['remember'] ?? '') === '1') {
-                rememberLogin($db, $account);
-            } else {
-                forgetRememberedLogin($db);
-            }
             $destination = loginReturnTarget($_POST['return_to'] ?? null);
+            if(ProductionPortal\mfaEnabled($db,(int)$account['id'])){
+                session_regenerate_id(true);
+                unset($_SESSION['user_id'],$_SESSION['expires'],$_SESSION['credential'],$_SESSION['portal_session']);
+                $_SESSION['mfa_pending']=['id'=>(int)$account['id'],'credential'=>hash('sha256',$account['password']),'expires'=>time()+300,'remember'=>($_POST['remember']??'')==='1','return_to'=>$destination];
+                $_SESSION['csrf']=token();$destination='index.php?mfa=1';
+            }else ProductionPortal\finishPortalLogin($db,$account,($_POST['remember']??'')==='1');
+        } elseif (str_starts_with((string)$action,'mfa_') || str_starts_with((string)$action,'passkey_')) {
+            try { require dirname(__DIR__).'/src/mfa-actions.php'; }
+            catch(ReportUri\Passkeys\WebAuthnException $exception){throw new DomainException('Der Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.',403);}
+        } elseif ($action === 'session_revoke' && $user) {
+            $id=$_POST['session_id']??'';
+            ProductionPortal\revokePortalSessions($db,(int)$user['id'],is_string($id)?$id:'',($_POST['others']??'')==='1');
+            $_SESSION['notice']='Sitzung abgemeldet.';
+            $destination='index.php';
+            if($id===($_SESSION['portal_session']??'') && ($_POST['others']??'')!=='1'){
+                forgetRememberedLogin($db);$_SESSION=['signed_out'=>true];session_regenerate_id(true);$destination='index.php?page=logout';
+            }
         } elseif ($action === 'saml_consent' && $user) {
             $handle=$_POST['saml_handle']??null;
             $pending=validToken($handle)?($_SESSION['saml_requests'][$handle]??null):null;
@@ -310,6 +324,7 @@ try {
             forgetRememberedLogin($db);
             session_regenerate_id(true);
             $_SESSION['credential'] = hash('sha256', $hash);
+            $db->prepare('UPDATE portal_sessions SET credential=? WHERE id=?')->execute([$_SESSION['credential'],$_SESSION['portal_session']]);
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
@@ -452,6 +467,7 @@ try {
             }
             if (isset($_POST['id']) && !$active) {
                 $db->prepare('DELETE FROM portal_remembered_logins WHERE user_id = ?')->execute([$id]);
+                $db->prepare('DELETE FROM portal_sessions WHERE user_id = ?')->execute([$id]);
                 $db->prepare('DELETE FROM portal_password_links WHERE user_id = ?')->execute([$id]);
             }
             $profileId = isset($_POST['id']) ? $id : (int) $db->lastInsertId();
@@ -477,7 +493,7 @@ try {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);
             unset($_SESSION['notice'], $_SESSION['notice_warning']);
-            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout','pair_approve'], true)]);
+            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout','pair_approve','mfa_verify','passkey_verify','mfa_cancel'], true)||($action==='session_revoke'&&$destination==='index.php?page=logout')]);
         }
         header('Location: ' . $destination, true, 303);
         exit;
@@ -559,6 +575,11 @@ try {
     error_log('Production Portal: ' . get_class($exception));
 }
 if ($async && $error !== null) asyncReply(http_response_code() ?: 500, ['message'=>$error]);
+if(!$user && isset($_SESSION['mfa_pending'])){
+    $pending=$_SESSION['mfa_pending'];
+    if(($pending['expires']??0)<=time()){unset($_SESSION['mfa_pending']);$error='Die zusätzliche Prüfung ist abgelaufen. Bitte melde dich erneut an.';}
+    else{require dirname(__DIR__).'/src/mfa-login-view.php';exit;}
+}
 if ($page==='logout' || (!$user && !empty($_SESSION['signed_out'])) || ($_POST['action'] ?? '')==='logout') {
     require_once dirname(__DIR__).'/src/saml-view.php';
     if($error!==null)ProductionPortal\samlFailure($error,http_response_code() ?: 500,$design,$hasLogo);
@@ -661,9 +682,8 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <body>
 <nav class="navbar navbar-expand-xl navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
     <div class="container portal-header-container">
-        <a class="navbar-brand d-flex align-items-center gap-2 me-0" href="index.php">
-            <?php if ($hasLogo): ?><img class="portal-logo" src="brand-logo.php" alt=""><?php endif ?>
-            <span class="text-truncate"><?= e($title) ?></span>
+        <a class="navbar-brand suite-brand d-flex align-items-center gap-2 me-0" href="index.php">
+<?php require_once dirname(__DIR__).'/src/portal-updater/brand.php'; PortalSuiteUi\brand($design['company_name'],$hasLogo?'brand-logo.php':'','Produktionsportal','assets/portal-tab.png'); ?>
         </a>
         <?php if ($user): ?>
             <button class="navbar-toggler" type="button" data-portal-navigation-toggle aria-controls="portal-navigation" aria-expanded="false" aria-label="Navigation öffnen"><i class="bi bi-list" aria-hidden="true"></i></button>
@@ -749,8 +769,8 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
     <?php elseif ($showProfile): ?>
         <?php require dirname(__DIR__) . '/src/profile-view.php'; ?>
     <?php else: ?>
-        <h1 class="h3">Deine Anwendungen</h1>
-        <p class="portal-account mb-4">Hallo <?= e(profileName($user)) ?>!</p>
+        <?php require dirname(__DIR__).'/src/dashboard-profile.php'; ?>
+        <h1 class="h4">Deine Anwendungen</h1>
         <?php if (!$cards && !$error): ?><div class="alert alert-info">Für dein Konto sind noch keine Anwendungen verfügbar.</div><?php endif ?>
         <?php if ($unassignedClients): ?>
             <aside class="alert alert-info">
@@ -762,7 +782,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
                 </ul>
             </aside>
         <?php endif ?>
-        <div class="row row-cols-1 row-cols-lg-2 row-cols-xl-3 mb-3 g-4">
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 row-cols-xxl-5 mb-3 g-3">
             <?php foreach ($cards as $card): ?>
                 <div class="col">
                     <a class="card portal-service h-100" href="<?= e(withQuery('index.php', ['launch'=>$card['order_key']])) ?>" target="_blank" rel="noopener noreferrer">
@@ -781,6 +801,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
                 </div>
             <?php endforeach ?>
         </div>
+        <?php require dirname(__DIR__).'/src/sessions-view.php'; ?>
     <?php endif ?>
 </main>
 <?php require dirname(__DIR__) . '/src/footer.php'; ?>

@@ -8,6 +8,8 @@ PortalSuiteUpdater\maintenance(dirname(__DIR__).'/.portal-updater', false, 'inde
 use function ProductionPortal\{portalDb, portalUser};
 
 require dirname(__DIR__) . '/src/local.php';
+require dirname(__DIR__) . '/src/auth.php';
+require dirname(__DIR__) . '/src/sessions.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -29,7 +31,8 @@ try {
         $db = portalDb($root);
         $viewer = portalUser($db, (int) $_SESSION['user_id']);
         if ($viewer && ($id === (int) $viewer['id'] || !empty($viewer['admin']))
-            && hash_equals($_SESSION['credential'] ?? '', hash('sha256', $viewer['password']))) {
+            && hash_equals($_SESSION['credential'] ?? '', hash('sha256', $viewer['password']))
+            && ProductionPortal\validPortalSession($db,$viewer,false)) {
             $stmt = $db->prepare('SELECT avatar, avatar_type FROM portal_profiles WHERE user_id = ?');
             $stmt->execute([$id]);
             $avatar = $stmt->fetch(PDO::FETCH_ASSOC);

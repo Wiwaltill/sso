@@ -3,10 +3,10 @@
     <h1 class="h3 mb-0">Team</h1>
     <button class="btn btn-primary" type="button" data-open-dialog="team-dialog"><i class="bi bi-plus-lg service-icon me-1" aria-hidden="true"></i>Konto</button>
 </div>
-<div class="vstack gap-2">
+<section class="card card-body suite-team"><h2 class="h5">Konten</h2><div class="vstack gap-0">
     <?php foreach ($accounts as $account): ?>
-        <article class="card">
-            <div class="card-body d-flex justify-content-between align-items-center gap-3 flex-wrap">
+        <article class="suite-account-row border-top">
+            <div class="py-2 d-flex justify-content-between align-items-center gap-3 flex-wrap">
                 <div class="d-flex align-items-center gap-3">
                     <?php profileAvatar($account); ?>
                     <div class="text-break">
@@ -46,7 +46,7 @@
             </div>
         </article>
     <?php endforeach ?>
-</div>
+</div></section>
 <?php if ($accessServices): ?>
 <section id="service-access" class="card shadow-sm mt-4 settings-anchor">
     <div class="card-body">

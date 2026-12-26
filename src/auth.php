@@ -56,6 +56,7 @@ function rememberLogin(PDO $db, array $account): void
     $expires = time() + REMEMBER_SECONDS;
     $db->prepare('INSERT INTO portal_remembered_logins VALUES (?, ?, ?, ?)')
         ->execute([hash('sha256', $value), $account['id'], hash('sha256', $account['password']), $expires]);
+    $_SESSION['remember_hash'] = hash('sha256', $value);
     rememberCookie($value, $expires);
 }
 

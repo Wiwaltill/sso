@@ -9,7 +9,7 @@
         if (['checkbox','radio'].includes(input.type)) return input.checked !== input.defaultChecked;
         return 'defaultValue' in input && input.value !== input.defaultValue;
     });
-    const structural = new Set(['account_delete','account','client_access','link_access','client_save','client_rotate','client_delete','saml_rotate','service_order','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
+    const structural = new Set(['mfa_setup','mfa_activate','mfa_disable','mfa_recovery','passkey_delete','session_revoke','account_delete','account','client_access','link_access','client_save','client_rotate','client_delete','saml_rotate','service_order','service','service_delete','sso_service','sso_remove','profile','remove_avatar','design']);
     const key = form => JSON.stringify([
         form.getAttribute('action'), form.id,
         ...[...form.querySelectorAll('input[type="hidden"]')].filter(el => ['id','client_id','service_id','action','app'].includes(el.name) && !(el.name === 'id' && form.querySelector('input[name="action"]')?.value === 'account')).map(el => [el.name,el.value]),
@@ -23,7 +23,7 @@
         if (!response.ok) throw Error('Gespeichert. Die Ansicht konnte nicht aktualisiert werden. Bitte später neu laden.');
         const fresh = new DOMParser().parseFromString(await response.text(), 'text/html');
         const next = fresh.querySelector('main');
-        if (!next || fresh.querySelector('input[autocomplete="current-password"][name="password"]')) throw Error('Gespeichert. Bitte neu anmelden, um die Ansicht zu aktualisieren.');
+        if (!next || fresh.querySelector('form[data-portal-login], input[name=action][value=mfa_verify]')) throw Error('Gespeichert. Bitte neu anmelden, um die Ansicht zu aktualisieren.');
         // Move untouched form nodes, retaining inputs, file selections and event listeners.
         const active=document.activeElement;
         const openDialogs = [...document.querySelectorAll('dialog[open]')].filter(el => !el.contains(submitted) || el.id === 'saml-idp-dialog').map(el => el.id);

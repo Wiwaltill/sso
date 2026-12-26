@@ -76,7 +76,7 @@ Die visuelle Referenz ist CrewDispo, insbesondere Header, Darstellung und Corpor
 
 Lokale Firmenauftritt-Einstellungen bei einer Kopplung erhalten. Die Oberfläche muss klar zeigen, ob das Portaldesign übernommen wird; eine Deaktivierung darf die zuvor gespeicherte lokale Gestaltung nicht zerstören. Eigene Farbwahldialoge orientieren sich an CrewDispo: Hex-Wert, Regler, Vorschläge und Kontrastvorschau.
 
-Die Header-Marke kann weiterhin `Firmenname · Toolname` heißen; die Vorgabe „Firma zuletzt“ betrifft den **Browser-Titel**.
+Die Header-Marke zeigt links Firmenlogo und Firmenname, eine feine senkrechte Trennlinie und anschließend App-Logo und App-Name. Unter 768 px entfällt nur der ausgeschriebene Firmenname; beide Logos, die Trennlinie und der App-Name bleiben sichtbar. Fehlende Firmenlogos erhalten einen neutralen Platzhalter. Vorhandene Headerhöhe und zentrale Farben beibehalten. Die Vorgabe „Firma zuletzt“ betrifft weiterhin den **Browser-Titel**.
 
 Für Dienste-Menü und privates Profilbild die ticketgeschützten Endpunkte verwenden. `services_ticket` und `services_expires` aus Exchange bleiben im Backend. Bei Ablauf neue Portalanmeldung anfordern; weder Kopplungsschlüssel noch die Profil-API als Ersatz für ein fehlendes Benutzerticket verwenden.
 

@@ -1,0 +1,40 @@
+'use strict';
+(() => {
+    const decode = value => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const encode = value => btoa(String.fromCharCode(...new Uint8Array(value))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    document.addEventListener('click', async event => {
+        const button = event.target.closest('[data-passkey]');
+        if (!button || button.disabled) return;
+        const form = button.closest('form');
+        const status = form.querySelector('[data-passkey-status]');
+        const report = message => { status.textContent = message; };
+        if (!window.PublicKeyCredential || !navigator.credentials) { report('Dieser Browser unterstützt keine Passkeys. Nutze einen Authenticator- oder Wiederherstellungscode.'); return; }
+        button.disabled = true;
+        try {
+            const send = async data => {
+                const response = await fetch(form.action, {method: 'POST', credentials: 'same-origin', headers: {'X-Portal-Async': '1'}, body: data});
+                const result = await response.json();
+                if (!response.ok) throw new Error(result.message || 'Die Passkey-Prüfung ist fehlgeschlagen.');
+                return result;
+            };
+            const data = new FormData(form); data.set('action', 'passkey_options');
+            const args = await send(data);
+            const key = args.options.publicKey;
+            key.challenge = decode(key.challenge);
+            if (key.user) key.user.id = decode(key.user.id);
+            for (const list of [key.allowCredentials, key.excludeCredentials]) for (const entry of list || []) entry.id = decode(entry.id);
+            report('Bitte bestätige die Anfrage auf deinem Gerät.');
+            const credential = args.register ? await navigator.credentials.create({publicKey: key}) : await navigator.credentials.get({publicKey: key});
+            const verify = new FormData();
+            verify.set('csrf', args.csrf); verify.set('action', 'passkey_verify');
+            verify.set('rawId', encode(credential.rawId));
+            verify.set('clientDataJSON', encode(credential.response.clientDataJSON));
+            for (const field of ['attestationObject', 'authenticatorData', 'signature']) if (credential.response[field]) verify.set(field, encode(credential.response[field]));
+            verify.set('key_name', data.get('key_name') || 'Passkey');
+            const result = await send(verify);
+            location.assign(result.destination || 'index.php?page=profile');
+        } catch (error) {
+            report(error.name === 'NotAllowedError' ? 'Passkey-Anfrage abgebrochen. Du kannst es erneut versuchen.' : error.message);
+        } finally { button.disabled = false; }
+    });
+})();

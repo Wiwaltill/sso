@@ -74,7 +74,7 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
         $failed=>$failure['title'],
         $signout=>$logout['authenticated']?'Abmeldung bestätigen':'Du bist abgemeldet.',
         $passwordPage=>$password['set']?'Passwort festlegen':'Passwort vergessen?',
-        $signin=>'Anmelden',
+        $signin=>!empty($login['mfa'])?'Anmeldung bestätigen':'Anmelden',
         $confirm=>'Anmeldung bestätigen',
         $launch=>'Dienst wird geöffnet',
         default=>'Anmeldung erfolgreich'
@@ -84,7 +84,7 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
         $failed=>$heading,
         $signout=>'Abmelden',
         $passwordPage=>$heading,
-        $signin=>'Anmelden',
+        $signin=>!empty($login['mfa'])?'Anmeldung bestätigen':'Anmelden',
         $confirm=>'Anmeldung bestätigen',
         $launch=>'Dienst öffnen',
         default=>'Anmeldung fortsetzen'
@@ -110,7 +110,7 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
 <?php endif ?>
 <style nonce="<?= $e($nonce) ?>">:root{--portal-primary:<?= $primary ?>;--portal-primary-rgb:<?= implode(', ',array_map('hexdec',str_split(substr($primary,1),2))) ?>;--portal-primary-ink:<?= brandInk($primary) ?>;--portal-header:<?= $header ?>;--portal-header-ink:<?= brandInk($header) ?>}</style>
 </head><body class="d-flex flex-column min-vh-100"><header class="portal-navbar shadow-sm py-3"><div class="container d-flex align-items-center gap-2 text-break">
-<?php if($hasLogo): ?><img class="portal-logo" src="<?= $e($assets) ?>brand-logo.php" alt=""><?php endif ?><strong class="navbar-brand text-wrap"><?= $e($company!==''?$company.' · Produktionsportal':'Produktionsportal') ?></strong></div></header>
+<div class="navbar-brand suite-brand"><?php require_once __DIR__.'/portal-updater/brand.php'; \PortalSuiteUi\brand($company,$hasLogo?$assets.'brand-logo.php':'','Produktionsportal',$assets.'assets/portal-tab.png'); ?></div></div></header>
 <main class="container py-5 flex-grow-1"><section class="card shadow-sm mx-auto <?= $confirm?'portal-consent':'portal-login' ?>"<?= $signout&&!$logout['authenticated']?' data-portal-logout':'' ?>><div class="card-body p-4">
 <div class="text-center"><i class="bi bi-<?= $e($icon) ?> display-5 <?= $failed?'text-danger':'text-body-secondary' ?> d-block mb-3" aria-hidden="true"></i>
 <h1 class="h4"<?= ($confirm||$failed||$signout||$signin||$passwordPage)?' tabindex="-1" autofocus':'' ?>><?= $e($heading) ?></h1>
@@ -141,10 +141,15 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
 <div class="col-sm-6"><a class="btn btn-secondary w-100" href="<?= $e($assets) ?>index.php">Zur Anmeldung</a></div></div>
 </form>
 <?php elseif($signin): ?>
-<p class="text-body-secondary mb-0">Melde dich mit deinem Portalkonto an.</p>
+<p class="text-body-secondary mb-0"><?= !empty($login['mfa'])?'Bestätige die Anmeldung mit deinem zweiten Faktor.':'Melde dich mit deinem Portalkonto an.' ?></p>
 </div>
 <?php if($login['error']!==null): ?><div data-initial-toast data-type="danger" role="alert" class="alert alert-danger mt-3"><?= $e($login['error']) ?></div><?php endif ?>
 <?php if($login['notice']!==null): ?><div data-initial-toast data-type="<?= $login['warning']?'warning':'success' ?>" role="status" class="alert <?= $login['warning']?'alert-warning':'alert-success' ?> mt-3"><?= $e($login['notice']) ?></div><?php endif ?>
+<?php if(!empty($login['mfa'])): ?>
+<form method="post" action="<?= $e($assets) ?>index.php?mfa=1" class="mt-4"><input type="hidden" name="csrf" value="<?= $e($login['csrf']) ?>"><input type="hidden" name="action" value="mfa_verify"><label class="form-label w-100">Authenticator- oder Wiederherstellungscode<input class="form-control" name="code" autocomplete="one-time-code" maxlength="40" required autofocus></label><button class="btn btn-primary w-100 mt-2">Anmeldung bestätigen</button></form>
+<form method="post" action="<?= $e($assets) ?>index.php?mfa=1" class="mt-3"><input type="hidden" name="csrf" value="<?= $e($login['csrf']) ?>"><button class="btn btn-outline-primary w-100" type="button" data-passkey>Passkey oder Sicherheitsschlüssel verwenden</button><p role="status" class="small mt-2 mb-0" data-passkey-status></p></form><script src="<?= $e($assets) ?>passkeys.js" defer></script>
+<form method="post" action="<?= $e($assets) ?>index.php" class="mt-3"><input type="hidden" name="csrf" value="<?= $e($login['csrf']) ?>"><button class="btn btn-secondary w-100" name="action" value="mfa_cancel">Abbrechen</button></form>
+<?php else: ?>
 <form method="post" action="<?= $e($assets) ?>index.php" class="mt-4" data-portal-login>
 <input type="hidden" name="csrf" value="<?= $e($login['csrf']) ?>">
 <input type="hidden" name="return_to" id="login-return" value="<?= $e($login['return_to']) ?>">
@@ -157,6 +162,7 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
 <div class="row g-2"><div class="col-sm-6"><button class="btn btn-primary w-100" type="submit" name="action" value="login">Anmelden</button></div>
 <div class="col-sm-6"><a class="btn btn-secondary w-100" href="<?= $e($assets) ?>password.php">Passwort vergessen?</a></div></div>
 </form>
+<?php endif ?>
 <?php elseif($signout): ?>
 <p class="text-break" role="status"><?= $logout['authenticated']?'Damit beendest du deine zentrale Portalanmeldung und die dauerhafte Anmeldung auf diesem Gerät.':'Deine zentrale Portalanmeldung auf diesem Gerät wurde beendet.' ?></p>
 <p class="small text-body-secondary mb-0">Bereits offene Sitzungen anderer Dienste können bis zu ihrer eigenen Abmeldung oder ihrem Ablauf bestehen bleiben.</p>

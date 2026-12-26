@@ -1,8 +1,8 @@
 # Roadmap
 
-Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; weitere Wünsche werden zunächst ergänzt und anschließend gemeinsam zur Umsetzung beauftragt. Diese Liste ist keine Release-Freigabe.
+Die folgenden Themen wurden gemeinsam zur Umsetzung beauftragt. Die Entwicklung erfolgt ohne Release-Freigabe; veröffentlichte Updater-Releases benötigen weiterhin einen ausdrücklichen Auftrag.
 
-## Vorgemerkt
+## Umgesetzt
 
 ### Zwei-Faktor-Authentifizierung im SSO
 
@@ -53,4 +53,4 @@ Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; 
 
 ## Umsetzung und Veröffentlichung
 
-Erst nach dem gemeinsamen Umsetzungsauftrag die betroffenen Repositories prüfen und Änderungen durchführen. Releases, Tags und Versionsänderungen benötigen weiterhin eine ausdrückliche Freigabe.
+Umgesetzt im Produktionsportal und den fünf angebundenen Tools. Die Zwei-Faktor-Anmeldung wird pro Konto im Portal aktiviert; die Tools übernehmen sie über ihre bestehende SAML-Anmeldung. Releases, Tags und Versionsänderungen wurden nicht erstellt und benötigen weiterhin eine ausdrückliche Freigabe.

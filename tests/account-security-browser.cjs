@@ -1,0 +1,66 @@
+const {chromium}=require('playwright');
+const https=require('node:https'),http=require('node:http'),net=require('node:net');
+const {mkdtemp,cp,writeFile,readFile,rm}=require('node:fs/promises');
+const {tmpdir}=require('node:os');const {join}=require('node:path');
+const {spawn,execFileSync}=require('node:child_process');const assert=require('node:assert/strict');
+(async()=>{
+ const root=await mkdtemp(join(tmpdir(),'portal-account-security-'));let server,tls,browser;const errors=[];
+ try{
+  await cp('src',join(root,'src'),{recursive:true});await cp('public',join(root,'public'),{recursive:true});
+  execFileSync(process.env.PHP||'php',['tests/auth-ui-fixture.php',root]);
+  const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
+  await writeFile(join(root,'router.php'),`<?php $_SERVER['HTTPS']='on';require __DIR__.'/public/index.php';`);
+  server=spawn(process.env.PHP||'php',['-S',`127.0.0.1:${port}`,'-t',join(root,'public'),join(root,'router.php')]);
+  server.stdout.on('data',()=>{});server.stderr.on('data',()=>{});
+  execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',join(root,'tls.key'),'-out',join(root,'tls.crt')],{stdio:'ignore'});
+  tls=https.createServer({key:await readFile(join(root,'tls.key')),cert:await readFile(join(root,'tls.crt'))},(req,res)=>{
+   const upstream=http.request({hostname:'127.0.0.1',port,path:req.url,method:req.method,headers:req.headers},reply=>{res.writeHead(reply.statusCode,reply.headers);reply.pipe(res)});
+   upstream.on('error',()=>{res.writeHead(502);res.end()});req.pipe(upstream);
+  });await new Promise(r=>tls.listen(0,'127.0.0.1',r));const base=`https://localhost:${tls.address().port}/index.php`;
+  await writeFile(join(root,'config.local.php'),`<?php return ['portal_url'=>'${base}','apps'=>[]];`);
+  for(let i=0;i<80;i++){try{await fetch(`http://127.0.0.1:${port}/index.php`);break}catch{if(i===79)throw Error('PHP server unavailable');await new Promise(r=>setTimeout(r,100))}}
+  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||(process.platform==='darwin'?'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome':'google-chrome')});
+  const create=async(javaScriptEnabled=true)=>{
+   const context=await browser.newContext({ignoreHTTPSErrors:true,javaScriptEnabled});
+   await context.route(/\.(?:css|js|png|svg|woff2?)(?:\?.*)?$/,async route=>{await route.fulfill({path:join(root,'public',new URL(route.request().url()).pathname)})});
+   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));return page;
+  };
+  const page=await create();const cdp=await page.context().newCDPSession(page);await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator',{options:{protocol:'ctap2',transport:'internal',hasResidentKey:true,hasUserVerification:true,isUserVerified:true,automaticPresenceSimulation:true}});
+  const login=async (page,remember=false)=>{
+   await page.goto(base);await page.fill('[name=username]','fixture');await page.fill('[name=password]','test-only-password');if(remember)await page.check('[name=remember]',{force:true});await page.getByRole('button',{name:'Anmelden',exact:true}).click({force:true});
+  };
+  await login(page);await page.getByRole('link',{name:'Kontoeinstellungen'}).waitFor();
+  await page.goto(base+'?page=profile');
+  await page.getByText('Passkey hinzufügen',{exact:true}).click();
+  const keyForm=page.locator('form').filter({has:page.locator('[data-passkey]')});await keyForm.locator('[name=password]').fill('test-only-password');
+  await keyForm.getByRole('button',{name:'Passkey einrichten'}).click();await page.getByText('Wiederherstellungscodes sicher aufbewahren').waitFor();
+  const codes=await page.locator('.alert-warning code').allTextContents();assert.equal(codes.length,10);
+  await page.goto(base+'?page=logout');await page.getByRole('button',{name:'Überall abmelden',exact:true}).click();await page.getByRole('link',{name:'Erneut anmelden'}).waitFor();
+  await page.getByRole('link',{name:'Erneut anmelden'}).click();await page.fill('[name=username]','fixture');await page.fill('[name=password]','test-only-password');await page.getByRole('button',{name:'Anmelden',exact:true}).click({force:true});
+  await page.locator('[data-passkey]').waitFor();assert.equal(await page.getByRole('link',{name:'Kontoeinstellungen'}).count(),0,'Password alone must not authenticate');
+  const failedReply=page.waitForResponse(r=>r.request().method()==='POST');await page.fill('[name=code]','invalid');await page.getByRole('button',{name:'Anmeldung bestätigen',exact:true}).click();assert.match((await (await failedReply).json()).message,/Code ist ungültig/);
+  await page.locator('[data-passkey]').click();await page.getByRole('link',{name:'Kontoeinstellungen'}).waitFor();
+  const second=await create(false);await login(second,true);await second.locator('[name=code]').waitFor();await second.fill('[name=code]',codes[0]);await second.getByRole('button',{name:'Anmeldung bestätigen',exact:true}).click({force:true});await second.getByRole('link',{name:'Kontoeinstellungen'}).waitFor();
+  await page.goto(base);assert.equal(await page.getByText('Diese Sitzung',{exact:true}).count(),1);
+  await page.getByRole('button',{name:'Alle anderen Sitzungen abmelden'}).click();await page.waitForFunction(()=>!document.querySelector('[aria-busy=true]'));
+  await second.goto(base);await second.locator('[name=username]').waitFor();assert(!(await second.context().cookies()).some(c=>c.name==='production_portal_remember'),'Revoked device must lose its remembered login');
+  for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Dashboard overflows viewport')}
+  await page.goto(base+'?page=profile');await page.getByText('Authenticator-App einrichten',{exact:true}).click();
+  const setup=page.locator('form').filter({has:page.locator('[name=action][value=mfa_setup]')});await setup.locator('[name=password]').fill('test-only-password');await setup.getByRole('button',{name:'Einrichtung starten'}).click();await page.locator('[name=action][value=mfa_activate]').waitFor({state:'attached'});
+  const enrollment=page.locator('form').filter({has:page.locator('[name=action][value=mfa_activate]')});
+  const secret=(await enrollment.locator('code').textContent()).trim();
+  const totp=offset=>{
+   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits='';for(const char of secret)bits+=alphabet.indexOf(char).toString(2).padStart(5,'0');
+   const bytes=[];for(let i=0;i+8<=bits.length;i+=8)bytes.push(parseInt(bits.slice(i,i+8),2));
+   const stamp=Buffer.alloc(8);stamp.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)+offset));
+   const hash=require('node:crypto').createHmac('sha1',Buffer.from(bytes)).update(stamp).digest();const position=hash[19]&15;
+   return String((hash.readUInt32BE(position)&0x7fffffff)%1000000).padStart(6,'0');
+  };
+  await enrollment.locator('[name=code]').fill(totp(0));await enrollment.getByRole('button',{name:'Authenticator aktivieren'}).click();await page.getByText('Authenticator-App eingerichtet',{exact:true}).waitFor();
+  const third=await create(false);await login(third);await third.locator('[name=code]').fill(totp(1));await third.getByRole('button',{name:'Anmeldung bestätigen',exact:true}).click({force:true});await third.getByRole('link',{name:'Kontoeinstellungen'}).waitFor();
+  const forged=await page.evaluate(async base=>(await fetch(base,{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({action:'mfa_disable'})})).status,base);assert.equal(forged,403);
+  assert.equal(errors.length,0,errors.join('\n'));
+  console.log('PASS real WebAuthn enrollment and second factor, recovery without JavaScript, session revocation and mobile dashboard');
+ }finally{await browser?.close();tls?.closeAllConnections();if(tls)await new Promise(r=>tls.close(r));server?.kill();await rm(root,{recursive:true,force:true})}
+})().catch(error=>{console.error(error);process.exitCode=1});
