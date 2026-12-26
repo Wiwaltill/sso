@@ -107,17 +107,21 @@
         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
         <input type="hidden" name="action" value="account">
         <input type="hidden" name="id" disabled>
-        <label class="form-label mb-0">Vorname<input class="form-control" name="first_name" maxlength="120"></label>
-        <label class="form-label mb-0">Nachname<input class="form-control" name="last_name" maxlength="120"></label>
-        <label class="form-label mb-0">Benutzername<input class="form-control" name="username" maxlength="64" required></label>
-        <label class="form-label mb-0">E-Mail<input class="form-control" type="email" name="email" maxlength="254" autocomplete="email" required></label>
-        <p class="small text-body-secondary mb-0">Neue aktive Konten erhalten per E-Mail einen Link und vergeben ihr Passwort selbst. Für bestehende Konten kann ein Link zum Passwortzurücksetzen gesendet werden.</p>
+        <div data-account-identity-fields>
+            <div class="vstack gap-3">
+                <label class="form-label mb-0">Vorname<input class="form-control" name="first_name" maxlength="120"></label>
+                <label class="form-label mb-0">Nachname<input class="form-control" name="last_name" maxlength="120"></label>
+                <label class="form-label mb-0">Benutzername<input class="form-control" name="username" maxlength="64" required></label>
+                <label class="form-label mb-0">E-Mail<input class="form-control" type="email" name="email" maxlength="254" autocomplete="email" required></label>
+                <p class="small text-body-secondary mb-0">Neue aktive Konten erhalten per E-Mail einen Link und vergeben ihr Passwort selbst. Für bestehende Konten kann ein Link zum Passwortzurücksetzen gesendet werden.</p>
+            </div>
+        </div>
         <label class="form-check">
             <input class="form-check-input" type="checkbox" name="active" checked> Aktiv
         </label>
         <input type="hidden" name="role_present" value="1">
         <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label>
-        <small class="text-body-secondary" data-self-account-note hidden>Dein eigenes Konto bleibt aktiv und Administrator. Deine E-Mail-Adresse kannst du unter „Mein Profil“ mit Passwortbestätigung ändern.</small>
+        <small class="text-body-secondary" data-self-account-note hidden>Dein eigenes Konto bleibt aktiv und Administrator. Persönliche Angaben bearbeitest du unter „Mein Profil“.</small>
         <small class="text-body-secondary">Administratoren verwalten Konten, Dienstfreigaben und Systemeinstellungen. Tool-Freigaben werden separat ausgewählt.</small>
         <input type="hidden" name="tools_present" value="1">
         <input type="hidden" name="tool_roles_present" value="1">

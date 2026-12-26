@@ -98,8 +98,10 @@ for (const trigger of document.querySelectorAll('[data-open-dialog]')) {
             fields.username.readOnly = Boolean(account);
             fields.email.required = !account;
             fields.email.readOnly = Boolean(account?.self);
+            const identityFields = form.querySelector('[data-account-identity-fields]'); if (identityFields) identityFields.hidden = Boolean(account?.self);
             const selfNote = form.querySelector('[data-self-account-note]'); if (selfNote) selfNote.hidden = !account?.self;
             for (const name of ['first_name', 'last_name', 'username', 'email']) fields[name].value = account?.[name] ?? '';
+            for (const name of ['first_name', 'last_name']) fields[name].readOnly = Boolean(account?.self);
             for (const name of ['active', 'admin', 'stromplaner', 'production-cloud']) {
                 if (!fields[name]) continue;
                 fields[name].disabled = false;
