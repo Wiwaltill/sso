@@ -27,9 +27,11 @@ Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; 
 - Name, Profilbild und Kontoeinstellungen konsistent darstellen; bei gekoppelten Konten die zentrale Profil- und Passwortverwaltung im SSO eindeutig kenntlich machen.
 - Vorhandene Profildaten und den eigenständigen lokalen Betrieb erhalten; mobile Darstellung, Hell-/Dunkelmodus und asynchrone Rückmeldungen berücksichtigen.
 
-### Profil und aktive Sitzungen im SSO-Dashboard
+### Profil, kompakte Dienstkacheln und aktive Sitzungen im SSO-Dashboard
 
 - Oberhalb der Dienste eine kompakte Profilübersicht mit Profilbild, Name, Benutzername, E-Mail-Adresse, Rolle und direktem Zugang zu den Kontoeinstellungen anzeigen. Identische Angaben nur einmal zeigen.
+- Auf großen Bildschirmen vier bis fünf kompakte Dienstkacheln pro Reihe anzeigen. Auf Tablets und Smartphones die Spaltenzahl an die verfügbare Breite anpassen.
+- Jede Kachel vollständig anklickbar machen. Ein kleines Symbol direkt neben dem Dienstnamen und eine kurze Beschreibung darunter platzieren. Innenabstände verkleinern, Kachelhöhen je Reihe vereinheitlichen und das bestehende Portaldesign im Hell- und Dunkelmodus beibehalten.
 - Unterhalb der Dienste die aktiven Portalsitzungen des eigenen Kontos mit Anmeldezeit, Gerätetyp, Browser und Betriebssystem auflisten. Die aktuelle Sitzung als „Diese Sitzung“ kennzeichnen.
 - Für jede Sitzung „Sitzung abmelden“ anbieten. Nur die ausgewählte Sitzung beenden und die zugehörige dauerhafte Anmeldung („Angemeldet bleiben“) widerrufen. Alle übrigen Sitzungen bleiben aktiv.
 - Mit „Alle anderen Sitzungen abmelden“ die aktuelle Sitzung erhalten und auf den anderen Geräten auch die zugehörigen „Angemeldet bleiben“-Zugänge widerrufen.
