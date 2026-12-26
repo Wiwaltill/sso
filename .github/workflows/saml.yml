@@ -52,12 +52,12 @@ jobs:
           php portal/tests/saml-consent.php
           php portal/tests/service-roles.php
           php portal/tests/service-sessions.php
-          php portal/tests/saml-logout.php apps/power-planner/inc/saml/vendor/autoload.php
+          php portal/tests/saml-logout.php apps/power-planner/app/saml/vendor/autoload.php
           php portal/tests/team.php
           php portal/tests/service-create-access.php
           php portal/tests/pairing.php
-          php portal/tests/saml-callbacks.php apps/power-planner/inc/saml/vendor/autoload.php
-          php portal/tests/saml-encryption.php apps/power-planner/inc/saml/vendor/autoload.php
+          php portal/tests/saml-callbacks.php apps/power-planner/app/saml/vendor/autoload.php
+          php portal/tests/saml-encryption.php apps/power-planner/app/saml/vendor/autoload.php
           php portal/tests/cleanup.php
           python3 portal/tests/cleanup-builder.py
           php portal/src/portal-updater/build-manifest.php --check
@@ -65,7 +65,7 @@ jobs:
           python3 apps/Tourlabel-Creator/tests/test_web.py
           for app in power-planner production-cloud vCard-CMS Tourlabel-Creator rider-generator; do
             case "$app" in
-              power-planner) view=inc/saml/AuthUi.php; watch=assets/js/session-watch.js ;;
+              power-planner) view=app/saml/AuthUi.php; watch=public/assets/js/session-watch.js ;;
               vCard-CMS) view=public/includes/saml/AuthUi.php; watch=public/assets/js/session-watch.js ;;
               rider-generator) view=app/saml/AuthUi.php; watch=public/session-watch.js ;;
               *) view=app/saml/AuthUi.php; watch=public/assets/session-watch.js ;;

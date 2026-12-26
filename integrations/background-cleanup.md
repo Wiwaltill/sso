@@ -27,7 +27,7 @@ Neue Programmdateien zuerst gezielt in den Git-Index aufnehmen. Anschließend de
 | Projekt | Kommando |
 | --- | --- |
 | Produktionsportal | `php src/portal-updater/build-manifest.php` |
-| Stromplaner | `php inc/portal-updater/build-manifest.php` |
+| Stromplaner | `php app/portal-updater/build-manifest.php` |
 | Production Cloud | `php app/portal-updater/build-manifest.php` |
 | Tourlabel Creator | `php app/portal-updater/build-manifest.php` |
 | vCard CMS | `php public/includes/portal-updater/build-manifest.php` |

@@ -18,7 +18,7 @@ Interne technische Vorbilder und Vergleiche mit externen Projekten oder Organisa
 | Projekt | Besonders relevante Stellen |
 | --- | --- |
 | [Produktionsportal](https://github.com/Wiwaltill/sso) | `src/connected-api.php`, `src/connected-services.php`, `public/index.php`, `src/portal-updater/` |
-| [Stromplaner](https://github.com/Wiwaltill/power-planner) | `inc/portal-sso.php`, `inc/header.php`, `inc/portal-updater/` |
+| [Stromplaner](https://github.com/Wiwaltill/power-planner) | `app/portal-sso.php`, `app/header.php`, `app/portal-updater/` |
 | [Production Cloud](https://github.com/Wiwaltill/production-cloud) | `app/portal-sso.php`, `app/portal-views.php`, `app/views.php`, `app/portal-updater/` |
 | [vCard CMS](https://github.com/Wiwaltill/vCard-CMS) | `public/includes/portal-sso.php`, `public/includes/header.php`, `public/includes/portal-updater/` |
 | [Tourlabel Creator](https://github.com/Wiwaltill/Tourlabel-Creator) | `app/Portal.php`, `app/portal-sync.php`, `app/auth.php`, `app/layout.php`, `app/portal-updater/` |
