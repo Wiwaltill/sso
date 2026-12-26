@@ -1,0 +1,76 @@
+const {chromium}=require('playwright');
+const {mkdtemp,cp,writeFile,rm}=require('node:fs/promises');
+const {tmpdir}=require('node:os');
+const {join}=require('node:path');
+const {spawn,execFileSync}=require('node:child_process');
+const assert=require('node:assert/strict');
+const net=require('node:net');
+(async()=>{
+ const root=await mkdtemp(join(tmpdir(),'portal-roles-'));let server,browser;
+ const logs=[];
+ try{
+  await cp('src',join(root,'src'),{recursive:true});await cp('public',join(root,'public'),{recursive:true});
+  execFileSync(process.env.PHP||'php',['tests/service-roles-fixture.php',root]);
+  const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
+  const base=`http://127.0.0.1:${port}/index.php`;
+  await writeFile(join(root,'router.php'),`<?php $_SERVER['HTTPS']='on';$path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if($path!=='/index.php'&&is_file(__DIR__.'/public'.$path))return false;require __DIR__.'/public/index.php';`);
+  server=spawn(process.env.PHP||'php',['-S',`127.0.0.1:${port}`,'-t',join(root,'public'),join(root,'router.php')]);
+  server.stdout.on('data',b=>logs.push(b.toString()));server.stderr.on('data',b=>logs.push(b.toString()));
+  for(let i=0;i<80;i++){try{await fetch(base);break;}catch{if(i===79)throw Error('Server unavailable');await new Promise(r=>setTimeout(r,100));}}
+  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'google-chrome'});
+  const page=await browser.newPage({viewport:{width:393,height:850}});const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto(base);await page.fill('[name=username]','fixture');await page.fill('[name=password]','test-only-password');await page.getByRole('button',{name:'Anmelden',exact:true}).click();
+  await page.locator('a[href="?page=profile"]').waitFor({state:'attached'});
+  const serviceForm=()=>page.locator('form').filter({has:page.locator('input[name=client_id][value]:not([value=""])')}).filter({has:page.locator('textarea[name=service_role_catalog]')});
+  const save=async(form,button)=>{
+    const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('index.php'));
+    await button.click();const res=await response;const data=await res.json();assert.equal(res.status(),200,JSON.stringify(data));
+    await page.waitForFunction(()=>!document.querySelector('form[aria-busy="true"]'));
+  };
+  await page.goto(base+'?page=system');let form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
+  const client=await form.locator('[name=client_id]').inputValue();
+  await form.locator('textarea[name=service_role_catalog]').locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);
+  await form.locator('[name=service_role_catalog]').fill('APP_ADMIN | Verwaltung\nAPP_VIEWER | Lesen');await form.locator('[name=service_roles_enabled]').check();
+  await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
+  form=serviceForm();await form.locator('xpath=..').evaluate(el=>el.open=true);
+  const serviceRole=form.locator('[name="service_roles[2][]"][value=APP_ADMIN]');await serviceRole.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await serviceRole.check();
+  await save(form,form.getByRole('button',{name:'Speichern',exact:true}));
+  const rejected=await page.evaluate(async ({base,client})=>{
+    const csrf=document.querySelector('[name=csrf]').value;
+    return (await fetch(base+'?page=team',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({csrf,action:'client_access',client_id:client,role_assignments_present:'1'})})).status;
+  },{base,client});assert.equal(rejected,422,'Truncated role form changed grants');
+  await page.goto(base+'?page=team');
+  const edit=page.locator('article').filter({hasText:'member@example.org'}).getByRole('button',{name:'Bearbeiten',exact:true});await edit.click();
+  let dialog=page.locator('#team-dialog');let role=dialog.locator(`[data-role-tool="${client}"][value=APP_ADMIN]`);
+  assert(await role.isChecked(),'Service editor assignment missing in account dialog');
+  assert.equal(await dialog.locator('[name=admin]').isChecked(),false,'Service role changed portal admin');
+  await role.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await role.uncheck();await dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`).check();
+  await save(dialog.locator('form'),dialog.getByRole('button',{name:'Änderungen speichern',exact:true}));
+  await page.goto(base+'?page=team');
+  let grants=page.locator('#service-access form').filter({has:page.locator(`input[name=client_id][value="${client}"]`)});
+  await grants.locator('xpath=..').evaluate(el=>el.open=true);
+  assert(await grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]').isChecked(),'Account editor assignment missing in service access');
+  assert.equal(await grants.locator('[name="service_roles[2][]"][value=APP_ADMIN]').isChecked(),false);
+  const viewer=grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]');await viewer.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await viewer.uncheck();
+  await save(grants,grants.getByRole('button',{name:'Freigaben speichern',exact:true}));
+  await page.goto(base+'?page=team');await edit.click();dialog=page.locator('#team-dialog');assert.equal(await dialog.locator('[data-role-tool]:checked').count(),0,'Explicit empty roles not saved');
+  await dialog.getByRole('button',{name:'Schließen',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#team-dialog').open);
+  await page.getByRole('button',{name:'Konto',exact:true}).click();dialog=page.locator('#team-dialog');assert.equal(await dialog.locator('[data-role-tool]:checked').count(),0,'New account inherited previous account roles');
+  await dialog.locator('[name=first_name]').fill('New');await dialog.locator('[name=username]').fill('new-member');await dialog.locator('[name=email]').fill('new-member@example.org');await dialog.locator('[name=active]').uncheck();await dialog.locator(`[name="tools[]"][value="${client}"]`).check();
+  role=dialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`);await role.locator('xpath=ancestor::details[1]').evaluate(el=>el.open=true);await role.check();
+  await save(dialog.locator('form'),dialog.getByRole('button',{name:'Konto anlegen',exact:true}));
+  await page.goto(base+'?page=team');await page.locator('article').filter({hasText:'new-member@example.org'}).getByRole('button',{name:'Bearbeiten',exact:true}).click();
+  assert(await page.locator(`#team-dialog [data-role-tool="${client}"][value=APP_VIEWER]`).isChecked(),'New account role not saved');
+  for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Role form overflows viewport');}
+  const guestContext=await browser.newContext();const guest=await guestContext.newPage();await guest.goto(base);
+  await guest.fill('[name=username]','member');await guest.fill('[name=password]','test-only-password');await guest.getByRole('button',{name:'Anmelden',exact:true}).click();
+  await guest.locator('a[href="?page=profile"]').waitFor({state:'attached'});
+  const denied=await guest.evaluate(async ({base,client})=>{
+    const csrf=document.querySelector('[name=csrf]').value;
+    return (await fetch(base+'?page=team',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({csrf,action:'client_access',client_id:client,role_assignments_present:'1','users[]':'2','service_roles[2][]':'APP_ADMIN',role_form_complete:'1'})})).status;
+  },{base,client});assert.equal(denied,403,'Regular member changed service roles');await guestContext.close();
+  assert.deepEqual(errors,[]);assert(!logs.join('').includes('Fatal error'));
+  console.log('PASS role catalog opt-in, service/account/grant editors, async persistence, empty roles, new accounts and mobile layouts');
+ }catch(e){console.error(logs.join('').slice(-2200));throw e;}
+ finally{await browser?.close();server?.kill();await rm(root,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exit(1);});

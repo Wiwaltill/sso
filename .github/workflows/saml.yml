@@ -44,6 +44,9 @@ jobs:
         run: |
           set -euo pipefail
           php portal/tests/auth-ui.php
+          php portal/tests/service-roles.php
+          php portal/tests/team.php
+          php portal/tests/service-create-access.php
           php portal/tests/pairing.php
           php portal/tests/saml-callbacks.php apps/power-planner/inc/saml/vendor/autoload.php
           php portal/tests/cleanup.php
@@ -90,3 +93,6 @@ jobs:
         run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/auth-ui-browser.cjs
       - name: Guided tool pairing and external SAML metadata preview
         run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/pairing-browser.cjs
+
+      - name: Central service roles across all portal editors
+        run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/service-roles-browser.cjs

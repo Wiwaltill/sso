@@ -7,6 +7,7 @@ use InvalidArgumentException;
 use PDO;
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/service-pairing.php';
+require_once __DIR__.'/service-roles.php';
 
 function initializeConnectedServices(PDO $db): void
 {
@@ -22,6 +23,7 @@ function initializeConnectedServices(PDO $db): void
     initializeServicePairing($db);
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS portal_client_saml_entity ON portal_clients(saml_entity_id) WHERE saml_entity_id IS NOT NULL');
     if(!in_array('api_enabled',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN api_enabled INTEGER NOT NULL DEFAULT 1');
+    initializeServiceRoles($db);
     migrateConnectedAdminLaunches($db);
     $db->exec('CREATE TABLE IF NOT EXISTS portal_client_status (
         client_id TEXT PRIMARY KEY NOT NULL, callback TEXT NOT NULL, confirmed_at INTEGER NOT NULL
@@ -127,7 +129,8 @@ function saveConnectedService(PDO $db, array $input, bool $transaction=true): ?a
         }
         $db->prepare('UPDATE portal_clients SET saml_entity_id=?,api_enabled=? WHERE id=?')->execute([$entity,(int)$apiEnabled,$id]);
         if(!$apiEnabled){$db->prepare('DELETE FROM portal_client_keys WHERE client_id=?')->execute([$id]);$db->prepare('DELETE FROM portal_pair_codes WHERE client_id=?')->execute([$id]);$credentials=null;}
-        if($initialUsers!==null)saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>array_map('strval',$initialUsers)],false);
+        saveServiceRoleCatalog($db,$id,$input);
+        if($initialUsers!==null)saveConnectedServiceAccess($db,array_replace($input,['client_id'=>$id,'users'=>array_map('strval',$initialUsers)]),false);
         if($transaction)$db->commit();
         return $credentials;
     } catch (\Throwable $e) { if($transaction&&$db->inTransaction())$db->rollBack();throw $e; }
@@ -167,6 +170,7 @@ function saveConnectedServiceAccess(PDO $db, array $input,bool $transaction=true
         foreach ($users as $user) {
             $grant->execute([$id, (int) $user]);
         }
+        saveServiceRoleAssignments($db,$id,$input);
         queueConnectedNotification($db,$id);
         if($transaction)$db->commit();
     } catch (\Throwable $e) { if($transaction&&$db->inTransaction())$db->rollBack();throw $e; }
@@ -213,6 +217,7 @@ function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array
     $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
     $db->prepare('DELETE FROM portal_client_status WHERE client_id = ?')->execute([$id]);
     if ($remove) {
+        foreach(['portal_client_roles','portal_client_role_options','portal_client_role_settings'] as $table)$db->prepare("DELETE FROM $table WHERE client_id=?")->execute([$id]);
         $db->prepare('DELETE FROM portal_client_users WHERE client_id = ?')->execute([$id]);
     }
     $db->commit();

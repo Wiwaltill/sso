@@ -33,6 +33,19 @@ $_SERVER['HTTPS']='on';$_SERVER['HTTP_HOST']=parse_url($acs,PHP_URL_HOST);$_SERV
 $sp=new OneLogin\Saml2\Response($settings,base64_encode($response));
 check($sp->isValid($request['id']),'SP toolkit rejected the signed WordPress response: '.($sp->getError()??''));
 check($sp->getNameId()==='7','WordPress response changed the persistent portal identity');
+check(!array_key_exists('urn:roles',$sp->getAttributes()),'Unmanaged service emitted roles');
+ProductionPortal\saveConnectedService($db,['client_id'=>$id,'name'=>'Role fixture','description'=>'','url'=>'https://service.example.org/','callback'=>$acs,'saml_entity_id'=>$entity,'external_saml'=>'1','icon'=>'cloud','role_catalog_present'=>'1','service_roles_enabled'=>'1','service_role_catalog'=>"APP_ADMIN | Verwaltung\nAPP_VIEWER | Lesen"]);
+ProductionPortal\saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>['7'],'role_assignments_present'=>'1','service_roles'=>['7'=>['APP_ADMIN','APP_VIEWER']]]);
+foreach([['APP_ADMIN','APP_VIEWER'],[]] as $expectedRoles){
+    if(!$expectedRoles)ProductionPortal\saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>['7'],'role_assignments_present'=>'1']);
+    $roleRequest=samlRequest($db,$issuer,$makeRequest($acs));
+    $roleResponse=samlResponse($db,$issuer,$roleRequest,7);
+    $roleSp=new OneLogin\Saml2\Response($settings,base64_encode($roleResponse));
+    check($roleSp->isValid($roleRequest['id']),'Role assertion signature/recipient validation failed: '.($roleSp->getError()??''));
+    check(array_key_exists('urn:roles',$roleSp->getAttributes())&&$roleSp->getAttributes()['urn:roles']===$expectedRoles,'Multi-value or empty role attribute failed toolkit parsing');
+    check($roleSp->getNameId()==='7','Role assignment changed stable identity');
+}
+
 $html=samlPostPage($acs,$response,'fixture-relay','fixture-nonce',ProductionPortal\defaultDesign(),false,'WordPress');
 check(str_contains($html,'action="'.$escape($acs).'"')&&str_contains($html,'method="post"'),'Handoff page lost the exact registered ACS');
 check(str_contains(samlPostPolicy($acs,'fixture-nonce'),'form-action '.explode('?',$acs,2)[0])&&!str_contains(samlPostPolicy($acs,'fixture-nonce'),'?'),'CSP contains an unsupported query source');

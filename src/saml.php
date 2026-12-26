@@ -148,9 +148,12 @@ function samlResponse(PDO $db, string $issuer, array $request, int $userId): str
     $confirmation->setMethod('urn:oasis:names:tc:SAML:2.0:cm:bearer'); $confirmation->setSubjectConfirmationData($data);
     $assertion->setSubjectConfirmation([$confirmation]);
     $display=trim(($profile['first_name']??'').' '.($profile['last_name']??'')) ?: $user['username'];
-    $assertion->setAttributes(['username'=>[$user['username']], 'name'=>[$display],
+    $attributes=['username'=>[$user['username']], 'name'=>[$display],
         'email'=>[$profile['email']??''], 'first_name'=>[$profile['first_name']??''], 'last_name'=>[$profile['last_name']??''],
-        'portal_api_code'=>[$code]]);
+        'portal_api_code'=>[$code]];
+    $roles=samlServiceRoles($db,$request['client'], $userId);
+    if($roles!==null)$attributes['urn:roles']=$roles;
+    $assertion->setAttributes($attributes);
     $key=new \RobRichards\XMLSecLibs\XMLSecurityKey(\RobRichards\XMLSecLibs\XMLSecurityKey::RSA_SHA256,['type'=>'private']);
     $key->loadKey($keys['private_key']);
     $assertion->setSignatureKey($key); $assertion->setCertificates([$keys['certificate']]);

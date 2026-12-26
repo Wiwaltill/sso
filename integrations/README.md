@@ -43,6 +43,10 @@ Das Backend sendet `client_id`, `code` und den ursprünglichen `verifier` als Fo
 
 Eröffne eine lokale Sitzung nur für ein zugeordnetes aktives App-Konto und erneuere dabei die Sitzungs-ID. Eine fehlende Zuordnung benötigt einen geregelten Zuordnungs- oder Provisionierungsablauf. Verknüpfe bestehende Konten nicht allein aufgrund gleicher Namen. Die App entscheidet selbst über Rollen; eine Portalfreigabe allein verleiht keine Administratorrechte in der App. Eine ausdrücklich vereinbarte zentrale Adminübernahme über das authentifizierte Accounts-Feld `is_admin` ist eine separate Rollenregel, beispielsweise im vCard CMS; sie muss auch Rollenentzug und Sitzungsprüfung behandeln.
 
+## Optionale zentrale Dienstrollen
+
+Das Portal kann pro Nutzer und Dienst mehrere Rollen als `urn:roles` übertragen. Rollenkatalog und Übertragung werden pro Dienst ausdrücklich aktiviert; vorhandene Dienste und lokale Rollen bleiben zunächst unverändert. Die App muss die signierten Werte bewusst auf ihre eigenen Rollen abbilden und auch Entzug beziehungsweise leere Zuweisungen behandeln. Der vollständige [Rollenvertrag](saml.md#zentrale-rollen-pro-nutzer-und-dienst) ist verbindlich. Die Portal-Adminrolle `is_admin` ist davon unabhängig.
+
 ## Konten, Branding und gemeinsame Navigation
 
 - **Konten:** `accounts` liefert ausschließlich aktive, für diesen Dienst freigegebene Portalkonten mit `sub`, `name`, `username`, `is_admin`, `first_name`, `last_name`, `email` und `avatar_available`. Damit kann die App eine Auswahl zur Zuordnung oder kontrolliertes Provisionieren anbieten. Lokale Daten bei entzogener Freigabe nicht automatisch löschen.

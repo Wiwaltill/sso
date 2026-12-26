@@ -2,7 +2,7 @@
 
 Für SAML-Anmeldung und die verbindliche SSO-Pflicht gekoppelter Tools gilt zusätzlich der [SAML-Leitfaden](integrations/saml.md). Das Portal benötigt dafür PHP 8.3+; zuerst das Portal, danach die Unter-Tools aktualisieren.
 
-Selbst gehostete Browser-Anmeldung für Production Cloud. Jeder Betreiber installiert seine eigene Portalinstanz. Das Portal speichert Konten, Passwort-Hashes und App-Freigaben in einer privaten SQLite-Datei. Die Rollen und Produktionsdaten bleiben in den jeweiligen Apps.
+Selbst gehostete Browser-Anmeldung für Production Cloud. Jeder Betreiber installiert seine eigene Portalinstanz. Das Portal speichert Konten, Passwort-Hashes und App-Freigaben in einer privaten SQLite-Datei. Die Produktionsdaten und lokalen Rollen bleiben in den jeweiligen Apps. Optional lassen sich [dienstbezogene Rollen zentral verwalten und per SAML übertragen](integrations/saml.md#zentrale-rollen-pro-nutzer-und-dienst); die App muss deren Übernahme ausdrücklich unterstützen.
 
 ## Integration weiterer Anwendungen
 

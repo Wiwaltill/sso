@@ -116,6 +116,7 @@ $accessServices = [];
 $managedClients = [];
 $pairingUsers = [];
 $clientAccess = [];
+$serviceRoles = ['enabled'=>[], 'catalog'=>[], 'assignments'=>[]];
 $ssoServices = [];
 $disabledSso = [];
 $serviceIcons = [];
@@ -214,6 +215,7 @@ try {
     if ($user && in_array($page, ['system', 'team'], true)) {
         $managedClients = connectedServices($db, (int) $user['id'], true);
         $linkAccess = $db->query('SELECT service_id,user_id FROM portal_service_users')->fetchAll(PDO::FETCH_GROUP|PDO::FETCH_COLUMN);
+        $serviceRoles = ProductionPortal\serviceRoleData($db);
         $clientAccess = $db->query('SELECT client_id, user_id FROM portal_client_users')->fetchAll(PDO::FETCH_GROUP | PDO::FETCH_COLUMN);
         if($page==='system')$pairingUsers=$db->query('SELECT u.id,u.username,p.first_name,p.last_name FROM users u LEFT JOIN portal_profiles p ON u.id=p.user_id WHERE u.active=1 ORDER BY u.username COLLATE NOCASE')->fetchAll(PDO::FETCH_ASSOC);
     }
@@ -240,6 +242,9 @@ try {
         }
         $action = $_POST['action'] ?? '';
         $destination = 'index.php';
+        if(in_array($action,['client_save','client_access','account'],true)
+            && (isset($_POST['role_catalog_present'])||isset($_POST['role_assignments_present'])||isset($_POST['tool_roles_present']))
+            && ($_POST['role_form_complete']??'')!=='1')throw new InvalidArgumentException('Das Rollenformular wurde nicht vollständig übertragen. Es wurde nichts gespeichert. Bitte die PHP-Eingabegrenzen prüfen.');
         if ($action === 'logout') {
             forgetRememberedLogin($db);
             $_SESSION = ['signed_out'=>true];
@@ -443,6 +448,7 @@ try {
             $role = isset($_POST['role_present']) ? isset($_POST['admin']) : (bool) ($db->query('SELECT admin FROM users WHERE id=' . $profileId)->fetchColumn());
             ProductionPortal\saveAccountRole($db, $profileId, $role, (bool) $active, (int) $user['id']);
             if (isset($_POST['tools_present'])) ProductionPortal\saveAccountTools($db, $profileId, $_POST['tools'] ?? []);
+            ProductionPortal\saveAccountServiceRoles($db,$profileId,$_POST);
             if (isset($_POST['link_tools_present'])) ProductionPortal\saveAccountLinkServices($db,$profileId,$_POST['links']??[]);
             saveAccountEmail($db, $profileId, $email);
             saveProfile($db, $profileId, array_intersect_key($_POST, ['first_name' => true, 'last_name' => true]));

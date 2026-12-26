@@ -27,6 +27,7 @@ function saveAccountTools(PDO $db, int $id, mixed $tools): void
     $db->prepare('DELETE FROM portal_client_users WHERE user_id=?')->execute([$id]);
     $stmt=$db->prepare('INSERT INTO portal_client_users (client_id,user_id) VALUES (?,?)');
     foreach (array_unique($tools) as $tool) $stmt->execute([$tool,$id]);
+    $db->prepare('DELETE FROM portal_client_roles WHERE user_id=? AND NOT EXISTS (SELECT 1 FROM portal_client_users a WHERE a.client_id=portal_client_roles.client_id AND a.user_id=portal_client_roles.user_id)')->execute([$id]);
 }
 
 function initializeTeam(PDO $db): void
@@ -43,7 +44,7 @@ function deleteTeamAccount(PDO $db, int $id, int $actor): void
         $stmt->execute([$id]); $account=$stmt->fetch(PDO::FETCH_ASSOC); $stmt->closeCursor();
         if (!$account) throw new InvalidArgumentException('Konto nicht gefunden oder bereits gelöscht.');
         if ($account['admin'] && $account['active'] && (int)$db->query('SELECT COUNT(*) FROM users WHERE admin=1 AND active=1')->fetchColumn() <= 1) throw new InvalidArgumentException('Der letzte aktive Administrator kann nicht gelöscht werden.');
-        foreach (['portal_profiles','portal_account_emails','portal_password_links','portal_remembered_logins','portal_client_users','portal_service_users','portal_client_grants','grants'] as $table) {
+        foreach (['portal_profiles','portal_account_emails','portal_password_links','portal_remembered_logins','portal_client_users','portal_client_roles','portal_service_users','portal_client_grants','grants'] as $table) {
             $stmt=$db->prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?");$stmt->execute([$table]);$exists=$stmt->fetchColumn();$stmt->closeCursor();
             if ($exists) $db->prepare("DELETE FROM $table WHERE user_id=?")->execute([$id]);
         }

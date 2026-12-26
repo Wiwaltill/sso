@@ -21,6 +21,7 @@
                 <?php if ((int) $account['id'] !== (int) $user['id']): ?>
                     <?php $payload = array_intersect_key($account, array_flip(['id', 'username', 'first_name', 'last_name', 'email', 'active', 'admin', 'production-cloud'])); ?>
                     <?php $payload['tools'] = array_values(array_filter(array_column($managedClients, 'id'), static fn(string $id): bool => in_array((string) $account['id'], array_map('strval', $clientAccess[$id] ?? []), true))); ?>
+                    <?php $payload['service_roles']=[];foreach($serviceRoles['assignments'] as $roleClient=>$roleUsers)$payload['service_roles'][$roleClient]=$roleUsers[$account['id']]??[]; ?>
                     <?php $payload['links']=array_values(array_map('strval',array_column(array_filter($services,static fn(array $link):bool=>in_array((string)$account['id'],array_map('strval',$linkAccess[$link['id']]??[]),true)),'id'))); ?>
                     <button class="btn btn-sm btn-outline-primary" type="button" data-open-dialog="team-dialog"
                             data-account="<?= e(json_encode($payload, JSON_THROW_ON_ERROR)) ?>"><i class="bi bi-pencil-fill service-icon me-1" aria-hidden="true"></i>Bearbeiten</button>
@@ -65,6 +66,7 @@
                         <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
                         <input type="hidden" name="action" value="<?= e($client['access_action']) ?>">
                         <input type="hidden" name="<?= e($client['access_field']) ?>" value="<?= e((string)$client['id']) ?>">
+                        <?php if($client['access_action']==='client_access'): ?><input type="hidden" name="role_assignments_present" value="1"><?php endif ?>
                         <fieldset>
                             <legend class="visually-hidden">Konten für <?= e($client['name']) ?> freigeben</legend>
                             <?php foreach ($accounts as $account): ?>
@@ -74,8 +76,16 @@
                                         <?= in_array((string) $account['id'], $chosenUsers, true) ? 'checked' : '' ?>>
                                     <?= e(profileName($account)) ?> · <?= e($account['username']) ?>
                                 </label>
+                                <?php if($client['access_action']==='client_access'){
+                                    $roleCatalog=$serviceRoles['catalog'][$clientId]??[];$roleEnabled=$serviceRoles['enabled'][$clientId]??false;
+                                    $rolePrefix='service_roles['.$account['id'].']';
+                                    $roleSelected=$editingAccess&&isset($_POST['role_assignments_present'])?($_POST['service_roles'][$account['id']]??[]):($serviceRoles['assignments'][$clientId][$account['id']]??[]);
+                                    $roleSelected=is_array($roleSelected)?$roleSelected:[];
+                                    require __DIR__.'/service-role-fields.php';
+                                } ?>
                             <?php endforeach ?>
                         </fieldset>
+                        <?php if($client['access_action']==='client_access'): ?><input type="hidden" name="role_form_complete" value="1"><?php endif ?>
                         <button class="btn btn-primary align-self-start" type="submit"><i class="bi bi-floppy-fill service-icon me-1" aria-hidden="true"></i>Freigaben speichern</button>
                     </form>
                 </details>
@@ -105,11 +115,17 @@
         <label class="form-check"><input class="form-check-input" type="checkbox" name="admin"> Administrator</label>
         <small class="text-body-secondary">Administratoren verwalten Konten, Dienstfreigaben und Systemeinstellungen. Tool-Freigaben werden separat ausgewählt.</small>
         <input type="hidden" name="tools_present" value="1">
+        <input type="hidden" name="tool_roles_present" value="1">
         <input type="hidden" name="link_tools_present" value="1">
         <fieldset>
             <legend class="h6">Tools freigeben</legend>
             <?php foreach ($managedClients as $client): ?>
                 <label class="form-check"><input class="form-check-input" type="checkbox" name="tools[]" value="<?= e($client['id']) ?>"> <?= e($client['name']) ?></label>
+                <?php
+                $roleCatalog=$serviceRoles['catalog'][$client['id']]??[];$roleEnabled=$serviceRoles['enabled'][$client['id']]??false;
+                $rolePrefix='tool_roles['.$client['id'].']';$roleSelected=[];$roleTool=$client['id'];
+                require __DIR__.'/service-role-fields.php';unset($roleTool);
+                ?>
             <?php endforeach ?>
             <?php foreach($services as $link): ?><label class="form-check"><input class="form-check-input" type="checkbox" name="links[]" value="<?= (int)$link['id'] ?>"> <?= e($link['name']) ?> <span class="small text-body-secondary">· Link ohne SSO</span></label><?php endforeach ?>
             <?php if (!$managedClients && !$apps && !$services): ?><p class="small text-body-secondary">Noch keine Tools gekoppelt.</p><?php endif ?>
@@ -117,6 +133,7 @@
                 <label class="form-check"><input class="form-check-input" type="checkbox" name="<?= e($key) ?>"> <?= e($ssoServices[$key]['name'] ?? $name) ?></label>
             <?php endforeach ?>
         </fieldset>
+        <input type="hidden" name="role_form_complete" value="1">
         <button class="btn btn-primary align-self-start" data-account-save><i class="bi bi-person-plus-fill service-icon me-1" aria-hidden="true"></i><span data-account-save-label>Konto anlegen</span></button>
     </form>
 </dialog>
