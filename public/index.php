@@ -243,8 +243,8 @@ try {
         $action = $_POST['action'] ?? '';
         $destination = 'index.php';
         if(in_array($action,['client_save','client_access','account'],true)
-            && (isset($_POST['role_catalog_present'])||isset($_POST['role_assignments_present'])||isset($_POST['tool_roles_present']))
-            && ($_POST['role_form_complete']??'')!=='1')throw new InvalidArgumentException('Das Rollenformular wurde nicht vollständig übertragen. Es wurde nichts gespeichert. Bitte die PHP-Eingabegrenzen prüfen.');
+            && (isset($_POST['role_catalog_present'])||isset($_POST['role_assignments_present'])||isset($_POST['tool_roles_present'])||isset($_POST['saml_encryption_present']))
+            && ($_POST['role_form_complete']??'')!=='1')throw new InvalidArgumentException('Das Formular wurde nicht vollständig übertragen. Es wurde nichts gespeichert. Bitte die PHP-Eingabegrenzen prüfen.');
         if ($action === 'logout') {
             forgetRememberedLogin($db);
             $_SESSION = ['signed_out'=>true];

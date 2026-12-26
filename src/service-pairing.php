@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 namespace ProductionPortal;
+require_once __DIR__.'/saml-encryption.php';
 use PDO;
 use PortalSuitePairing\Http;
 require_once __DIR__.'/portal-pairing/Http.php';
@@ -98,7 +99,7 @@ function parseServiceMetadata(string $xml): array
         foreach([$doc->documentElement] as $node)if($node&&$node->hasAttribute('validUntil')){
             $until=strtotime($node->getAttribute('validUntil'));if($until===false||$until<=time())throw new \InvalidArgumentException('Die SAML-Metadaten sind abgelaufen oder enthalten ein ungültiges Ablaufdatum.');
         }
-        $xp=new \DOMXPath($doc);$xp->registerNamespace('md','urn:oasis:names:tc:SAML:2.0:metadata');
+        $xp=new \DOMXPath($doc);$xp->registerNamespace('md','urn:oasis:names:tc:SAML:2.0:metadata');$xp->registerNamespace('ds','http://www.w3.org/2000/09/xmldsig#');
         $entities=$xp->query('/md:EntityDescriptor | /md:EntitiesDescriptor/md:EntityDescriptor');$services=[];
         foreach($entities as $entity){
             if($entity->hasAttribute('validUntil')){$until=strtotime($entity->getAttribute('validUntil'));if($until===false||$until<=time())throw new \InvalidArgumentException('Die SAML-Metadaten sind abgelaufen.');}
@@ -106,9 +107,19 @@ function parseServiceMetadata(string $xml): array
             if($descriptors->length!==1||!in_array('urn:oasis:names:tc:SAML:2.0:protocol',preg_split('/\s+/',trim($descriptors->item(0)->getAttribute('protocolSupportEnumeration'))),true))continue;
             $id=$entity->getAttribute('entityID');
             if(strlen($id)>2048||!preg_match('~\A(?:https://|urn:)[^\x00-\x20\x7f<>"\\\\]+\z~',$id))throw new \InvalidArgumentException('Ungültige SP-Entity-ID in den Metadaten.');
+            $certificates=[];
+            foreach($xp->query('./md:SPSSODescriptor/md:KeyDescriptor[not(@use) or @use="encryption"]/ds:KeyInfo/ds:X509Data/ds:X509Certificate',$entity) as $certNode){
+                $raw=preg_replace('/\s+/','',$certNode->textContent);
+                $pem=spEncryptionCertificate("-----BEGIN CERTIFICATE-----\n".chunk_split($raw,64,"\n")."-----END CERTIFICATE-----\n",false);
+                $fingerprint=openssl_x509_fingerprint($pem,'sha256');
+                $certInfo=openssl_x509_parse($pem);
+                $certificates[$fingerprint]=['certificate'=>$pem,'fingerprint'=>$fingerprint,'expires'=>(int)$certInfo['validTo_time_t'],'valid_now'=>$certInfo['validFrom_time_t']<=time()&&$certInfo['validTo_time_t']>time()];
+                if(count($certificates)>10)throw new \InvalidArgumentException('Die Metadaten enthalten zu viele Verschlüsselungszertifikate.');
+            }
+            $certificates=array_values($certificates);usort($certificates,static fn(array $a,array $b):int=>(int)$b['valid_now']<=>(int)$a['valid_now']);
             foreach($xp->query('./md:SPSSODescriptor/md:AssertionConsumerService[@Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST"]',$entity) as $acs){
                 try{$url=httpsUrl($acs->getAttribute('Location'));}catch(\RuntimeException){continue;}
-                $services[]=['entity'=>$id,'callback'=>$url];
+                $services[]=['entity'=>$id,'callback'=>$url,'encryption_certificates'=>array_values($certificates)];
             }
         }
         if(!$services||count($services)>30)throw new \InvalidArgumentException('Keine eindeutige Auswahl unterstützter SAML-Dienste mit HTTPS-ACS (HTTP-POST) gefunden.');

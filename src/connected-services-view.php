@@ -96,6 +96,21 @@
                             <label class="form-label mt-2 d-block">SP-Entity-ID<input class="form-control" name="saml_entity_id" maxlength="2048" value="<?= e($editing ? (string)($_POST['saml_entity_id']??'') : ($service['saml_entity_id']??'')) ?>" placeholder="Automatisch: eindeutige Dienstkennung"></label>
                             <small class="text-body-secondary">Die HTTPS-Rücksprungadresse ist die ACS-URL (HTTP-POST). NameID ist die stabile Portal-ID. Persönliche Freigaben gelten auch für SAML.</small>
                         </details>
+                        <?php
+                        $spEncryption=$service?ProductionPortal\samlEncryptionSettings($db,$clientId):['enabled'=>0,'certificate'=>''];
+                        $encryptEnabled=$editing&&isset($_POST['saml_encryption_present'])?isset($_POST['saml_encrypt']):(bool)$spEncryption['enabled'];
+                        $spCertificate=$editing&&is_string($_POST['saml_sp_certificate']??null)?$_POST['saml_sp_certificate']:$spEncryption['certificate'];
+                        ?>
+                        <details data-saml-encryption <?= $encryptEnabled?'open':'' ?>>
+                            <summary class="text-body-secondary">SAML-Assertion verschlüsseln</summary>
+                            <div class="vstack gap-2 mt-2">
+                                <input type="hidden" name="saml_encryption_present" value="1">
+                                <label class="form-check"><input class="form-check-input" type="checkbox" name="saml_encrypt" <?= $encryptEnabled?'checked':'' ?>> Assertions für diesen Dienst verschlüsseln</label>
+                                <label class="form-label">Öffentliches Verschlüsselungszertifikat des Dienstes<textarea class="form-control font-monospace" name="saml_sp_certificate" rows="5" maxlength="32768" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"><?= e($spCertificate) ?></textarea></label>
+                                <p class="small text-body-secondary mb-0">Aus den SP-Metadaten übernehmen oder das öffentliche X.509-Zertifikat hier einfügen. Der zugehörige private Schlüssel bleibt ausschließlich in der Anwendung. Änderungen werden erst beim Speichern übernommen. In WordPress „Reject Unencrypted Assertions“ erst nach erfolgreichem Test aktivieren.</p>
+                                <?php if($spCertificate!==''&&function_exists('openssl_x509_parse')&&($spInfo=@openssl_x509_parse($spCertificate))): ?><p class="small text-body-secondary text-break mb-0">Zertifikat gültig bis <?= e(gmdate('d.m.Y',(int)($spInfo['validTo_time_t']??0))) ?> · SHA-256: <?= e((string)openssl_x509_fingerprint($spCertificate,'sha256')) ?></p><?php endif ?>
+                            </div>
+                        </details>
                         <input type="hidden" name="role_form_complete" value="1">
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-primary" name="action" value="client_save"><i class="bi bi-<?= $service ? 'floppy-fill' : 'plus-lg' ?> service-icon me-1" aria-hidden="true"></i><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>

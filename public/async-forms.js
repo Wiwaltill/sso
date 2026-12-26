@@ -105,6 +105,25 @@
                     form.elements.callback.value = item.callback;
                     form.elements.external_saml.checked = true;
                     form.elements.callback.closest('details').open = true;
+                    const field = form.elements.saml_sp_certificate;
+                    if (field) {
+                        const certificates = item.encryption_certificates || [];
+                        field.value = certificates[0]?.certificate || '';
+                        preview.querySelector('[data-encryption-choice]')?.remove();
+                        const choice = document.createElement('label'); choice.className = 'form-label d-block text-break'; choice.dataset.encryptionChoice = '';
+                        choice.textContent = certificates.length ? 'Öffentliches SP-Verschlüsselungszertifikat – vor dem Speichern prüfen:' : 'Keine Verschlüsselungszertifikate in diesen Metadaten. Bei Bedarf ein öffentliches SP-Zertifikat manuell eintragen.';
+                        if (certificates.length) {
+                            const certSelect = document.createElement('select'); certSelect.className = 'form-select';
+                            certificates.forEach((cert,index) => {
+                                const option = document.createElement('option'); option.value = String(index);
+                                option.textContent = `SHA-256 ${cert.fingerprint} · gültig bis ${new Date(cert.expires * 1000).toLocaleDateString('de-DE')}${cert.valid_now === false ? ' · aktuell nicht gültig' : ''}`;
+                                certSelect.append(option);
+                            });
+                            certSelect.addEventListener('change', () => { field.value = certificates[Number(certSelect.value)].certificate; drafts.add(form); });
+                            choice.append(certSelect); field.closest('details').open = true;
+                        }
+                        preview.append(choice);
+                    }
                     drafts.add(form);
                 };
                 select.addEventListener('change', apply); label.append(select); preview.replaceChildren(label); apply();

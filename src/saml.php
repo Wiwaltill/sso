@@ -157,6 +157,11 @@ function samlResponse(PDO $db, string $issuer, array $request, int $userId): str
     $key=new \RobRichards\XMLSecLibs\XMLSecurityKey(\RobRichards\XMLSecLibs\XMLSecurityKey::RSA_SHA256,['type'=>'private']);
     $key->loadKey($keys['private_key']);
     $assertion->setSignatureKey($key); $assertion->setCertificates([$keys['certificate']]);
+    $encryption=samlEncryptionSettings($db,$request['client']);
+    if($encryption['enabled']){
+        try{$assertion=encryptedSamlAssertion($assertion,spEncryptionCertificate($encryption['certificate']));}
+        catch(\Throwable $e){throw new DomainException('Die SAML-Assertion konnte nicht für den Dienst verschlüsselt werden. Bitte dessen Verschlüsselungszertifikat in der Portalverwaltung prüfen.',503);}
+    }
     $response=new \SAML2\Response(); $response->setIssuer($idp);
     $response->setDestination($request['acs']); $response->setInResponseTo($request['id']);
     $response->setStatus(['Code'=>\SAML2\Constants::STATUS_SUCCESS]); $response->setAssertions([$assertion]);
