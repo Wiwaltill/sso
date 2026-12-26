@@ -20,10 +20,11 @@ function serviceLaunchPage(string $target,string $nonce,array $design,bool $hasL
     return portalTransferPage(httpsUrl($target),null,'',$nonce,$design,$hasLogo,$service);
 }
 
-function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce,array $design,bool $hasLogo,string $service): string
+function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce,array $design,bool $hasLogo,string $service,?array $consent=null): string
 {
+    $confirm=$consent!==null;
     $launch=$xml===null;
-    $heading=$launch?'Dienst wird geöffnet':'Anmeldung wird fortgesetzt';
+    $heading=$confirm?'Anmeldung bestätigen':($launch?'Dienst wird geöffnet':'Anmeldung wird fortgesetzt');
     $e=static fn(string $s):string=>htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
     $assets=rtrim(dirname($_SERVER['SCRIPT_NAME']??'/index.php'),'/').'/';
     $primary=preg_match('/\A#[a-f0-9]{6}\z/i',$design['primary_color']??'')?$design['primary_color']:'#0d6efd';
@@ -33,17 +34,37 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
     ob_start(); ?>
 <!doctype html><html lang="de" data-default-theme="<?= $theme ?>" data-bs-theme="<?= $theme==='dark'?'dark':'light' ?>"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title><?= $launch?'Dienst öffnen':'Anmeldung fortsetzen' ?> · Produktionsportal<?= $company!==''?' · '.$e($company):'' ?></title>
+<title><?= $confirm?'Anmeldung bestätigen':($launch?'Dienst öffnen':'Anmeldung fortsetzen') ?> · Produktionsportal<?= $company!==''?' · '.$e($company):'' ?></title>
 <link rel="icon" href="<?= $e($assets) ?>assets/portal-tab.png"><link rel="stylesheet" href="<?= $e($assets) ?>assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="<?= $e($assets) ?>portal.css">
 <script src="<?= $e($assets) ?>theme.js"></script>
 <style nonce="<?= $e($nonce) ?>">:root{--portal-primary:<?= $primary ?>;--portal-primary-rgb:<?= implode(', ',array_map('hexdec',str_split(substr($primary,1),2))) ?>;--portal-primary-ink:<?= brandInk($primary) ?>;--portal-header:<?= $header ?>;--portal-header-ink:<?= brandInk($header) ?>}</style>
 </head><body class="d-flex flex-column min-vh-100"><header class="portal-navbar shadow-sm py-3"><div class="container d-flex align-items-center gap-2 text-break">
 <?php if($hasLogo): ?><img class="portal-logo" src="<?= $e($assets) ?>brand-logo.php" alt=""><?php endif ?><strong class="navbar-brand text-wrap"><?= $e($company!==''?$company.' · Produktionsportal':'Produktionsportal') ?></strong></div></header>
-<main class="container py-5 flex-grow-1"><section class="card shadow-sm mx-auto portal-login"><div class="card-body p-4">
-<h1 class="h4"><?= $heading ?></h1><p role="status"><?php if($launch): ?><strong><?= $e($service) ?></strong> wird für dich geöffnet.<?php else: ?>Du wirst<?= $service!==''?' bei <strong>'.$e($service).'</strong>':'' ?> angemeldet.<?php endif ?></p>
+<main class="container py-5 flex-grow-1"><section class="card shadow-sm mx-auto <?= $confirm?'portal-consent':'portal-login' ?>"><div class="card-body p-4">
+<h1 class="h4"<?= $confirm?' tabindex="-1" autofocus':'' ?>><?= $heading ?></h1>
+<?php if($confirm): ?>
+<p>Mit der Anmeldung werden folgende Daten an <strong><?= $e($service) ?></strong> übermittelt:</p>
+<?php if($consent['changed']): ?><p class="alert alert-warning" role="alert">Die Datenfelder haben sich inzwischen geändert. Bitte prüfe die aktualisierte Liste und bestätige erneut.</p><?php endif ?>
+<table class="table portal-consent-data"><caption class="visually-hidden">Übermittelte Daten und Werte</caption><thead><tr><th scope="col">Datenfeld</th><th scope="col">Wert</th></tr></thead><tbody>
+<?php $labels=['NameID'=>'Konto-ID','username'=>'Benutzername','name'=>'Anzeigename','first_name'=>'Vorname','last_name'=>'Nachname','email'=>'E-Mail-Adresse','urn:roles'=>'Dienstrollen'];
+foreach(['NameID'=>[$consent['subject']]]+$consent['attributes'] as $field=>$values): ?>
+<tr><th scope="row"><?= $e($labels[$field]??$field) ?></th><td><?php if(!$values): ?><span class="text-body-secondary">Keine</span><?php else: ?><ul class="list-unstyled mb-0"><?php foreach($values as $value): ?><li><?= $value!==''?$e((string)$value):'<span class="text-body-secondary">Nicht hinterlegt</span>' ?></li><?php endforeach ?></ul><?php endif ?></td></tr>
+<?php endforeach ?>
+<tr><th scope="row">Technischer Einmalcode</th><td class="small text-body-secondary">Kurzlebiger Code für die Portal-Anbindung. Wird erst nach der Bestätigung erzeugt; enthält kein Passwort.</td></tr>
+</tbody></table>
+<p class="small text-body-secondary">„Bestätigen &amp; merken“ merkt sich die Datenfelder für dein Konto und diesen Dienst. Ändert sich die Feldliste, fragen wir erneut. Änderungen einzelner Werte lösen keine neue Abfrage aus.</p>
+<form method="post" action="<?= $e(withQuery('index.php',['saml_login'=>$consent['handle']])) ?>" class="d-flex flex-wrap gap-2" data-saml-consent>
+<input type="hidden" name="action" value="saml_consent"><input type="hidden" name="csrf" value="<?= $e($consent['csrf']) ?>"><input type="hidden" name="saml_handle" value="<?= $e($consent['handle']) ?>">
+<button class="btn btn-outline-primary" type="submit" name="decision" value="once">Bestätigen</button>
+<button class="btn btn-primary" type="submit" name="decision" value="remember">Bestätigen &amp; merken</button>
+<button class="btn btn-outline-secondary" type="submit" name="decision" value="cancel">Abbrechen</button>
+</form>
+<?php else: ?>
+<p role="status"><?php if($launch): ?><strong><?= $e($service) ?></strong> wird für dich geöffnet.<?php else: ?>Du wirst<?= $service!==''?' bei <strong>'.$e($service).'</strong>':'' ?> angemeldet.<?php endif ?></p>
 <?php if($launch): ?><a id="portal-service-continue" class="btn btn-primary" href="<?= $e($acs) ?>" rel="noreferrer">Weiter</a><?php else: ?>
 <form id="portal-saml-transfer" method="post" action="<?= $e($acs) ?>"><input type="hidden" name="SAMLResponse" value="<?= $e(base64_encode($xml)) ?>"><input type="hidden" name="RelayState" value="<?= $e($relay) ?>"><button type="submit" class="btn btn-primary">Weiter</button></form><?php endif ?>
 <p class="small text-body-secondary mt-3 mb-0">Falls die automatische Weiterleitung nicht startet, wähle „Weiter“.</p>
-</div></section></main><?php require_once __DIR__.'/portal-updater/footer.php'; \PortalSuiteUi\footer('Produktionsportal','Wiwaltill/sso',null); ?><script nonce="<?= $e($nonce) ?>"><?php if($launch): ?>setTimeout(()=>location.replace(document.getElementById('portal-service-continue').href),900)<?php else: ?>document.getElementById('portal-saml-transfer').requestSubmit()<?php endif ?></script></body></html>
+<?php endif ?>
+</div></section></main><?php require_once __DIR__.'/portal-updater/footer.php'; \PortalSuiteUi\footer('Produktionsportal','Wiwaltill/sso',null); ?><?php if(!$confirm): ?><script nonce="<?= $e($nonce) ?>"><?php if($launch): ?>setTimeout(()=>location.replace(document.getElementById('portal-service-continue').href),900)<?php else: ?>document.getElementById('portal-saml-transfer').requestSubmit()<?php endif ?></script><?php endif ?></body></html>
 <?php return (string)ob_get_clean();
 }

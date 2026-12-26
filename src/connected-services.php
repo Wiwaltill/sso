@@ -9,9 +9,11 @@ require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/service-pairing.php';
 require_once __DIR__.'/service-roles.php';
 require_once __DIR__.'/saml-encryption.php';
+require_once __DIR__.'/saml-consent.php';
 
 function initializeConnectedServices(PDO $db): void
 {
+    initializeSamlConsent($db);
     $db->exec('CREATE TABLE IF NOT EXISTS portal_clients (
         id TEXT PRIMARY KEY NOT NULL, secret_hash TEXT NOT NULL, name TEXT NOT NULL,
         description TEXT NOT NULL, url TEXT NOT NULL, callback TEXT NOT NULL, icon TEXT NOT NULL
@@ -220,7 +222,7 @@ function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array
     $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
     $db->prepare('DELETE FROM portal_client_status WHERE client_id = ?')->execute([$id]);
     if ($remove) {
-        foreach(['portal_client_encryption','portal_client_roles','portal_client_role_options','portal_client_role_settings'] as $table)$db->prepare("DELETE FROM $table WHERE client_id=?")->execute([$id]);
+        foreach(['portal_saml_confirmations','portal_client_encryption','portal_client_roles','portal_client_role_options','portal_client_role_settings'] as $table)$db->prepare("DELETE FROM $table WHERE client_id=?")->execute([$id]);
         $db->prepare('DELETE FROM portal_client_users WHERE client_id = ?')->execute([$id]);
     }
     $db->commit();

@@ -44,6 +44,7 @@ jobs:
         run: |
           set -euo pipefail
           php portal/tests/auth-ui.php
+          php portal/tests/saml-consent.php
           php portal/tests/service-roles.php
           php portal/tests/team.php
           php portal/tests/service-create-access.php
@@ -100,3 +101,6 @@ jobs:
 
       - name: Per-service assertion encryption and metadata certificates
         run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/saml-encryption-browser.cjs
+
+      - name: First-login data confirmation and remembered field sets
+        run: NODE_PATH="$RUNNER_TEMP/auth-ui/node_modules" node tests/saml-consent-browser.cjs

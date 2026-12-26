@@ -5,6 +5,7 @@ namespace ProductionPortal;
 
 use PDO;
 use DomainException;
+require_once __DIR__.'/saml-consent.php';
 
 function samlAvailable(): bool
 {
@@ -118,19 +119,31 @@ function samlRequest(PDO $db, string $issuer, array $query): array
         'force'=>$request->getForceAuthn(), 'passive'=>$request->getIsPassive()];
 }
 
-function samlResponse(PDO $db, string $issuer, array $request, int $userId): string
+function samlLoginData(PDO $db,array $request,int $userId): array
 {
-    samlBoot();
-    samlInitialize($db);
     if (($request['expires']??0)<=time()) throw new DomainException('Die SAML-Anmeldung ist abgelaufen. Bitte erneut starten.', 400);
     // Recheck the service, active account and personal grant when issuing the assertion.
-    $stmt=$db->prepare("SELECT u.* FROM users u JOIN portal_client_users a ON a.user_id=u.id JOIN portal_clients c ON c.id=a.client_id
+    $stmt=$db->prepare("SELECT u.*,c.name AS service_name FROM users u JOIN portal_client_users a ON a.user_id=u.id JOIN portal_clients c ON c.id=a.client_id
         WHERE u.id=? AND u.active=1 AND c.id=? AND c.secret_hash=? AND c.callback=? AND COALESCE(c.saml_entity_id,'urn:production-portal:service:' || c.id)=?");
     $stmt->execute([$userId,$request['client'],$request['key_hash'],$request['acs'],$request['entity']]);
     $user=$stmt->fetch(PDO::FETCH_ASSOC);
     if (!$user) throw new DomainException('Für dieses Konto ist der Dienst nicht freigegeben.', 403);
-    $keys=samlCredentials($db);
     $profile=connectedProfile($db,$request['client'],(string)$userId) ?? [];
+    $display=trim(($profile['first_name']??'').' '.($profile['last_name']??'')) ?: $user['username'];
+    $attributes=['username'=>[$user['username']], 'name'=>[$display],
+        'email'=>[$profile['email']??''], 'first_name'=>[$profile['first_name']??''], 'last_name'=>[$profile['last_name']??'']];
+    $roles=samlServiceRoles($db,$request['client'],$userId);
+    if($roles!==null)$attributes['urn:roles']=$roles;
+    return ['attributes'=>$attributes,'service'=>$user['service_name']];
+}
+
+function samlResponse(PDO $db, string $issuer, array $request, int $userId, ?array $confirmedFields=null): string
+{
+    samlBoot();
+    samlInitialize($db);
+    $identity=samlLoginData($db,$request,$userId);
+    if($confirmedFields!==null && samlConsentFields($identity)!==$confirmedFields)throw new DomainException('Die übertragenen Datenfelder haben sich geändert. Bitte die Anmeldung erneut starten.',409);
+    $keys=samlCredentials($db);
     $now=time(); $code=token();
     $assertion=new \SAML2\Assertion();
     $idp=new \SAML2\XML\saml\Issuer(); $idp->setValue($issuer);
@@ -147,12 +160,7 @@ function samlResponse(PDO $db, string $issuer, array $request, int $userId): str
     $confirmation=new \SAML2\XML\saml\SubjectConfirmation();
     $confirmation->setMethod('urn:oasis:names:tc:SAML:2.0:cm:bearer'); $confirmation->setSubjectConfirmationData($data);
     $assertion->setSubjectConfirmation([$confirmation]);
-    $display=trim(($profile['first_name']??'').' '.($profile['last_name']??'')) ?: $user['username'];
-    $attributes=['username'=>[$user['username']], 'name'=>[$display],
-        'email'=>[$profile['email']??''], 'first_name'=>[$profile['first_name']??''], 'last_name'=>[$profile['last_name']??''],
-        'portal_api_code'=>[$code]];
-    $roles=samlServiceRoles($db,$request['client'], $userId);
-    if($roles!==null)$attributes['urn:roles']=$roles;
+    $attributes=$identity['attributes']+['portal_api_code'=>[$code]];
     $assertion->setAttributes($attributes);
     $key=new \RobRichards\XMLSecLibs\XMLSecurityKey(\RobRichards\XMLSecLibs\XMLSecurityKey::RSA_SHA256,['type'=>'private']);
     $key->loadKey($keys['private_key']);

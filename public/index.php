@@ -280,6 +280,11 @@ try {
                 forgetRememberedLogin($db);
             }
             $destination = loginReturnTarget($_POST['return_to'] ?? null);
+        } elseif ($action === 'saml_consent' && $user) {
+            $handle=$_POST['saml_handle']??null;
+            $pending=validToken($handle)?($_SESSION['saml_requests'][$handle]??null):null;
+            if(!is_array($pending))throw new DomainException('Die SAML-Anmeldung ist ungültig oder wurde bereits abgeschlossen.',400);
+            ProductionPortal\samlContinue($db,httpsUrl($config['portal_url']),$handle,$pending,(int)$user['id'],$design,$hasLogo,$_POST);
         } elseif ($action === 'profile' && $user) {
             $email = emailAddress($_POST['email'] ?? '', true);
             if ($email !== $user['email']) {
@@ -483,10 +488,7 @@ try {
     if(isset($_GET['saml_login']) && !$samlRequest)throw new DomainException('Die SAML-Anmeldung ist ungültig oder wurde bereits abgeschlossen.',400);
     if($samlRequest && ($samlRequest['expires']??0)<=time()){unset($_SESSION['saml_requests'][$samlHandle]);throw new DomainException('Die SAML-Anmeldung ist abgelaufen. Bitte im Dienst erneut starten.',400);}
     if($user && $samlRequest){
-        unset($_SESSION['saml_requests'][$samlHandle]);
-        $xml=ProductionPortal\samlResponse($db,httpsUrl($config['portal_url']),$samlRequest,(int)$user['id']);
-        $stmt=$db->prepare('SELECT name FROM portal_clients WHERE id=?');$stmt->execute([$samlRequest['client']]);
-        ProductionPortal\samlPost($samlRequest['acs'],$xml,$samlRequest['relay'],$design,$hasLogo,(string)$stmt->fetchColumn());
+        ProductionPortal\samlContinue($db,httpsUrl($config['portal_url']),$samlHandle,$samlRequest,(int)$user['id'],$design,$hasLogo);
     }
     $request = $_SESSION['request'] ?? null;
     if ($request && $request[3] <= time()) {
