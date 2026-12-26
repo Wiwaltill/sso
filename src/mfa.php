@@ -133,7 +133,7 @@ function passkeyOrigin(string $json,string $url): void
 function finishPortalLogin(PDO $db,array $account,bool $remember): void
 {
     session_regenerate_id(true);
-    unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge']);
+    unset($_SESSION['mfa_pending'],$_SESSION['passkey_challenge'],$_SESSION['totp_setup'],$_SESSION['recovery_codes']);
     $_SESSION['user_id']=(int)$account['id'];$_SESSION['expires']=time()+1800;
     $_SESSION['credential']=hash('sha256',$account['password']);$_SESSION['csrf']=token();
     $_SESSION['mfa_verified']=time();

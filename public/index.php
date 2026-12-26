@@ -287,8 +287,9 @@ try {
             try { require dirname(__DIR__).'/src/mfa-actions.php'; }
             catch(ReportUri\Passkeys\WebAuthnException $exception){throw new DomainException('Der Passkey konnte nicht bestätigt werden. Bitte versuche es erneut.',403);}
         } elseif ($action === 'session_revoke' && $user) {
-            $id=$_POST['session_id']??'';
-            ProductionPortal\revokePortalSessions($db,(int)$user['id'],is_string($id)?$id:'',($_POST['others']??'')==='1');
+            $others=($_POST['others']??'')==='1';
+            $id=$others?($_SESSION['portal_session']??''):($_POST['session_id']??'');
+            ProductionPortal\revokePortalSessions($db,(int)$user['id'],is_string($id)?$id:'',$others);
             $_SESSION['notice']='Sitzung abgemeldet.';
             $destination='index.php';
             if($id===($_SESSION['portal_session']??'') && ($_POST['others']??'')!=='1'){
@@ -320,6 +321,7 @@ try {
             $destination .= '?page=profile';
         } elseif ($action === 'password' && $user) {
             $hash = changeProfilePassword($db, $user, $_POST);
+            unset($_SESSION['totp_setup'],$_SESSION['passkey_challenge']);
             $db->prepare('DELETE FROM portal_remembered_logins WHERE user_id = ?')->execute([$user['id']]);
             forgetRememberedLogin($db);
             session_regenerate_id(true);
@@ -650,7 +652,6 @@ if ($user && isset($_GET['launch']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'G
         exit;
     }
 }
-$title = ($design['company_name'] !== '' ? $design['company_name'] . ' · ' : '') . 'Produktionsportal';
 $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'System · ', $showTeam => 'Team · ', $showProfile => 'Mein Profil · ', default => '' } . 'Produktionsportal' . ($design['company_name'] !== '' ? ' · ' . $design['company_name'] : '');
 ?>
 <!doctype html>

@@ -6,6 +6,7 @@ require __DIR__.'/../src/sessions.php';
 require __DIR__.'/../src/mfa.php';
 use function ProductionPortal\{initializeRememberedLogins,initializeSessions,initializeMfa,registerPortalSession,validPortalSession,revokePortalSessions,rememberLogin,restorePortalSession,totp,verifyMfaCode,newRecoveryCodes};
 ob_start();
+session_start();
 function expect(bool $value,string $message): void {if(!$value)throw new RuntimeException($message);}
 $db=new PDO('sqlite::memory:');$db->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 $db->exec('CREATE TABLE users(id INTEGER PRIMARY KEY,active INTEGER,password TEXT)');
@@ -48,4 +49,8 @@ expect(!validPortalSession($db,$account),'Legacy session cannot bypass newly ena
 try {ProductionPortal\passkeyOrigin('{"origin":"https://other.example.test"}','https://portal.example.test/index.php');throw new RuntimeException('Wrong origin accepted');}catch(DomainException $expected){}
 ProductionPortal\passkeyOrigin('{"origin":"https://portal.example.test","crossOrigin":false}','https://portal.example.test/index.php');
 expect(ProductionPortal\passkeyServer('https://portal.example.test/index.php') instanceof ReportUri\Passkeys\WebAuthn,'Bundled WebAuthn autoloader');
+$_SESSION['totp_setup']=['secret'=>$secret];$_SESSION['recovery_codes']=['previous-account'];
+ProductionPortal\finishPortalLogin($db,$account,false);
+expect(!isset($_SESSION['totp_setup']) && !isset($_SESSION['recovery_codes']),'New authentication clears pending factor setup and one-time displays');
+expect(validPortalSession($db,$account),'New authentication registers its current session');
 ob_end_clean();echo "PASS account sessions, TOTP, recovery and passkey origin\n";
