@@ -138,3 +138,7 @@ Beim **Hinzufügen** eines Link- oder gekoppelten SSO-Dienstes lassen sich aktiv
 Alle öffentlichen PHP-Einstiege senden `X-Robots-Tag: noindex, nofollow`, einschließlich Anmeldung, Einrichtung, Passwortseiten, API und dynamischer Bilder. Der Header wird vor möglichen Weiterleitungen, Fehlern und Wartungsantworten gesetzt. Suchmaschinen, die diese Anweisung beachten, sollen diese Antworten nicht indexieren oder ihren Links folgen.
 
 Die URLs werden nicht zusätzlich per `robots.txt` für den Abruf gesperrt: Suchmaschinen müssen den Header lesen können. Bereits indexierte URLs verschwinden erst nach erneutem Crawlen; serverseitige Regeln dürfen den Header nicht entfernen. Dies ersetzt keine Anmeldung oder Zugriffskontrolle.
+
+## Automatische Bereinigung nach Uploads
+
+Nach einem vollständig übertragenen und zweimal geprüften Programmstand läuft eine gedrosselte Hintergrundbereinigung. Nachweislich veralteter, unveränderter Programmcode wird außerhalb des Webroots gesichert; Nutzdaten und Konfiguration bleiben geschützt. Unbekannte Dateien werden nur privat protokolliert. Beim ersten Durchlauf entsteht zunächst die Ausgangsbasis. Das mitgelieferte `src/portal-updater/program-files.php` beim Upload mit übertragen. [Betrieb und Entwicklungsregeln](integrations/background-cleanup.md).

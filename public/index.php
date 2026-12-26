@@ -47,6 +47,11 @@ if (isset($_GET['api'])) {
     connectedApi(dirname(__DIR__), $file, $_GET['api']);
 }
 
+if(PHP_SAPI!=='cli' && is_file(dirname(__DIR__).'/src/portal-updater'.'/cleanup.php') && is_file(dirname(__DIR__).'/src/portal-updater'.'/program-files.php'))try{
+    require_once dirname(__DIR__).'/src/portal-updater'.'/cleanup.php';
+    \PortalSuiteMaintenance\Cleanup::register(['root'=>dirname(__DIR__),'webroot'=>__DIR__,'state'=>dirname(__DIR__).'/.portal-updater','protected_roots'=>[]]);
+}catch(\Throwable $ignored){}
+
 register_shutdown_function(static function()use($file){
     if(!file_exists($file))return;
     try{$cfg=require $file;$db=portalDb(dirname(__DIR__));if($db->inTransaction())return;ProductionPortal\dispatchConnectedNotifications($db,httpsUrl($cfg['portal_url']));}catch(Throwable $e){}

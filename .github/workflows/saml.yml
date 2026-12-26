@@ -44,6 +44,9 @@ jobs:
         run: |
           set -euo pipefail
           php portal/tests/auth-ui.php
+          php portal/tests/cleanup.php
+          python3 portal/tests/cleanup-builder.py
+          php portal/src/portal-updater/build-manifest.php --check
           php apps/power-planner/tests/logout-page.php
           python3 apps/Tourlabel-Creator/tests/test_web.py
           for app in power-planner production-cloud vCard-CMS Tourlabel-Creator rider-generator; do
@@ -53,6 +56,9 @@ jobs:
               *) view=app/saml/AuthUi.php ;;
             esac
             php portal/tests/auth-ui.php "apps/$app/$view"
+            maintenance="${view%/saml/AuthUi.php}/portal-updater"
+            php portal/tests/cleanup.php "apps/$app/$maintenance/cleanup.php"
+            php "apps/$app/$maintenance/build-manifest.php" --check
             fixture_dir=$(mktemp -d)
             chmod 700 "$fixture_dir"
             php portal/tests/saml.php "$fixture_dir" init
