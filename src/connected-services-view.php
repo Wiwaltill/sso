@@ -2,7 +2,7 @@
 <section id="connected-services" class="card shadow-sm mb-4 settings-anchor">
     <div class="card-body p-4">
         <h2 class="h5">Dienste koppeln</h2>
-        <p class="text-body-secondary">Trage die HTTPS-Startadresse des Dienstes ein und übernimm anschließend die Kopplungsdaten in dessen SSO-Einstellungen. Kontofreigaben kannst du hier beim Anlegen und Bearbeiten ändern oder unter <a href="?page=team#service-access">Team</a>.</p>
+        <p class="text-body-secondary">Unsere Tools richten die Verbindung unter „Portal verbinden“ geführt ein: Portal-Adresse eingeben und hier bestätigen. Externe SAML-Dienste kannst du unten über ihre Metadaten hinzufügen. Die manuelle Kopplung bleibt verfügbar. Kontofreigaben kannst du hier beim Anlegen und Bearbeiten ändern oder unter <a href="?page=team#service-access">Team</a>.</p>
         <p>SAML 2.0: <a href="<?= e(ProductionPortal\withQuery($config['portal_url'],['saml'=>'metadata'])) ?>" target="_blank" rel="noopener noreferrer">IdP-Metadaten öffnen</a>. Für Portal-Tools bleiben die bisherigen Kopplungsdaten gültig. SAML benötigt PHP 8.3+, OpenSSL, DOM und zlib.</p>
         <?php if(ProductionPortal\samlAvailable()): $samlCertInfo=ProductionPortal\samlCertificateInfo($db); ?>
         <p class="small <?= ($samlCertInfo['expires']??0)<time()+30*86400?'text-danger':'text-body-secondary' ?>">SAML-Signaturzertifikat gültig bis <?= e(gmdate('d.m.Y',(int)$samlCertInfo['expires'])) ?>. Der private Schlüssel bleibt in der Portal-Datenbank.</p>
@@ -11,6 +11,13 @@
             <button class="btn btn-outline-secondary" type="submit"><i class="bi bi-key-fill me-1" aria-hidden="true"></i>SAML-Zertifikat ersetzen</button>
         </form>
         <?php else: ?><p class="text-warning">SAML ist mit den vorhandenen PHP-Erweiterungen oder der PHP-Version nicht verfügbar.</p><?php endif ?>
+        <form method="post" action="?page=system#connected-services" class="border rounded p-3 mb-3 vstack gap-2">
+            <h3 class="h6">Unser Tool automatisch verbinden</h3>
+            <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
+            <label class="form-label">Startadresse des Tools<input class="form-control" type="url" name="tool_url" required maxlength="2048" placeholder="https://tool.example.org/"></label>
+            <button class="btn btn-primary align-self-start" name="action" value="tool_discover">Tool erkennen</button>
+            <div data-tool-preview aria-live="polite"><?php if(isset($_SESSION['tool_setup_url'])): ?><a class="btn btn-outline-primary" href="<?= e($_SESSION['tool_setup_url']) ?>" target="_blank" rel="noopener noreferrer">Einrichtung im Tool fortsetzen</a><?php unset($_SESSION['tool_setup_url']);endif ?></div>
+        </form>
         <?php $pairing = $_SESSION['pairing'] ?? null; unset($_SESSION['pairing']); ?>
         <?php if ($pairing): ?>
             <div class="alert alert-success">
@@ -40,7 +47,7 @@
                 ?>
                 <details class="border rounded p-3" <?= $editing ? 'open' : '' ?>>
                     <summary class="fw-semibold"><?= e($service['name'] ?? 'SSO-Dienst hinzufügen') ?><?php if ($service): ?>
-                        <span class="badge <?= $service['confirmed_at'] !== null ? 'text-bg-success' : 'text-bg-secondary' ?> ms-1"><?= $service['confirmed_at'] !== null ? 'Gekoppelt' : 'Kopplung ausstehend' ?></span>
+                        <span class="badge <?= $service['confirmed_at'] !== null ? 'text-bg-success' : 'text-bg-secondary' ?> ms-1"><?= empty($service['api_enabled']) ? 'Externer SAML-Dienst' : ($service['confirmed_at'] !== null ? 'Gekoppelt' : 'Kopplung ausstehend') ?></span>
                         <span class="fw-normal text-body-secondary small">· Bearbeiten</span>
                     <?php endif ?></summary>
                     <form method="post" action="?page=system#connected-services" class="vstack gap-3 mt-3">
@@ -55,14 +62,21 @@
                                 <small class="text-body-secondary">Standardmäßig hängt das Portal /portal-login an die Startadresse an.</small>
                             </label>
                         </details>
-                        <details><summary class="text-body-secondary">SAML für externe Anwendungen</summary>
+                        <details><summary class="text-body-secondary">SAML für externe Anwendungen · Metadaten importieren</summary>
+                            <div class="vstack gap-2 mt-2" data-metadata-import>
+                                <label class="form-label">Metadaten-Adresse<input class="form-control" type="url" name="metadata_url" maxlength="2048" placeholder="https://service.example.org/saml/metadata"></label>
+                                <label class="form-label">Oder Metadaten-XML einfügen<textarea class="form-control font-monospace" name="metadata_xml" rows="3" maxlength="1048576"></textarea></label>
+                                <button class="btn btn-outline-secondary align-self-start" name="action" value="metadata_import" formnovalidate>Metadaten laden und prüfen</button>
+                                <div data-metadata-preview aria-live="polite"></div>
+                            </div>
+                            <label class="form-check mt-2"><input class="form-check-input" type="checkbox" name="external_saml" <?= ($editing ? isset($_POST['external_saml']) : ($service && empty($service['api_enabled'])))?'checked':'' ?>> Reiner SAML-Dienst ohne Portal-API und Kopplungsschlüssel</label>
                             <label class="form-label mt-2 d-block">SP-Entity-ID<input class="form-control" name="saml_entity_id" maxlength="2048" value="<?= e($editing ? (string)($_POST['saml_entity_id']??'') : ($service['saml_entity_id']??'')) ?>" placeholder="Automatisch: eindeutige Dienstkennung"></label>
                             <small class="text-body-secondary">Die HTTPS-Rücksprungadresse ist die ACS-URL (HTTP-POST). NameID ist die stabile Portal-ID. Persönliche Freigaben gelten auch für SAML.</small>
                         </details>
                         <div class="d-flex flex-wrap gap-2">
                             <button class="btn btn-primary" name="action" value="client_save"><i class="bi bi-<?= $service ? 'floppy-fill' : 'plus-lg' ?> service-icon me-1" aria-hidden="true"></i><?= $service ? 'Speichern' : 'Dienst anlegen' ?></button>
                             <?php if ($service): ?>
-                                <button class="btn btn-outline-secondary" name="action" value="client_rotate" formnovalidate data-rotate-service><i class="bi bi-key-fill service-icon me-1" aria-hidden="true"></i>Schlüssel ersetzen</button>
+                                <?php if(!empty($service['api_enabled'])): ?><button class="btn btn-outline-secondary" name="action" value="client_rotate" formnovalidate data-rotate-service><i class="bi bi-key-fill service-icon me-1" aria-hidden="true"></i>Schlüssel ersetzen</button><?php endif ?>
                                 <button class="btn btn-outline-danger" name="action" value="client_delete" formnovalidate data-remove-service><i class="bi bi-trash-fill service-icon me-1" aria-hidden="true"></i>Dienst entfernen</button>
                             <?php endif ?>
                         </div>

@@ -85,6 +85,31 @@
             if (!(response.headers.get('content-type') || '').includes('application/json')) throw Error('Die Antwort konnte nicht verarbeitet werden. Deine Eingaben bleiben erhalten. Bitte vor erneutem Speichern den Status prüfen.');
             const result = await response.json();
             if (!response.ok) throw Error(result.message || 'Die Anfrage ist fehlgeschlagen.');
+            if (result.setup_url) {
+                const link = document.createElement('a'); link.className = 'btn btn-outline-primary';
+                link.href = result.setup_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Einrichtung im Tool fortsetzen';
+                form.querySelector('[data-tool-preview]').replaceChildren(link); link.focus();
+            }
+            if (result.metadata) {
+                const preview = form.querySelector('[data-metadata-preview]');
+                const label = document.createElement('label'); label.className = 'form-label d-block';
+                label.textContent = 'Gefundener Dienst und ACS-Adresse – Auswahl übernehmen:';
+                const select = document.createElement('select'); select.className = 'form-select';
+                for (const [index, item] of result.metadata.entries()) {
+                    const option = document.createElement('option'); option.value = String(index);
+                    option.textContent = item.entity + ' → ' + item.callback; select.append(option);
+                }
+                const apply = () => {
+                    const item = result.metadata[Number(select.value)];
+                    form.elements.saml_entity_id.value = item.entity;
+                    form.elements.callback.value = item.callback;
+                    form.elements.external_saml.checked = true;
+                    form.elements.callback.closest('details').open = true;
+                    drafts.add(form);
+                };
+                select.addEventListener('change', apply); label.append(select); preview.replaceChildren(label); apply();
+                select.focus();
+            }
             if (result.navigate) { location.assign(result.destination); return; }
             for (const csrf of document.querySelectorAll('input[name="csrf"]')) csrf.value = result.csrf;
             if (structural.has(action)) {

@@ -84,6 +84,7 @@ function loginReturnTarget(mixed $value): string
         || isset($parts['scheme']) || isset($parts['host']) || isset($parts['user'])) return 'index.php';
     parse_str($parts['query'] ?? '', $query);
     if(validToken($query['saml_login']??null))return withQuery('index.php',['saml_login'=>$query['saml_login']]);
+    if(($query['page']??'')==='pairing'&&validToken($query['handle']??null))return withQuery('index.php',['page'=>'pairing','handle'=>$query['handle']]);
     $page = $query['page'] ?? '';
     if (!in_array($page, ['profile', 'team', 'system', 'updates'], true)) return 'index.php';
     $params = ['page' => $page];

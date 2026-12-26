@@ -18,7 +18,10 @@ function initializeConnectedServices(PDO $db): void
     if(!in_array('launch_uri',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN launch_uri TEXT');
     if(!in_array('application_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN application_id TEXT');
     if(!in_array('saml_entity_id',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN saml_entity_id TEXT');
+    require_once __DIR__.'/service-pairing.php';
+    initializeServicePairing($db);
     $db->exec('CREATE UNIQUE INDEX IF NOT EXISTS portal_client_saml_entity ON portal_clients(saml_entity_id) WHERE saml_entity_id IS NOT NULL');
+    if(!in_array('api_enabled',$columns,true))$db->exec('ALTER TABLE portal_clients ADD COLUMN api_enabled INTEGER NOT NULL DEFAULT 1');
     migrateConnectedAdminLaunches($db);
     $db->exec('CREATE TABLE IF NOT EXISTS portal_client_status (
         client_id TEXT PRIMARY KEY NOT NULL, callback TEXT NOT NULL, confirmed_at INTEGER NOT NULL
@@ -59,7 +62,7 @@ function registerConnectedApplication(PDO $db,string $id,string $hash,string $ca
 
 function connectedServices(PDO $db, int $userId, bool $all = false): array
 {
-    $stmt = $db->prepare('SELECT c.id, c.name, c.description, COALESCE(c.launch_uri, c.url) AS url, c.callback, c.icon, c.saml_entity_id, s.confirmed_at
+    $stmt = $db->prepare('SELECT c.id, c.name, c.description, COALESCE(c.launch_uri, c.url) AS url, c.callback, c.icon, c.saml_entity_id, c.api_enabled, s.confirmed_at
         FROM portal_clients c LEFT JOIN portal_client_status s ON s.client_id = c.id AND s.callback = c.callback
         WHERE ? OR EXISTS (
         SELECT 1 FROM portal_client_users a WHERE a.client_id = c.id AND a.user_id = ?)
@@ -78,13 +81,15 @@ function confirmConnectedService(PDO $db, string $id, string $hash, string $call
     $stmt->execute([time(), $id, $hash, $callback]);
 }
 
-function saveConnectedService(PDO $db, array $input): ?array
+function saveConnectedService(PDO $db, array $input, bool $transaction=true): ?array
 {
     [$name, $description, $url] = serviceFields($input);
     $callback = httpsServiceCallback($input, $url);
     $entity = $input['saml_entity_id'] ?? '';
     if (!is_string($entity) || strlen($entity)>2048 || preg_match('/[\x00-\x20\x7f<>"\\\\]/',$entity) || ($entity!=='' && !preg_match('/\A(?:https:\/\/|urn:)/',$entity))) throw new InvalidArgumentException('Bitte eine gültige SAML-Entity-ID (HTTPS oder URN) eingeben.');
     $entity = $entity !== '' ? $entity : null;
+    $apiEnabled=!isset($input['external_saml']);
+    if(!$apiEnabled&&$entity===null)throw new InvalidArgumentException('Für einen externen SAML-Dienst wird eine SP-Entity-ID benötigt.');
     $duplicate=$db->prepare("SELECT id FROM portal_clients WHERE COALESCE(saml_entity_id,'urn:production-portal:service:' || id)=? AND id<>?");
     $duplicate->execute([$entity ?? $callback,$input['client_id']??'']);
     if($entity!==null && $duplicate->fetchColumn()!==false)throw new InvalidArgumentException('Diese SAML-Entity-ID wird bereits verwendet.');
@@ -97,7 +102,7 @@ function saveConnectedService(PDO $db, array $input): ?array
         throw new InvalidArgumentException('Ungültige Dienst-ID.');
     }
     $initialUsers=isset($input['initial_access_present'])?initialServiceUsers($db,$input):null;
-    $db->beginTransaction();
+    if($transaction)$db->beginTransaction();
     try {
         $credentials = null;
         if ($id === '') {
@@ -107,6 +112,8 @@ function saveConnectedService(PDO $db, array $input): ?array
                 ->execute([$id, hash('sha256', $secret), $name, $description, $url, $callback, $icon]);
             $credentials = ['id' => $id, 'secret' => $secret];
         } else {
+            $db->prepare('DELETE FROM portal_client_keys WHERE client_id=? AND EXISTS(SELECT 1 FROM portal_clients WHERE id=? AND callback<>?)')->execute([$id,$id,$callback]);
+            $db->prepare('DELETE FROM portal_pair_codes WHERE client_id=?')->execute([$id]);
             $stmt = $db->prepare('UPDATE portal_clients SET launch_uri = CASE WHEN callback = ? THEN launch_uri ELSE NULL END WHERE id = ?');
             $stmt->execute([$callback,$id]);
             $stmt = $db->prepare('UPDATE portal_clients SET name = ?, description = ?, url = ?, callback = ?, icon = ? WHERE id = ?');
@@ -114,14 +121,16 @@ function saveConnectedService(PDO $db, array $input): ?array
             if ($stmt->rowCount() !== 1) {
                 throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
             }
+            $db->prepare('DELETE FROM portal_client_keys WHERE client_id=? AND EXISTS(SELECT 1 FROM portal_client_status WHERE client_id=? AND callback<>?)')->execute([$id,$id,$callback]);
             $db->prepare('DELETE FROM portal_client_status WHERE client_id = ? AND callback <> ?')->execute([$id, $callback]);
             $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
         }
-        $db->prepare('UPDATE portal_clients SET saml_entity_id=? WHERE id=?')->execute([$entity,$id]);
+        $db->prepare('UPDATE portal_clients SET saml_entity_id=?,api_enabled=? WHERE id=?')->execute([$entity,(int)$apiEnabled,$id]);
+        if(!$apiEnabled){$db->prepare('DELETE FROM portal_client_keys WHERE client_id=?')->execute([$id]);$db->prepare('DELETE FROM portal_pair_codes WHERE client_id=?')->execute([$id]);$credentials=null;}
         if($initialUsers!==null)saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>array_map('strval',$initialUsers)],false);
-        $db->commit();
+        if($transaction)$db->commit();
         return $credentials;
-    } catch (\Throwable $e) { if($db->inTransaction())$db->rollBack();throw $e; }
+    } catch (\Throwable $e) { if($transaction&&$db->inTransaction())$db->rollBack();throw $e; }
 }
 
 function saveConnectedServiceAccess(PDO $db, array $input,bool $transaction=true): void
@@ -196,6 +205,8 @@ function changeConnectedServiceKey(PDO $db, mixed $id, bool $remove): ?array
     if ($stmt->rowCount() !== 1) {
         throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
     }
+    $db->prepare('DELETE FROM portal_client_keys WHERE client_id=?')->execute([$id]);
+    $db->prepare('DELETE FROM portal_pair_codes WHERE client_id=?')->execute([$id]);
     $db->prepare('DELETE FROM portal_client_grants WHERE client_id = ?')->execute([$id]);
     $db->prepare('DELETE FROM portal_client_status WHERE client_id = ?')->execute([$id]);
     if ($remove) {

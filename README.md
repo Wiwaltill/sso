@@ -142,3 +142,7 @@ Die URLs werden nicht zusätzlich per `robots.txt` für den Abruf gesperrt: Such
 ## Automatische Bereinigung nach Uploads
 
 Nach einem vollständig übertragenen und zweimal geprüften Programmstand läuft eine gedrosselte Hintergrundbereinigung. Nachweislich veralteter, unveränderter Programmcode wird außerhalb des Webroots gesichert; Nutzdaten und Konfiguration bleiben geschützt. Unbekannte Dateien werden nur privat protokolliert. Beim ersten Durchlauf entsteht zunächst die Ausgangsbasis. Das mitgelieferte `src/portal-updater/program-files.php` beim Upload mit übertragen. [Betrieb und Entwicklungsregeln](integrations/background-cleanup.md).
+
+## Geführte Dienstkopplung
+
+Kompatible Tools lassen sich über ihre Startadresse erkennen oder direkt im Tool mit der Portal-Adresse verbinden. Die Bestätigung erfolgt durch einen Portaladministrator; Schlüssel werden serverseitig eingerichtet. Neue Verbindungen bleiben bis zur Prüfung der Kontenzuordnungen und Aktivierung im Tool inaktiv. Bestehende Kopplungen und persönliche Freigaben bleiben erhalten. Externe SAML-Dienste können ihre Metadaten per HTTPS-Adresse oder XML-Vorschau importieren. [Ablauf und Integrationsvertrag](integrations/guided-pairing.md).

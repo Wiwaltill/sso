@@ -85,3 +85,9 @@ Zusätzliche Dienste ohne SSO werden im `services`-Array nur ausgegeben, wenn da
 Der authentifizierte Connection-Endpunkt liefert zusätzlich `saml` mit `entity_id`, `sso_url`, `metadata_url`, `certificate`, `sp_entity_id` und `acs_url`, beziehungsweise `null`, wenn SAML auf dem Server nicht verfügbar ist. Die bisherigen Felder bleiben unverändert.
 
 `POST ?api=v1/saml-session` verwendet die bestehende Dienstauthentifizierung und nimmt `sub` und `code` entgegen. Der Code stammt aus dem SAML-Attribut `portal_api_code`, ist dienst-/kontogebunden, 60 Sekunden gültig und einmal verwendbar. Die Antwort entspricht dem bisherigen erfolgreichen Exchange mit `iss`, `sub`, `name`, `username`, `services_ticket` und `services_expires`. Bei ungültigem Code gilt HTTP 400 `invalid_grant`. Die gültige SAML-Antwort muss vor diesem Aufruf unabhängig geprüft sein. Siehe [SAML-Leitfaden](saml.md).
+
+## Geführte Kopplung
+
+Discovery enthält zusätzlich `pairing_supported: true`. `GET portal-setup.php` eines kompatiblen Tools liefert lediglich `version: 1` und `application`; keine Laufzeitkonfiguration oder Geheimnisse. Der Portal-Assistent prüft die Kennung und leitet eine feste Einstellungsroute innerhalb der eingegebenen Tool-Adresse ab.
+
+Die bestätigungspflichtige Einrichtung und der neue Endpunkt `POST ?api=v1/pairing` sind im [Kopplungsleitfaden](guided-pairing.md) beschrieben. Dieser Endpunkt benötigt den einmaligen `code` und den ursprünglichen serverseitigen `verifier`, keinen bestehenden Kopplungsschlüssel. Die Antwort enthält `issuer`, `client_id`, `redirect_uri` und `key_hash`. Alle bestehenden API-Endpunkte und manuellen Schlüssel bleiben kompatibel. Ein reiner externer SAML-Dienst hat `api_enabled=0` und kann diese Zusatz-API nicht verwenden.

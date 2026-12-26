@@ -12,12 +12,14 @@ Die mitgelieferte Production-Cloud-Integration (`production-cloud.patch` und `ap
 
 ## Oberfläche der Anwendung
 
-Implementiere einen nur für Administratoren zugänglichen Bereich „Portal verbinden“ mit Portal-Adresse, Dienst-ID und Kopplungsschlüssel. Zeige die eigene absolute HTTPS-Rücksprungadresse an, damit sie bei Bedarf im Portal eingetragen werden kann. Speichere den Schlüssel ausschließlich serverseitig im bestehenden Geheimnisspeicher. Einrichtung und spätere Schlüsselrotation müssen ohne Dateikopieren möglich sein.
+Implementiere einen nur für Administratoren zugänglichen Bereich „Portal verbinden“ mit der [geführten Einrichtung](guided-pairing.md). Unsere Tools benötigen dafür nur die Portal-Adresse. Die manuelle Einrichtung mit Portal-Adresse, Dienst-ID und Kopplungsschlüssel bleibt für ältere Installationen, Schlüsselrotation und besondere Konfigurationen verfügbar. Keine gespeicherten Geheimnisse erneut ausgeben.
 
-1. Der Administrator legt im Portal unter **System → Dienste koppeln** den Dienst mit Startadresse an und übernimmt die drei Kopplungswerte in die App.
-2. Die App lädt Discovery (`GET ?api=v1`) und prüft Version und erwarteten Issuer. Verwende die gelieferten Endpunkte und erhalte vorhandene URL-Parameter beim Aufbau von URLs. Authentifizierte Anfragen dürfen nur an die konfigurierte Portalinstanz gehen, ohne Redirects und mit Zertifikatsprüfung.
-3. Die App prüft die Verbindung über `connection`. Vergleiche `issuer`, `client_id` und `redirect_uri` mit den erwarteten Werten. Speichere erst danach eine erfolgreich geprüfte Verbindung. Zeige verständliche Fehler für falsche Schlüssel und Rücksprungadressen.
-4. Kontofreigaben werden im Portal erteilt: unter **Team → Freigegebene Konten**, bei der Kontoverwaltung oder direkt beim Anlegen/Bearbeiten eines Dienstes. Auch Administratoren brauchen eine Freigabe. Alle Wege ändern dieselben Freigaben; eine erfolgreiche Kopplungsprüfung erteilt keine.
+1. Im Portal unter **System → Dienste koppeln** die Startadresse eines kompatiblen Tools erkennen lassen und dessen Einrichtung öffnen; alternativ direkt im Tool unter **Portal verbinden** beginnen.
+2. Die App prüft die Portal-Discovery und öffnet die Bestätigung in einem neuen Tab. Ein Portaladministrator prüft die Zieladressen und wählt bei einem neuen Dienst die freigegebenen Konten. Bestehende Dienste werden ohne Änderung ihrer Dienst-ID, bisherigen Schlüssel oder Freigaben wiederverwendet.
+3. Nach der Rückkehr übernimmt das Tool die Verbindung über einen einmaligen, an seinen serverseitigen Verifier gebundenen Austausch. Danach seine vorhandene `connection`-Prüfung einschließlich Issuer, Dienst-ID, Rücksprungadresse und SAML-Vertrauen ausführen. Neue Verbindungen zunächst inaktiv speichern, Kontenzuordnungen und App-Adminrechte prüfen und erst danach SSO einschalten.
+4. Kontofreigaben werden im Portal erteilt: unter **Team → Freigegebene Konten**, bei der Kontoverwaltung oder direkt beim Anlegen/Bearbeiten eines Dienstes. Auch Administratoren brauchen eine Freigabe. Die Kopplung selbst erteilt keine.
+
+Externe SAML-Dienste nutzen den Metadaten-Import in der Dienstverwaltung und benötigen keinen Portal-API-Schlüssel. Details und Grenzen stehen im [SAML-Leitfaden](saml.md).
 
 ## Anmeldung implementieren
 

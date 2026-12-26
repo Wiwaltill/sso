@@ -1,0 +1,32 @@
+# Geführte Dienstkopplung
+
+## Bedienung
+
+Im Portal unter **System → Dienste koppeln → Unser Tool automatisch verbinden** die HTTPS-Startadresse eingeben. Ein kompatibles Tool stellt unter `portal-setup.php` seine feste Anwendungskennung bereit. Das Portal öffnet dessen Einrichtungsseite mit vorbelegter Portal-Adresse. Alternativ direkt im Tool unter **Portal verbinden – Schritt für Schritt** starten.
+
+1. Portal-Adresse prüfen und **Einrichtung starten** wählen.
+2. **Im Portal bestätigen** öffnet einen neuen Tab. Die ursprüngliche Einstellungsseite mit ihren ungespeicherten Eingaben bleibt geöffnet. Falls nötig, zuerst als Portaladministrator anmelden.
+3. Angezeigte Start-, SAML- und Einstellungsadressen prüfen. Bei einem neuen Dienst die freigegebenen Konten auswählen; es gibt keine automatische Freigabe für Administratoren. Bei einem bereits vorhandenen Dienst bleiben die Freigaben unverändert und werden weiterhin in seiner Verwaltung bearbeitet.
+4. Verbindung bestätigen und im Tool **Geprüfte Verbindung übernehmen** wählen. Neue Verbindungen werden über den bestehenden geprüften Speicheradapter **inaktiv** gespeichert. Anschließend Kontenzuordnungen unter Team, insbesondere mindestens einen App-Administrator, prüfen und die Portalanmeldung ausdrücklich aktivieren. Vorhandene Verbindungen werden nicht neu gespeichert und behalten ihren Aktivierungszustand und ihre Rollen.
+
+Manuelle Eingaben, Schlüsselrotation und bestehende API-Kopplungen bleiben verfügbar. Der Assistent ersetzt eine bestehende Tool-Konfiguration nicht durch einen anderen Anbieter. Bestehende Dienst-IDs, Konten, primäre Schlüssel und Freigaben werden nicht ersetzt. Mehrdeutige oder anders konfigurierte Dienste benötigen eine manuelle Prüfung.
+
+## Protokoll für kompatible Tools
+
+Die lokal gebündelten Klassen `Http` und `Wizard` unter `portal-pairing/` bilden den gemeinsamen Ablauf ab. Der Adapter übergibt die tatsächliche, geprüfte App-Adminidentität, CSRF-Feld und Token, eigene Start-/ACS-/Einstellungsadresse, die bestehende Kopplung und einen Aufruf des bisherigen Speicheradapters. Keine Test-Transportfunktion im produktiven Adapter konfigurieren.
+
+* Discovery `GET ?api=v1` muss Version, den bestätigten Issuer und `pairing_supported: true` bestätigen. Die Startadresse darf automatisch auf denselben Pfad mit `/index.php` beziehungsweise abschließendem Slash ergänzt werden, wenn genau diese Adresse gemeldet wird; ein anderer Host oder ein anderer Anwendungspfad darf daraus nicht abgeleitet werden. Alte Portale weiter manuell koppeln.
+* Ein CSRF-geschützter POST im Tool erzeugt zufälligen `state`, `verifier` und bei neuen Verbindungen einen Kopplungsschlüssel. Nur deren SHA-256-Challenges beziehungsweise der nicht geheime State verlassen das Backend. Der Tool-Assistent speichert den Vorgang zehn Minuten serverseitig, gebunden an den aktuellen Administrator und die unveränderte Verbindung.
+* Ein GET an die Portal-Basisadresse mit `pair=start`, `application`, `url`, `callback`, `return_uri`, `state`, `challenge` und `key_hash` legt nur einen ausstehenden Vorgang in der Portalsitzung ab. Das Portal entfernt diese Parameter durch eine interne Weiterleitung. Anwendungskennungen verwenden einen kurzen ASCII-Slug. Die fünf vorhandenen Tools haben feste Einstellungsrouten. Neue kompatible Tools verwenden eine der konventionellen Routen `settings`, `settings.php`, `admin/settings.php`, `system`, `system.php`, `index.php?page=system` oder `index.php?page=settings` und können diese als `setup_path` im öffentlichen Descriptor angeben. Andere Rückkehrziele, zusätzliche Parameter oder fremde Ursprünge werden abgewiesen.
+* Erst ein CSRF-geschützter Portaladmin-POST bestätigt den Vorgang. Ein passender bestehender Dienst wird anhand der exakten ACS-Adresse wiederverwendet. Sein primärer Schlüssel und alle Freigaben bleiben erhalten. Ein neuer Dienst bekommt ausschließlich die ausdrücklich ausgewählten Kontofreigaben. Der zurückgeleitete `portal_pair_code` ist 120 Sekunden gültig; `portal_pair_state` bindet die Rückkehr an das Tool.
+* Das Tool prüft Zustand, Administrator, Konfiguration und Ablauf und entfernt die Callbackparameter sofort aus der Browseradresse. Erst der bestätigte Abschluss löst serverseitig `POST ?api=v1/pairing` mit `code` und dem ursprünglichen `verifier` aus. Kein Redirect bei dieser HTTPS-Anfrage, keine Wiederholung nach unklarem Austauschfehler.
+* Der Austausch verbraucht den Code atomar und registriert einen zusätzlichen Dienstschlüssel als Hash, gebunden an den aktuellen primären Schlüssel. Die Antwort enthält `issuer`, `client_id`, `redirect_uri`, `key_hash`. Alle vier Angaben gegen den ausstehenden Vorgang prüfen; anschließend vor dem Speichern die bestehende authentifizierte Connection-/SAML-Prüfung ausführen. Ein Austauschfehler liefert HTTP 400 `invalid_grant`.
+* Manuelle Schlüssel bleiben gültig. Eine ausdrückliche Schlüsselrotation widerruft auch alle Zusatzschlüssel und offenen Einrichtungscodes. Dienstlöschung, Callbackänderung und Wechsel in reinen SAML-Modus widerrufen die betreffenden Einrichtungsberechtigungen. Die API arbeitet weiter mit derselben Dienst- und Kontoidentität.
+
+Geheimnisse bleiben in privaten serverseitigen Sitzungen und dem bisherigen Konfigurationsspeicher. Keine Schlüssel in HTML, Browser-Speicher, URLs oder Logs schreiben. Metadaten-/Discovery-Downloads prüfen HTTPS-Zertifikate, öffentliche DNS-Adressen und feste IP-Bindung, verbieten Weiterleitungen und Proxys und begrenzen Antwortgröße und Laufzeit. Keine automatische Vertrauensübernahme aus beliebigen Browser-URLs.
+
+## Externe SAML-Dienste
+
+Diese verwenden den **Metadaten-Import**, nicht den Portal-Tool-Assistenten. Unterstützt sind einzelne EntityDescriptor- und einfache EntitiesDescriptor-Dokumente mit SP-Entity-ID und HTTPS-ACS per HTTP-POST. Mehrere passende Ziele werden zur Auswahl angezeigt. Das Formular wird vorbelegt, aber erst nach ausdrücklichem Speichern verändert sich die Konfiguration. DTDs und externe XML-Entitäten werden abgewiesen. XML kann alternativ direkt eingefügt werden.
+
+Die reine SAML-Verbindung benötigt keinen API-Schlüssel. Die Anwendung übernimmt umgekehrt die IdP-Metadaten des Portals über ihren eigenen vertrauenswürdigen Einrichtungsweg. NameID, Attribute und unterstützte Bindings richten sich nach dem [SAML-Vertrag](saml.md); ein Metadaten-Import erweitert die Protokollunterstützung nicht. Kontenfreigaben bleiben ausdrücklich getrennt.

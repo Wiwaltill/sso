@@ -121,7 +121,7 @@ $disabledSso = [];
 $serviceIcons = [];
 $hasLogo = false;
 $requestedPage = $_GET['page'] ?? '';
-$page = in_array($requestedPage, ['system', 'team', 'profile', 'updates', 'logout'], true) ? $requestedPage : 'home';
+$page = in_array($requestedPage, ['system', 'team', 'profile', 'updates', 'logout','pairing'], true) ? $requestedPage : 'home';
 if(($_SERVER['REQUEST_METHOD']??'')==='GET' && isset($_GET['login']))unset($_SESSION['signed_out']);
 $_SESSION['csrf'] ??= token();
 
@@ -161,6 +161,13 @@ try {
     $ssoServices = $settings['sso_services'];
     $disabledSso = $settings['disabled_sso'];
     $serviceIcons = $settings['service_icons'];
+    if(($_GET['pair']??'')==='start'){
+        if(($_SERVER['REQUEST_METHOD']??'')!=='GET')throw new DomainException('Die Einrichtungsanfrage benötigt GET.',405);
+        $pending=ProductionPortal\pairingRequest($_GET);$handle=token();unset($_SESSION['request']);
+        $_SESSION['service_pairings']=array_filter($_SESSION['service_pairings']??[],static fn($p)=>($p['expires']??0)>time());
+        $_SESSION['service_pairings'][$handle]=$pending;$_SESSION['service_pairings']=array_slice($_SESSION['service_pairings'],-5,null,true);
+        header('Location: '.withQuery('index.php',['page'=>'pairing','handle'=>$handle]),true,303);exit;
+    }
     if (($_GET['saml']??'')==='metadata') {
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')throw new DomainException('Metadaten erfordern GET.',405);
         header('Content-Type: application/samlmetadata+xml; charset=utf-8');
@@ -200,7 +207,7 @@ try {
         }
         $_SESSION['request'] = [$app, $_GET['state'], $_GET['challenge'], time() + 600];
     }
-    if (in_array($page, ['system', 'team', 'updates'], true) && $user && empty($user['admin'])) {
+    if (in_array($page, ['system', 'team', 'updates','pairing'], true) && $user && empty($user['admin'])) {
         throw new DomainException('Dieser Bereich ist Administratoren vorbehalten.', 403);
     }
     if ($page === 'updates' && $user) require dirname(__DIR__) . '/src/updater.php';
@@ -296,7 +303,29 @@ try {
             $_SESSION['csrf'] = token();
             $_SESSION['notice'] = 'Passwort geändert.';
             $destination .= '?page=profile';
-        } elseif ($action==='saml_rotate' && !empty($user['admin'])) {
+        } elseif($action==='pair_approve'&&!empty($user['admin'])){
+            $handle=$_POST['handle']??null;$pending=validToken($handle)?($_SESSION['service_pairings'][$handle]??null):null;
+            if(!$pending)throw new DomainException('Bitte die Einrichtung im Tool neu starten.',400);
+            $next=ProductionPortal\approveServicePairing($db,$pending,is_array($_POST['initial_users']??null)?$_POST['initial_users']:[]);
+            unset($_SESSION['service_pairings'][$handle]);$_SESSION['pairing_next']=$next;
+            $destination='index.php?page=pairing';
+        } elseif($action==='tool_discover'&&!empty($user['admin'])){
+            $url=PortalSuitePairing\Http::url($_POST['tool_url']??null);
+            if(parse_url($url,PHP_URL_QUERY)!==null)throw new InvalidArgumentException('Bitte die Startadresse ohne Parameter verwenden.');
+            $base=rtrim($url,'/');$info=PortalSuitePairing\Http::json($base.'/portal-setup.php');
+            if(($info['version']??null)!==1)throw new InvalidArgumentException('Das Tool unterstützt diese Version der Einrichtung nicht.');
+            $app=$info['application']??null;
+            $setup=ProductionPortal\pairingToolPath($app,$info['setup_path']??null);
+            $target=PortalSuitePairing\Http::query($base.'/'.$setup,['portal_setup_issuer'=>httpsUrl($config['portal_url'])]);
+            if($async)asyncReply(200,['message'=>'Kompatibles Tool erkannt. Melde dich dort als Administrator an und setze die Einrichtung fort.','setup_url'=>$target,'csrf'=>$_SESSION['csrf']]);
+            $_SESSION['tool_setup_url']=$target;$destination='index.php?page=system#connected-services';
+        } elseif($action==='metadata_import'&&!empty($user['admin'])){
+            $xml=$_POST['metadata_xml']??'';if(!is_string($xml))throw new InvalidArgumentException('Ungültige Metadaten.');
+            if(trim($xml)==='')$xml=PortalSuitePairing\Http::request(PortalSuitePairing\Http::url($_POST['metadata_url']??null));
+            $metadata=ProductionPortal\parseServiceMetadata($xml);
+            if($async)asyncReply(200,['message'=>'Metadaten geladen. Bitte Dienst und Rücksprungadresse prüfen und danach speichern.','metadata'=>$metadata,'csrf'=>$_SESSION['csrf']]);
+            throw new InvalidArgumentException('Bitte die Metadaten-Vorschau mit aktiviertem JavaScript verwenden oder Entity-ID und ACS-Adresse manuell eintragen.');
+        } elseif ($action==='saml_rotate'  && !empty($user['admin'])) {
             if(($_POST['confirm_saml_rotate']??'')!=='1')throw new DomainException('Bitte den Zertifikatswechsel bestätigen.',400);
             ProductionPortal\samlRotate($db);
             $_SESSION['notice']='SAML-Zertifikat ersetzt. Externe Dienste müssen die neuen IdP-Metadaten übernehmen.';
@@ -431,7 +460,7 @@ try {
             $message = $_SESSION['notice'] ?? 'Gespeichert.';
             $warning = !empty($_SESSION['notice_warning']);
             unset($_SESSION['notice'], $_SESSION['notice_warning']);
-            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout'], true)]);
+            asyncReply(200, ['message'=>$message,'warning'=>$warning,'destination'=>$destination,'csrf'=>$_SESSION['csrf'] ?? '', 'navigate'=>in_array($action, ['login','logout','pair_approve'], true)]);
         }
         header('Location: ' . $destination, true, 303);
         exit;
@@ -504,7 +533,7 @@ try {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
     }
-    http_response_code($exception->getCode());
+    http_response_code($exception->getCode() ?: 400);
     $error = $exception->getMessage();
 } catch (Throwable $exception) {
     if (isset($db) && $db->inTransaction()) {
@@ -563,6 +592,7 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
     --portal-header-ink: <?= brandInk($design['header_color']) ?>;
 }
 </style>
+<script src="pairing.js?v=<?= (int) filemtime(__DIR__.'/pairing.js') ?>" defer></script>
 </head>
 <body>
 <nav class="navbar navbar-expand-xl navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
@@ -665,6 +695,8 @@ $documentTitle = match (true) { $page==='logout' => 'Abmelden · ', $showUpdates
                 <a class="d-inline-block mt-3" href="password.php">Passwort vergessen?</a>
             </div>
         </section>
+    <?php elseif ($page==='pairing'&&!empty($user['admin'])): ?>
+        <?php require dirname(__DIR__).'/src/pairing-view.php'; ?>
     <?php elseif ($showUpdates): ?>
         <?php PortalSuiteUpdater\render($updateState); ?>
         <script src="updater-ui.js?v=<?= (int) filemtime(__DIR__ . '/updater-ui.js') ?>" defer></script>

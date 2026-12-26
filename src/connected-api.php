@@ -6,6 +6,7 @@ namespace ProductionPortal;
 use PDO;
 require_once __DIR__.'/notifications.php';
 require_once __DIR__.'/saml.php';
+require_once __DIR__.'/service-pairing.php';
 
 function connectedServicesSignature(string $clientId, string $keyHash, string $subject, int $expires, string $passwordHash): string
 {
@@ -88,6 +89,7 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
         if ($endpoint === 'v1' && $method === 'GET') {
             $reply(200, [
                 'version' => 1,
+                'pairing_supported' => samlAvailable(),
                 'issuer' => $issuer,
                 'authorization_endpoint' => $issuer,
                 'connection_endpoint' => withQuery($issuer, ['api' => 'v1/connection']),
@@ -97,6 +99,13 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                 'avatar_endpoint' => withQuery($issuer, ['api' => 'v1/avatar']),
                 'profile_endpoint' => withQuery($issuer, ['api' => 'v1/profile']),
             ]);
+        }
+        if($endpoint==='v1/pairing'){
+            if($method!=='POST'){$reply(405,['error'=>'method_not_allowed']);}
+            $db=portalDb($root);initializeConnectedServices($db);
+            $result=redeemServicePairing($db,$_POST['code']??null,$_POST['verifier']??null,$issuer);
+            if(!$result)$reply(400,['error'=>'invalid_grant']);
+            $reply(200,$result);
         }
         if (!in_array($endpoint, ['v1/connection', 'v1/exchange', 'v1/accounts', 'v1/services', 'v1/avatar', 'v1/profile', 'v1/saml-session'], true)) {
             $reply(404, ['error' => 'unknown_endpoint']);
@@ -112,14 +121,9 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
         }
         $db = portalDb($root);
         initializeConnectedServices($db);
-        $stmt = $db->prepare('SELECT secret_hash, callback, saml_entity_id FROM portal_clients WHERE id = ?');
-        $stmt->execute([$id]);
-        $client = $stmt->fetch(PDO::FETCH_ASSOC);
-        $stmt->closeCursor();
-        $hash = hash('sha256', $secret);
-        if (!$client || !hash_equals($client['secret_hash'], $hash)) {
-            $reply(401, ['error' => 'invalid_client']);
-        }
+        $client=authenticatedPairingClient($db,$id,$secret);
+        if(!$client)$reply(401,['error'=>'invalid_client']);
+        $hash=$client['secret_hash']; // Preserve ticket identity and revocation for every credential.
         if ($endpoint === 'v1/accounts') {
             $accounts = connectedAccounts($db, $id, $hash);
             confirmConnectedService($db, $id, $hash, $client['callback']);
