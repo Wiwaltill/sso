@@ -685,7 +685,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <nav class="navbar navbar-expand-xl navbar-dark sticky-top shadow-sm portal-navbar" aria-label="Hauptnavigation">
     <div class="container portal-header-container">
         <a class="navbar-brand suite-brand d-flex align-items-center gap-2 me-0" href="index.php">
-<?php require_once dirname(__DIR__).'/src/portal-updater/brand.php'; PortalSuiteUi\brand($design['company_name'],$hasLogo?'brand-logo.php':'','Produktionsportal','assets/portal-tab.png'); ?>
+<?php require_once dirname(__DIR__).'/src/portal-updater/brand.php'; PortalSuiteUi\brand($design['company_name'],$hasLogo?'brand-logo.php':'','Produktionsportal','assets/portal.svg'); ?>
         </a>
         <?php if ($user): ?>
             <button class="navbar-toggler" type="button" data-portal-navigation-toggle aria-controls="portal-navigation" aria-expanded="false" aria-label="Navigation öffnen"><i class="bi bi-list" aria-hidden="true"></i></button>

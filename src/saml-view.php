@@ -110,7 +110,7 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
 <?php endif ?>
 <style nonce="<?= $e($nonce) ?>">:root{--portal-primary:<?= $primary ?>;--portal-primary-rgb:<?= implode(', ',array_map('hexdec',str_split(substr($primary,1),2))) ?>;--portal-primary-ink:<?= brandInk($primary) ?>;--portal-header:<?= $header ?>;--portal-header-ink:<?= brandInk($header) ?>}</style>
 </head><body class="d-flex flex-column min-vh-100"><header class="portal-navbar shadow-sm py-3"><div class="container d-flex align-items-center gap-2 text-break">
-<div class="navbar-brand suite-brand"><?php require_once __DIR__.'/portal-updater/brand.php'; \PortalSuiteUi\brand($company,$hasLogo?$assets.'brand-logo.php':'','Produktionsportal',$assets.'assets/portal-tab.png'); ?></div></div></header>
+<div class="navbar-brand suite-brand"><?php require_once __DIR__.'/portal-updater/brand.php'; \PortalSuiteUi\brand($company,$hasLogo?$assets.'brand-logo.php':'','Produktionsportal',$assets.'assets/portal.svg'); ?></div></div></header>
 <main class="container py-5 flex-grow-1"><section class="card shadow-sm mx-auto <?= $confirm?'portal-consent':'portal-login' ?>"<?= $signout&&!$logout['authenticated']?' data-portal-logout':'' ?>><div class="card-body p-4">
 <div class="text-center"><i class="bi bi-<?= $e($icon) ?> display-5 <?= $failed?'text-danger':'text-body-secondary' ?> d-block mb-3" aria-hidden="true"></i>
 <h1 class="h4"<?= ($confirm||$failed||$signout||$signin||$passwordPage)?' tabindex="-1" autofocus':'' ?>><?= $e($heading) ?></h1>
