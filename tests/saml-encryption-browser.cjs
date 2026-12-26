@@ -19,13 +19,14 @@ const net=require('node:net');
   for(let i=0;i<80;i++){try{await fetch(base);break;}catch{if(i===79)throw Error('Server unavailable');await new Promise(r=>setTimeout(r,100));}}
   browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'google-chrome'});
   const page=await browser.newPage({viewport:{width:393,height:850}});page.on('pageerror',e=>errors.push(e.message));
-  await page.route('**/*',async route=>{
+  const serveAssets=async route=>{
     const url=new URL(route.request().url());
     if(url.origin===new URL(base).origin&&!url.pathname.includes('..')&&/\.(?:js|css|svg|png|woff2?)$/.test(url.pathname)){
       try{await route.fulfill({path:join(root,'public',url.pathname)});return;}catch{}
     }
     await route.continue();
-  });
+  };
+  await page.route('**/*',serveAssets);
   await page.goto(base);await page.fill('[name=username]','fixture');await page.fill('[name=password]','test-only-password');await page.getByRole('button',{name:'Anmelden',exact:true}).click();
   await page.locator('a[href="?page=profile"]').waitFor({state:'attached'});
   const form=()=>page.locator('form').filter({has:page.locator('input[name=client_id]:not([value=""])')}).filter({has:page.locator('[name=saml_sp_certificate]')});
@@ -51,10 +52,28 @@ const net=require('node:net');
   await page.fill('[name=tool_url]','https://draft.example.org/');await form().locator('[name=saml_encrypt]').check();await submit(200);await open();
   assert.equal(await page.inputValue('[name=tool_url]'),'https://draft.example.org/','Encryption save erased unrelated draft');
   await page.reload();await open();assert(await form().locator('[name=saml_encrypt]').isChecked());assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1]);
+  const test=async(status)=>{
+    const response=page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('index.php'));
+    await form().getByRole('button',{name:'Verschlüsselung testen',exact:true}).click();const res=await response;const result=await res.json();assert.equal(res.status(),status,JSON.stringify(result));
+    await page.waitForFunction(()=>!document.querySelector('form[aria-busy="true"]'));return result;
+  };
+  await form().locator('[name=saml_sp_certificate]').fill('unsaved draft');await page.fill('[name=tool_url]','https://draft.example.org/');
+  const diagnostic=await test(200);assert.equal(diagnostic.encryption_test.checks.length,4);assert(!JSON.stringify(diagnostic).includes('SAMLResponse'));
+  await form().locator('[data-saml-encryption-result]').getByText('Portalprüfung erfolgreich',{exact:true}).waitFor();
+  assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),'unsaved draft','Diagnostic erased unsaved certificate');assert.equal(await page.inputValue('[name=tool_url]'),'https://draft.example.org/');
+  assert((await form().locator('[data-saml-encryption-result]').innerText()).includes('echte WordPress-Anmeldung'),'Diagnostic did not explain its scope');
+  for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Diagnostic result overflows viewport');}
+  await form().locator('[name=saml_sp_certificate]').fill(certificates[1]);assert.equal(await form().locator('[data-saml-encryption-result]').innerText(),'','Old diagnostic result survived changed inputs');
+  const client=await form().locator('[name=client_id]').inputValue();
+  const csrfDenied=await page.evaluate(async ({base,client})=>(await fetch(base+'?page=system',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({action:'saml_encryption_test',client_id:client,csrf:'invalid'})})).status,{base,client});assert.equal(csrfDenied,403);
+  const memberContext=await browser.newContext();await memberContext.route('**/*',serveAssets);const member=await memberContext.newPage();
+  await member.goto(base);await member.fill('[name=username]','member');await member.fill('[name=password]','test-only-password');await member.getByRole('button',{name:'Anmelden',exact:true}).click();await member.locator('a[href="?page=profile"]').waitFor({state:'attached'});
+  const denied=await member.evaluate(async ({base,client})=>(await fetch(base+'?page=profile',{method:'POST',headers:{'X-Portal-Async':'1'},body:new URLSearchParams({action:'saml_encryption_test',client_id:client,csrf:document.querySelector('[name=csrf]').value})})).status,{base,client});assert.equal(denied,403);await memberContext.close();
   for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:850});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth),'Encryption form overflows viewport');}
   await form().locator('[name=saml_sp_certificate]').fill('invalid certificate');await submit(422);assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),'invalid certificate');
   await page.reload();await open();assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1],'Invalid edit changed saved certificate');
   await form().locator('[name=saml_encrypt]').uncheck();await submit(200);await page.reload();await open();assert.equal(await form().locator('[name=saml_encrypt]').isChecked(),false);assert.equal(await form().locator('[name=saml_sp_certificate]').inputValue(),certificates[1]);
+  await test(422);assert((await form().locator('[data-saml-encryption-result]').innerText()).includes('deaktiviert'));
   assert.deepEqual(errors,[]);assert(!(await page.content()).includes('PRIVATE KEY'));
   console.log('PASS encryption opt-in, metadata certificate selection, explicit persistence, validation, draft preservation, disable-with-certificate preservation and mobile form');
  }catch(e){console.error(errors,logs.join('').slice(-1600));throw e;}

@@ -2,7 +2,7 @@
     const pending = new WeakSet();
     const drafts = new WeakSet();
     for (const type of ['input','change']) document.addEventListener(type, event => {
-        if (event.target.form) drafts.add(event.target.form);
+        if (event.target.form) { drafts.add(event.target.form); event.target.form.querySelector('[data-saml-encryption-result]')?.replaceChildren(); }
     });
     const hasDraft = form => drafts.has(form) || pending.has(form) || [...form.elements].some(input => {
         if (input.type === 'file') return input.files?.length > 0;
@@ -69,6 +69,7 @@
             feedback(form, 'Die Sicherheitsabfrage ist noch nicht geladen. Bitte lade die Teamseite neu.', true);
             return;
         }
+        if (action === 'saml_encryption_test') form.querySelector('[data-saml-encryption-result]')?.replaceChildren();
         pending.add(form);
         form.setAttribute('aria-busy','true');
         const progress = document.createElement('div');
@@ -85,6 +86,17 @@
             if (!(response.headers.get('content-type') || '').includes('application/json')) throw Error('Die Antwort konnte nicht verarbeitet werden. Deine Eingaben bleiben erhalten. Bitte vor erneutem Speichern den Status prüfen.');
             const result = await response.json();
             if (!response.ok) throw Error(result.message || 'Die Anfrage ist fehlgeschlagen.');
+            if (result.encryption_test) {
+                const target = form.querySelector('[data-saml-encryption-result]');
+                if (target) {
+                    const title = document.createElement('p'); title.className = 'fw-semibold text-success mb-2'; title.textContent = 'Portalprüfung erfolgreich';
+                    const list = document.createElement('ul'); list.className = 'small mb-2';
+                    for (const check of result.encryption_test.checks) { const item = document.createElement('li'); item.textContent = check; list.append(item); }
+                    const fingerprint = document.createElement('p'); fingerprint.className = 'small text-break mb-2'; fingerprint.textContent = 'Geprüftes SP-Zertifikat · SHA-256: ' + result.encryption_test.fingerprint;
+                    const scope = document.createElement('p'); scope.className = 'small text-body-secondary mb-0'; scope.textContent = result.encryption_test.scope;
+                    target.replaceChildren(title,list,fingerprint,scope);
+                }
+            }
             if (result.setup_url) {
                 const link = document.createElement('a'); link.className = 'btn btn-outline-primary';
                 link.href = result.setup_url; link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'Einrichtung im Tool fortsetzen';
@@ -101,6 +113,7 @@
                 }
                 const apply = () => {
                     const item = result.metadata[Number(select.value)];
+                    form.querySelector('[data-saml-encryption-result]')?.replaceChildren();
                     form.elements.saml_entity_id.value = item.entity;
                     form.elements.callback.value = item.callback;
                     form.elements.external_saml.checked = true;
@@ -141,6 +154,10 @@
                 form.elements.mail_password.required = false;
             }
         } catch (error) {
+            if (action === 'saml_encryption_test') {
+                const target = form.querySelector('[data-saml-encryption-result]');
+                if (target) { const message = document.createElement('p'); message.className = 'small text-danger mb-0'; message.textContent = error.message || 'Die Portalprüfung ist fehlgeschlagen.'; target.replaceChildren(message); }
+            }
             feedback(output, error.message || 'Verbindungsfehler. Deine Eingaben bleiben erhalten. Bitte vor erneutem Speichern den Status prüfen.', true);
         } finally {
             progress.remove();

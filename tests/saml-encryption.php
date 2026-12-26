@@ -34,6 +34,13 @@ check($db->query('SELECT * FROM portal_clients')->fetchAll(PDO::FETCH_ASSOC)===$
 saveConnectedService($db,$fields+$config);
 ProductionPortal\saveServiceRoleCatalog($db,$id,['role_catalog_present'=>'1','service_roles_enabled'=>'1','service_role_catalog'=>'APP_ADMIN | Verwaltung']);
 saveConnectedServiceAccess($db,['client_id'=>$id,'users'=>['7'],'role_assignments_present'=>'1','service_roles'=>['7'=>['APP_ADMIN']]]);
+$diagnosticTables=['users','portal_clients','portal_client_users','portal_client_roles','portal_client_encryption','portal_saml_requests','portal_saml_codes','portal_saml_key'];
+$snapshot=static function()use($db,$diagnosticTables):array{ $rows=[];foreach($diagnosticTables as $table)$rows[$table]=$db->query('SELECT * FROM '.$table)->fetchAll(PDO::FETCH_ASSOC);return $rows; };
+$diagnosticBefore=$snapshot();$diagnostic=ProductionPortal\testSamlEncryption($db,$id);
+check($snapshot()===$diagnosticBefore,'Diagnostic changed accounts, grants, settings, keys or live SAML codes/requests');
+check(count($diagnostic['checks'])===4&&$diagnostic['fingerprint']===openssl_x509_fingerprint($public,'sha256'),'Diagnostic did not verify saved encryption configuration');
+check(array_keys($diagnostic)===['checks','fingerprint','scope']&&!str_contains(json_encode($diagnostic),'fixture-user')&&!str_contains(json_encode($diagnostic),'PRIVATE KEY')&&!str_contains(json_encode($diagnostic),'EncryptedData'),'Diagnostic disclosed identity, keys or assertion XML');
+reject(fn()=>ProductionPortal\testSamlEncryption($db,'invalid'));
 foreach([1,2] as $attempt){
  $request=$makeRequest();$xml=samlResponse($db,$issuer,$request,7);$doc=new DOMDocument();$doc->loadXML($xml);$xp=new DOMXPath($doc);$xp->registerNamespace('a','urn:oasis:names:tc:SAML:2.0:assertion');$xp->registerNamespace('e','http://www.w3.org/2001/04/xmlenc#');
  check($xp->query('//a:EncryptedAssertion')->length===1&&$xp->query('//a:Assertion')->length===0&&!str_contains($xml,'fixture-user')&&!str_contains($xml,'APP_ADMIN'),'Assertion or identity remained in plaintext');
@@ -55,8 +62,10 @@ check($entries[0]['encryption_certificates'][2]['valid_now']===false,'Expired ro
 check($entries[0]['encryption_certificates'][0]['certificate']===spEncryptionCertificate($public),'Metadata changed public certificate');
 check(samlEncryptionSettings($db,$id)['certificate']===spEncryptionCertificate($public),'Metadata preview silently replaced saved encryption configuration');
 $db->prepare("UPDATE portal_client_encryption SET certificate='' WHERE client_id=?")->execute([$id]);
+reject(fn()=>ProductionPortal\testSamlEncryption($db,$id));
 try{samlResponse($db,$issuer,$makeRequest(),7);throw new RuntimeException('Missing certificate silently sent plaintext');}catch(DomainException $e){check($e->getCode()===503,'Unexpected encryption configuration error');}
 saveConnectedService($db,$fields+['saml_encryption_present'=>'1','saml_sp_certificate'=>'']);
+reject(fn()=>ProductionPortal\testSamlEncryption($db,$id));
 $request=$makeRequest();$sp=new OneLogin\Saml2\Response($settings($private,false),base64_encode(samlResponse($db,$issuer,$request,7)));check($sp->isValid($request['id']),'Explicitly disabling encryption broke existing SAML');
 check($db->query('SELECT * FROM portal_clients')->fetchAll(PDO::FETCH_ASSOC)===$before,'Encryption changed coupling identity, key or endpoint');
 ProductionPortal\changeConnectedServiceKey($db,$id,true);check((int)$db->query('SELECT COUNT(*) FROM portal_client_encryption')->fetchColumn()===0,'Service deletion retained orphan encryption configuration');

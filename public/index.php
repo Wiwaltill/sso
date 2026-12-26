@@ -330,6 +330,11 @@ try {
             $metadata=ProductionPortal\parseServiceMetadata($xml);
             if($async)asyncReply(200,['message'=>'Metadaten geladen. Bitte Dienst und Rücksprungadresse prüfen und danach speichern.','metadata'=>$metadata,'csrf'=>$_SESSION['csrf']]);
             throw new InvalidArgumentException('Bitte die Metadaten-Vorschau mit aktiviertem JavaScript verwenden oder Entity-ID und ACS-Adresse manuell eintragen.');
+        } elseif($action==='saml_encryption_test'&&!empty($user['admin'])){
+            $result=ProductionPortal\testSamlEncryption($db,$_POST['client_id']??null);
+            $message='Portal-Verschlüsselungstest erfolgreich. WordPress-Entschlüsselung bitte separat testen.';
+            if($async)asyncReply(200,['message'=>$message,'encryption_test'=>$result,'csrf'=>$_SESSION['csrf']]);
+            $_SESSION['notice']=$message;$destination='index.php?page=system#connected-services';
         } elseif ($action==='saml_rotate'  && !empty($user['admin'])) {
             if(($_POST['confirm_saml_rotate']??'')!=='1')throw new DomainException('Bitte den Zertifikatswechsel bestätigen.',400);
             ProductionPortal\samlRotate($db);

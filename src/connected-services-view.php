@@ -108,6 +108,11 @@
                                 <label class="form-check"><input class="form-check-input" type="checkbox" name="saml_encrypt" <?= $encryptEnabled?'checked':'' ?>> Assertions für diesen Dienst verschlüsseln</label>
                                 <label class="form-label">Öffentliches Verschlüsselungszertifikat des Dienstes<textarea class="form-control font-monospace" name="saml_sp_certificate" rows="5" maxlength="32768" spellcheck="false" placeholder="-----BEGIN CERTIFICATE-----"><?= e($spCertificate) ?></textarea></label>
                                 <p class="small text-body-secondary mb-0">Aus den SP-Metadaten übernehmen oder das öffentliche X.509-Zertifikat hier einfügen. Der zugehörige private Schlüssel bleibt ausschließlich in der Anwendung. Änderungen werden erst beim Speichern übernommen. In WordPress „Reject Unencrypted Assertions“ erst nach erfolgreichem Test aktivieren.</p>
+                                <?php if($service): ?>
+                                <button class="btn btn-outline-secondary align-self-start" name="action" value="saml_encryption_test" formnovalidate><i class="bi bi-shield-fill-check me-1" aria-hidden="true"></i>Verschlüsselung testen</button>
+                                <p class="small text-body-secondary mb-0">Prüft nur die gespeicherten Einstellungen mit künstlichen Testdaten. Ungespeicherte Eingaben bleiben erhalten. Es wird keine Anmeldung ausgelöst und nichts an WordPress gesendet.</p>
+                                <div data-saml-encryption-result role="status" aria-live="polite"></div>
+                                <?php else: ?><p class="small text-body-secondary mb-0">Den Dienst zuerst speichern, danach kannst du die Verschlüsselung testen.</p><?php endif ?>
                                 <?php if($spCertificate!==''&&function_exists('openssl_x509_parse')&&($spInfo=@openssl_x509_parse($spCertificate))): ?><p class="small text-body-secondary text-break mb-0">Zertifikat gültig bis <?= e(gmdate('d.m.Y',(int)($spInfo['validTo_time_t']??0))) ?> · SHA-256: <?= e((string)openssl_x509_fingerprint($spCertificate,'sha256')) ?></p><?php endif ?>
                             </div>
                         </details>

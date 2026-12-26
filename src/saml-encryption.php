@@ -54,3 +54,40 @@ function encryptedSamlAssertion(\SAML2\Assertion $assertion,string $certificate)
     $wrapper->appendChild($doc->importNode($data,true));
     return new \SAML2\EncryptedAssertion($wrapper);
 }
+
+function testSamlEncryption(PDO $db,mixed $client): array
+{
+    if(!validToken($client))throw new InvalidArgumentException('Bitte zuerst einen Dienst speichern und auswählen.');
+    $stmt=$db->prepare('SELECT 1 FROM portal_clients WHERE id=?');$stmt->execute([$client]);$exists=$stmt->fetchColumn();$stmt->closeCursor();
+    if(!$exists)throw new InvalidArgumentException('Diesen Dienst gibt es nicht mehr.');
+    $settings=samlEncryptionSettings($db,$client);
+    if(!$settings['enabled'])throw new InvalidArgumentException('Die gespeicherte Assertion-Verschlüsselung ist deaktiviert. Bitte aktivieren und speichern, danach erneut testen.');
+    $certificate=spEncryptionCertificate($settings['certificate']);
+    samlBoot();$keys=samlCredentials($db);
+    try{
+        // Deliberately unusable for authentication: synthetic issuer/subject/audience,
+        // expired validity, no authentication statement and a non-success response.
+        $issuer=new \SAML2\XML\saml\Issuer();$issuer->setValue('urn:production-portal:diagnostic-only');
+        $assertion=new \SAML2\Assertion();$assertion->setIssuer($issuer);
+        $subject=new \SAML2\XML\saml\NameID();$subject->setValue('urn:production-portal:diagnostic:not-a-user');$assertion->setNameId($subject);
+        $assertion->setNotBefore(time()-120);$assertion->setNotOnOrAfter(time()-60);
+        $assertion->setValidAudiences(['urn:production-portal:diagnostic:never-authenticate']);
+        $assertion->setAttributes(['diagnostic'=>['synthetic-test-only']]);
+        $signing=new \RobRichards\XMLSecLibs\XMLSecurityKey(\RobRichards\XMLSecLibs\XMLSecurityKey::RSA_SHA256,['type'=>'private']);$signing->loadKey($keys['private_key']);
+        $assertion->setSignatureKey($signing);$assertion->setCertificates([$keys['certificate']]);
+        $encrypted=encryptedSamlAssertion($assertion,$certificate);
+        $response=new \SAML2\Response();$response->setIssuer($issuer);$response->setStatus(['Code'=>\SAML2\Constants::STATUS_RESPONDER]);
+        $response->setAssertions([$encrypted]);$response->setSignatureKey($signing);$response->setCertificates([$keys['certificate']]);
+        $element=$response->toSignedXML();$xp=new \DOMXPath($element->ownerDocument);
+        $xp->registerNamespace('a','urn:oasis:names:tc:SAML:2.0:assertion');$xp->registerNamespace('e','http://www.w3.org/2001/04/xmlenc#');
+        if($xp->query('//a:EncryptedAssertion')->length!==1||$xp->query('//a:Assertion')->length!==0
+            ||$xp->evaluate('string(//e:EncryptedData/e:EncryptionMethod/@Algorithm)')!==\RobRichards\XMLSecLibs\XMLSecurityKey::AES256_GCM
+            ||$xp->evaluate('string(//e:EncryptedKey/e:EncryptionMethod/@Algorithm)')!==\RobRichards\XMLSecLibs\XMLSecurityKey::RSA_OAEP_MGF1P)throw new \RuntimeException('Unexpected diagnostic envelope');
+        $verification=new \RobRichards\XMLSecLibs\XMLSecurityKey(\RobRichards\XMLSecLibs\XMLSecurityKey::RSA_SHA256,['type'=>'public']);$verification->loadKey($keys['certificate'],false,true);
+        if(!\SAML2\Message::fromXML($element)->validate($verification))throw new \RuntimeException('Diagnostic signature validation failed');
+    }catch(\Throwable){throw new \DomainException('Der lokale Verschlüsselungstest ist fehlgeschlagen. Bitte die SAML-Konfiguration und PHP-Erweiterungen prüfen.',503);}
+    // Never return or store the test XML, keys, user data or a live login code.
+    return ['checks'=>['Öffentliches SP-Zertifikat gültig.','Test-Assertion vollständig mit AES-256-GCM und RSA-OAEP verschlüsselt.','Keine unverschlüsselte Assertion in der Testantwort.','Signatur der Testantwort erfolgreich geprüft.'],
+        'fingerprint'=>openssl_x509_fingerprint($certificate,'sha256'),
+        'scope'=>'Geprüft wurden die gespeicherten Portal-Einstellungen. Ob WordPress mit seinem privaten Schlüssel entschlüsseln kann, muss eine echte WordPress-Anmeldung bestätigen. Es wurde keine Anmeldung ausgelöst und es wurden keine Daten an WordPress gesendet.'];
+}
