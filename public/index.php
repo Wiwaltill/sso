@@ -163,7 +163,7 @@ try {
     $serviceIcons = $settings['service_icons'];
     if(($_GET['pair']??'')==='start'){
         if(($_SERVER['REQUEST_METHOD']??'')!=='GET')throw new DomainException('Die Einrichtungsanfrage benötigt GET.',405);
-        $pending=ProductionPortal\pairingRequest($_GET);$handle=token();unset($_SESSION['request']);
+        $pending=ProductionPortal\pairingRequest($_GET);$handle=token();unset($_SESSION['request'],$_SESSION['signed_out']);
         $_SESSION['service_pairings']=array_filter($_SESSION['service_pairings']??[],static fn($p)=>($p['expires']??0)>time());
         $_SESSION['service_pairings'][$handle]=$pending;$_SESSION['service_pairings']=array_slice($_SESSION['service_pairings'],-5,null,true);
         header('Location: '.withQuery('index.php',['page'=>'pairing','handle'=>$handle]),true,303);exit;
