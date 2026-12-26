@@ -1,32 +1,46 @@
-const {chromium}=require('playwright');
-const {mkdtemp,cp,writeFile,rm}=require('node:fs/promises');
+const {chromium,webkit}=require('playwright');
+const https=require('node:https');
+const http=require('node:http');
+const {mkdtemp,cp,writeFile,readFile,rm}=require('node:fs/promises');
 const {tmpdir}=require('node:os');
 const {join}=require('node:path');
 const {spawn,execFileSync}=require('node:child_process');
 const assert=require('node:assert/strict');
 const net=require('node:net');
 (async()=>{
- const root=await mkdtemp(join(tmpdir(),'portal-roles-'));let server,browser;
+ const root=await mkdtemp(join(tmpdir(),'portal-roles-'));let server,browser,tlsServer;
  const logs=[];const errors=[];
  try{
   await cp('src',join(root,'src'),{recursive:true});await cp('public',join(root,'public'),{recursive:true});
   execFileSync(process.env.PHP||'php',['tests/service-roles-fixture.php',root]);
   const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
-  const base=`http://127.0.0.1:${port}/index.php`;
+  let base=`http://127.0.0.1:${port}/index.php`;
   await writeFile(join(root,'router.php'),`<?php $_SERVER['HTTPS']='on';$path=parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH);if($path!=='/index.php'&&is_file(__DIR__.'/public'.$path))return false;require __DIR__.'/public/index.php';`);
   server=spawn(process.env.PHP||'php',['-S',`127.0.0.1:${port}`,'-t',join(root,'public'),join(root,'router.php')]);
   server.stdout.on('data',b=>logs.push(b.toString()));server.stderr.on('data',b=>logs.push(b.toString()));
   for(let i=0;i<80;i++){try{await fetch(base);break;}catch{if(i===79)throw Error('Server unavailable');await new Promise(r=>setTimeout(r,100));}}
-  browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'google-chrome'});
-  const page=await browser.newPage({viewport:{width:393,height:850}});page.on('pageerror',e=>{errors.push(e.message);console.error('Page error:',e.message);});
+  const useWebKit=process.env.PORTAL_TEST_BROWSER==='webkit';
+  if(useWebKit){
+    // Safari requires HTTPS for Secure session cookies even on loopback.
+    execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-keyout',join(root,'tls.key'),'-out',join(root,'tls.crt')],{stdio:'ignore'});
+    tlsServer=https.createServer({key:await readFile(join(root,'tls.key')),cert:await readFile(join(root,'tls.crt'))},(request,response)=>{
+      const upstream=http.request({hostname:'127.0.0.1',port,path:request.url,method:request.method,headers:request.headers},reply=>{response.writeHead(reply.statusCode,reply.headers);reply.pipe(response);});
+      upstream.on('error',()=>{response.writeHead(502);response.end();});request.pipe(upstream);
+    });
+    await new Promise(resolve=>tlsServer.listen(0,'127.0.0.1',resolve));base=`https://127.0.0.1:${tlsServer.address().port}/index.php`;
+  }
+  browser=useWebKit?await webkit.launch():await chromium.launch({executablePath:process.env.CHROME_BIN||'google-chrome'});
+
+  const page=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:393,height:850}});page.on('pageerror',e=>{errors.push(e.message);console.error('Page error:',e.message);});
   // Static assets come from the disposable copy; PHP still handles all portal requests.
-  await page.route('**/*',async route=>{
+  const serveAssets=async route=>{
     const url=new URL(route.request().url());
     if(url.origin===new URL(base).origin&&!url.pathname.includes('..')&&/\.(?:js|css|svg|png|woff2?)$/.test(url.pathname)){
       try{await route.fulfill({path:join(root,'public',url.pathname)});return;}catch{}
     }
     await route.continue();
-  });
+  };
+  await page.route('**/*',serveAssets);
   await page.goto(base);await page.fill('[name=username]','fixture');await page.fill('[name=password]','test-only-password');await page.getByRole('button',{name:'Anmelden',exact:true}).click();
   await page.locator('a[href="?page=profile"]').waitFor({state:'attached'});
   const serviceForm=()=>page.locator('form').filter({has:page.locator('input[name=client_id][value]:not([value=""])')}).filter({has:page.locator('[data-role-editor]')});
@@ -93,7 +107,11 @@ const net=require('node:net');
   for(const name of ['admin','active'])assert(await selfDialog.locator(`input[type=checkbox][name="${name}"]`).isDisabled(),'Own access protection missing');
   assert(await selfDialog.locator('[name=email]').evaluate(el=>el.readOnly),'Own email bypassed profile confirmation');
   for(const name of ['first_name','last_name','username','email'])assert(await selfDialog.locator(`[name="${name}"]`).isHidden(),'Own identity field remained visible');
-  const selfRole=selfDialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`);await selfRole.locator('xpath=ancestor::details[1]').locator('summary').click();await selfRole.check();
+  const selfRole=selfDialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`);await selfRole.locator('xpath=ancestor::details[1]').locator('summary').click();
+  // WebKit can focus the enclosing native dialog between mousedown and checkbox click.
+  await selfDialog.evaluate(el=>el.dispatchEvent(new FocusEvent('focusin',{bubbles:true})));
+  assert(await selfRole.locator('xpath=ancestor::details[1]').evaluate(el=>el.open),'Container focus prematurely closed role selection');
+  await selfRole.locator('xpath=..').click();assert(await selfRole.isChecked(),'Role label click did not select own service role');
   await save(selfDialog.locator('form'),selfDialog.getByRole('button',{name:'Änderungen speichern',exact:true}));
   await page.goto(base+'?page=team');await own.getByRole('button',{name:'Bearbeiten',exact:true}).click();selfDialog=page.locator('#team-dialog');
   assert(await selfDialog.locator(`[data-role-tool="${client}"][value=APP_VIEWER]`).isChecked(),'Own service role was not saved');
@@ -120,7 +138,7 @@ const net=require('node:net');
   await grants.locator('xpath=..').evaluate(el=>el.open=true);
   assert(await grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]').isChecked(),'Account editor assignment missing in service access');
   assert.equal(await grants.locator('[name="service_roles[2][]"][value=APP_ADMIN]').isChecked(),false);
-  const viewer=grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]');await viewer.locator('xpath=ancestor::details[1]').locator('summary').click();await viewer.uncheck();
+  const viewer=grants.locator('[name="service_roles[2][]"][value=APP_VIEWER]');await viewer.locator('xpath=ancestor::details[1]').locator('summary').click();await viewer.locator('xpath=..').click();assert.equal(await viewer.isChecked(),false,'Clicking a role label did not update selection');
   await save(grants,grants.getByRole('button',{name:'Freigaben speichern',exact:true}));
   await page.goto(base+'?page=team');await edit.click();dialog=page.locator('#team-dialog');assert.equal(await dialog.locator('[data-role-tool]:checked').count(),0,'Explicit empty roles not saved');
   await dialog.getByRole('button',{name:'Schließen',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#team-dialog').open);
@@ -138,7 +156,7 @@ const net=require('node:net');
     await page.keyboard.press('Escape');assert(await page.locator('#team-dialog').evaluate(el=>el.open),'Role Escape closed account dialog');
   }
 
-  const guestContext=await browser.newContext();const guest=await guestContext.newPage();await guest.goto(base);
+  const guestContext=await browser.newContext({ignoreHTTPSErrors:true});await guestContext.route('**/*',serveAssets);const guest=await guestContext.newPage();await guest.goto(base);
   await guest.fill('[name=username]','member');await guest.fill('[name=password]','test-only-password');await guest.getByRole('button',{name:'Anmelden',exact:true}).click();
   await guest.locator('a[href="?page=profile"]').waitFor({state:'attached'});
   const denied=await guest.evaluate(async ({base,client})=>{
@@ -148,5 +166,5 @@ const net=require('node:net');
   assert.deepEqual(errors,[]);assert(!logs.join('').includes('Fatal error'));
   console.log('PASS role catalog opt-in, service/account/grant editors, async persistence, empty roles, new accounts and mobile layouts');
  }catch(e){console.error('Browser errors:',errors);console.error(logs.join('').slice(-2200));throw e;}
- finally{await browser?.close();server?.kill();await rm(root,{recursive:true,force:true});}
+ finally{await browser?.close();if(tlsServer){tlsServer.closeAllConnections?.();await new Promise(resolve=>tlsServer.close(resolve));}server?.kill();await rm(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

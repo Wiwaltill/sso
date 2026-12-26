@@ -69,8 +69,9 @@
         if(picker.open){for(const other of document.querySelectorAll('[data-role-picker][open]'))if(other!==picker)other.open=false;requestAnimationFrame(()=>place(picker));}
     },true);
     document.addEventListener('click',event=>{for(const picker of document.querySelectorAll('[data-role-picker][open]'))if(!picker.contains(event.target))picker.open=false;});
-    document.addEventListener('focusin',event=>{for(const picker of document.querySelectorAll('[data-role-picker][open]'))if(!picker.contains(event.target))picker.open=false;});
-    document.addEventListener('keydown',event=>{const picker=event.target.closest?.('[data-role-picker]');if(event.key==='Escape'&&picker?.open){event.preventDefault();event.stopPropagation();picker.open=false;picker.querySelector('summary').focus();}},true);
+    // Safari focuses the enclosing dialog before activating a checkbox; keep its menu open.
+    document.addEventListener('focusin',event=>{for(const picker of document.querySelectorAll('[data-role-picker][open]'))if(!picker.contains(event.target)&&!event.target.contains?.(picker))picker.open=false;});
+    document.addEventListener('keydown',event=>{const picker=event.target.closest?.('[data-role-picker]')||document.querySelector('[data-role-picker][open]');if(event.key==='Escape'&&picker?.open){event.preventDefault();event.stopPropagation();picker.open=false;picker.querySelector('summary').focus();}},true);
     window.addEventListener('resize',()=>{for(const picker of document.querySelectorAll('[data-role-picker][open]'))place(picker);});
     document.addEventListener('scroll',event=>{if(event.target.closest?.('.portal-role-options'))return;for(const picker of document.querySelectorAll('[data-role-picker][open]'))place(picker);},true);
     window.PortalServiceRoles={refresh};refresh();document.addEventListener('portal:updated',()=>refresh());
