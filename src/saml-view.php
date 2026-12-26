@@ -33,22 +33,32 @@ function samlFailure(string $message,int $status,array $design,bool $hasLogo,boo
 
 function samlErrorPage(string $message,int $status,string $nonce,array $design,bool $hasLogo,bool $expired=false): string
 {
-    return portalTransferPage('',null,'',$nonce,$design,$hasLogo,'',null,[
+    return portalTransferPage('',null,'',$nonce,$design,$hasLogo,'',['failure'=>[
         'title'=>$expired?'Anmeldung abgelaufen':($status===403?'Zugriff verweigert':'Anmeldung nicht möglich'),
         'icon'=>$expired?'hourglass-split':($status===403?'shield-lock-fill':'exclamation-triangle-fill'),
         'message'=>$message
-    ]);
+    ]]);
 }
 
 function portalLogoutPage(bool $authenticated,string $nonce,array $design,bool $hasLogo,string $csrf): string
 {
-    return portalTransferPage('',null,'',$nonce,$design,$hasLogo,'',null,null,[
+    return portalTransferPage('',null,'',$nonce,$design,$hasLogo,'',['logout'=>[
         'authenticated'=>$authenticated,'csrf'=>$csrf
-    ]);
+    ]]);
 }
 
-function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce,array $design,bool $hasLogo,string $service,?array $consent=null,?array $failure=null,?array $logout=null): string
+function portalLoginPage(string $nonce,array $design,bool $hasLogo,array $login): string
 {
+    return portalTransferPage('',null,'',$nonce,$design,$hasLogo,'',['login'=>$login]);
+}
+
+function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce,array $design,bool $hasLogo,string $service,array $state=[]): string
+{
+    $consent=$state['consent']??null;
+    $failure=$state['failure']??null;
+    $logout=$state['logout']??null;
+    $login=$state['login']??null;
+    $signin=$login!==null;
     $signout=$logout!==null;
     $failed=$failure!==null;
     $confirm=$consent!==null;
@@ -56,11 +66,20 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
     $heading=match(true){
         $failed=>$failure['title'],
         $signout=>$logout['authenticated']?'Abmeldung bestätigen':'Du bist abgemeldet.',
+        $signin=>'Anmelden',
         $confirm=>'Anmeldung bestätigen',
         $launch=>'Dienst wird geöffnet',
         default=>'Anmeldung erfolgreich'
     };
     $icon=$failed?$failure['icon']:($signout?'box-arrow-right':'box-arrow-in-right');
+    $pageTitle=match(true){
+        $failed=>$heading,
+        $signout=>'Abmelden',
+        $signin=>'Anmelden',
+        $confirm=>'Anmeldung bestätigen',
+        $launch=>'Dienst öffnen',
+        default=>'Anmeldung fortsetzen'
+    };
     $e=static fn(string $s):string=>htmlspecialchars($s,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
     $assets=rtrim(dirname($_SERVER['SCRIPT_NAME']??'/index.php'),'/').'/';
     $primary=preg_match('/\A#[a-f0-9]{6}\z/i',$design['primary_color']??'')?$design['primary_color']:'#0d6efd';
@@ -70,21 +89,45 @@ function portalTransferPage(string $acs,?string $xml,string $relay,string $nonce
     ob_start(); ?>
 <!doctype html><html lang="de" data-default-theme="<?= $theme ?>" data-bs-theme="<?= $theme==='dark'?'dark':'light' ?>"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title><?= $signout?'Abmelden':($failed?$e($heading):($confirm?'Anmeldung bestätigen':($launch?'Dienst öffnen':'Anmeldung fortsetzen'))) ?> · Produktionsportal<?= $company!==''?' · '.$e($company):'' ?></title>
+<title><?= $e($pageTitle) ?> · Produktionsportal<?= $company!==''?' · '.$e($company):'' ?></title>
 <link rel="icon" href="<?= $e($assets) ?>assets/portal-tab.png"><link rel="stylesheet" href="<?= $e($assets) ?>assets/bootstrap/bootstrap.min.css"><link rel="stylesheet" href="<?= $e($assets) ?>assets/bootstrap-icons/bootstrap-icons.css"><link rel="stylesheet" href="<?= $e($assets) ?>portal.css">
 <script src="<?= $e($assets) ?>theme.js"></script>
+<?php if($signin): ?>
+<link rel="stylesheet" href="<?= $e($assets) ?>password-visibility.css?v=2">
+<script src="<?= $e($assets) ?>password-visibility.js?v=2" defer></script>
+<script src="<?= $e($assets) ?>login-return.js" defer></script>
+<script src="<?= $e($assets) ?>toast.js?v=<?= (int)filemtime(__DIR__.'/../public/toast.js') ?>" defer></script>
+<script src="<?= $e($assets) ?>async-forms.js?v=<?= (int)filemtime(__DIR__.'/../public/async-forms.js') ?>" defer></script>
+<?php endif ?>
 <style nonce="<?= $e($nonce) ?>">:root{--portal-primary:<?= $primary ?>;--portal-primary-rgb:<?= implode(', ',array_map('hexdec',str_split(substr($primary,1),2))) ?>;--portal-primary-ink:<?= brandInk($primary) ?>;--portal-header:<?= $header ?>;--portal-header-ink:<?= brandInk($header) ?>}</style>
 </head><body class="d-flex flex-column min-vh-100"><header class="portal-navbar shadow-sm py-3"><div class="container d-flex align-items-center gap-2 text-break">
 <?php if($hasLogo): ?><img class="portal-logo" src="<?= $e($assets) ?>brand-logo.php" alt=""><?php endif ?><strong class="navbar-brand text-wrap"><?= $e($company!==''?$company.' · Produktionsportal':'Produktionsportal') ?></strong></div></header>
 <main class="container py-5 flex-grow-1"><section class="card shadow-sm mx-auto <?= $confirm?'portal-consent':'portal-login' ?>"<?= $signout&&!$logout['authenticated']?' data-portal-logout':'' ?>><div class="card-body p-4">
 <div class="text-center"><i class="bi bi-<?= $e($icon) ?> display-5 <?= $failed?'text-danger':'text-body-secondary' ?> d-block mb-3" aria-hidden="true"></i>
-<h1 class="h4"<?= ($confirm||$failed||$signout)?' tabindex="-1" autofocus':'' ?>><?= $e($heading) ?></h1>
+<h1 class="h4"<?= ($confirm||$failed||$signout||$signin)?' tabindex="-1" autofocus':'' ?>><?= $e($heading) ?></h1>
 <?php if($failed): ?>
 <p class="text-break" role="alert"><?= $e($failure['message']) ?></p>
 <p class="small text-body-secondary mb-0">Kehre zur Übersicht zurück. Für einen neuen Anmeldeversuch öffne den gewünschten Dienst erneut.</p>
 </div>
 <hr class="my-4">
 <a class="btn btn-primary w-100" data-service-error-home href="<?= $e($assets) ?>index.php">Zur Übersicht</a>
+<?php elseif($signin): ?>
+<p class="text-body-secondary mb-0">Melde dich mit deinem Portalkonto an.</p>
+</div>
+<?php if($login['error']!==null): ?><div data-initial-toast data-type="danger" role="alert" class="alert alert-danger mt-3"><?= $e($login['error']) ?></div><?php endif ?>
+<?php if($login['notice']!==null): ?><div data-initial-toast data-type="<?= $login['warning']?'warning':'success' ?>" role="status" class="alert <?= $login['warning']?'alert-warning':'alert-success' ?> mt-3"><?= $e($login['notice']) ?></div><?php endif ?>
+<form method="post" action="<?= $e($assets) ?>index.php" class="mt-4" data-portal-login>
+<input type="hidden" name="csrf" value="<?= $e($login['csrf']) ?>">
+<input type="hidden" name="return_to" id="login-return" value="<?= $e($login['return_to']) ?>">
+<div class="vstack gap-3">
+<label class="form-label mb-0">Benutzername oder E-Mail-Adresse<input class="form-control" name="username" value="<?= $e($login['username']) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
+<label class="form-label mb-0">Passwort<input class="form-control" type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
+<label class="form-check"><input class="form-check-input" type="checkbox" name="remember" value="1"<?= $login['remember']?' checked':'' ?>><span class="form-check-label">Angemeldet bleiben (30 Tage)</span></label>
+</div>
+<hr class="my-4">
+<div class="row g-2"><div class="col-sm-6"><button class="btn btn-primary w-100" type="submit" name="action" value="login">Anmelden</button></div>
+<div class="col-sm-6"><a class="btn btn-secondary w-100" href="<?= $e($assets) ?>password.php">Passwort vergessen?</a></div></div>
+</form>
 <?php elseif($signout): ?>
 <p class="text-break" role="status"><?= $logout['authenticated']?'Damit beendest du deine zentrale Portalanmeldung und die dauerhafte Anmeldung auf diesem Gerät.':'Deine zentrale Portalanmeldung auf diesem Gerät wurde beendet.' ?></p>
 <p class="small text-body-secondary mb-0">Bereits offene Sitzungen anderer Dienste können bis zu ihrer eigenen Abmeldung oder ihrem Ablauf bestehen bleiben.</p>
@@ -128,6 +171,6 @@ foreach(['NameID'=>[$consent['subject']]]+$consent['attributes'] as $field=>$val
 <form id="portal-saml-transfer" data-portal-transfer method="post" action="<?= $e($acs) ?>"><input type="hidden" name="SAMLResponse" value="<?= $e(base64_encode($xml)) ?>"><input type="hidden" name="RelayState" value="<?= $e($relay) ?>"><button type="submit" class="btn btn-primary w-100">Zum Dienst</button></form><?php endif ?>
 </div><div class="col-sm-6"><a id="portal-transfer-cancel" class="btn btn-secondary w-100" href="<?= $e($assets) ?>index.php">Abbrechen</a></div></div>
 <?php endif ?>
-</div></section></main><?php require_once __DIR__.'/portal-updater/footer.php'; \PortalSuiteUi\footer('Produktionsportal','Wiwaltill/sso',null); ?><?php if(!$confirm&&!$failed&&!$signout): ?><script src="<?= $e($assets) ?>service-transfer.js" defer></script><?php endif ?></body></html>
+</div></section></main><?php require_once __DIR__.'/portal-updater/footer.php'; \PortalSuiteUi\footer('Produktionsportal','Wiwaltill/sso',null); ?><?php if(!$confirm&&!$failed&&!$signout&&!$signin): ?><script src="<?= $e($assets) ?>service-transfer.js" defer></script><?php endif ?></body></html>
 <?php return (string)ob_get_clean();
 }

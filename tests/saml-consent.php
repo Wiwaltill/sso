@@ -41,7 +41,7 @@ consentCheck((int)$db->query('SELECT COUNT(*) FROM portal_saml_confirmations')->
 rememberSamlConsent($db,$other,2,$fields);ProductionPortal\deleteTeamAccount($db,2,1);
 consentCheck((int)$db->query('SELECT COUNT(*) FROM portal_saml_confirmations')->fetchColumn()===0,'Deleted account kept confirmations');
 require_once __DIR__.'/../src/saml-view.php';$_SERVER['SCRIPT_NAME']='/portal/index.php';
-$html=ProductionPortal\portalTransferPage('',null,'','nonce',['company_name'=>'Example','theme'=>'dark'],false,'Tool <script>bad</script>',['attributes'=>['email'=>['person@example.org'],'urn:roles'=>['APP_ADMIN','APP_VIEWER']],'subject'=>'1','handle'=>str_repeat('d',64),'csrf'=>str_repeat('e',64),'changed'=>false]);
+$html=ProductionPortal\portalTransferPage('',null,'','nonce',['company_name'=>'Example','theme'=>'dark'],false,'Tool <script>bad</script>',['consent'=>['attributes'=>['email'=>['person@example.org'],'urn:roles'=>['APP_ADMIN','APP_VIEWER']],'subject'=>'1','handle'=>str_repeat('d',64),'csrf'=>str_repeat('e',64),'changed'=>false]]);
 consentCheck(str_contains($html,'Bestätigen &amp; merken')&&str_contains($html,'person@example.org')&&str_contains($html,'APP_VIEWER'),'Missing confirmation content');
 consentCheck(!str_contains($html,'<script>bad</script>')&&!str_contains($html,'SAMLResponse')&&!str_contains($html,'requestSubmit')&&!str_contains($html,'setTimeout')&&!str_contains($html,'service-transfer.js'),'Confirmation auto-submitted or exposed transport');
 echo "PASS field-set confirmation, value/order stability, user/service isolation, grant checks, code timing, lifecycle cleanup and escaped manual UI\n";

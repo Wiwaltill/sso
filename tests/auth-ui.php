@@ -42,3 +42,16 @@ foreach([[403,false,'Zugriff verweigert'],[400,true,'Anmeldung abgelaufen'],[503
     verify(str_contains($failure,'data-bs-theme="dark"')&&str_contains($failure,'data-suite-footer')&&str_contains($failure,'noindex,nofollow'));
 }
 echo "PASS branded failure pages, safe overview navigation, escaping and no SAML transport\n";
+
+$login=ProductionPortal\portalLoginPage('nonce',['theme'=>'dark'],false,[
+    'csrf'=>str_repeat('a',64),'return_to'=>'index.php?page=profile#password',
+    'username'=>'sample <script>bad</script>','remember'=>true,
+    'error'=>'Example <script>bad</script>','notice'=>null,'warning'=>false
+]);
+$doc=new DOMDocument();@$doc->loadHTML($login);$xpath=new DOMXPath($doc);
+verify($xpath->query('//input[@name="return_to"]')->item(0)->getAttribute('value')==='index.php?page=profile#password');
+verify(!$xpath->query('//input[@name="password"]')->item(0)->hasAttribute('value'));
+verify($xpath->query('//input[@name="remember" and @checked]')->length===1);
+verify(!str_contains($login,'<script>bad</script>')&&!str_contains($login,'service-transfer.js')&&!str_contains($login,'SAMLResponse'));
+verify(str_contains($login,'password-visibility.js')&&str_contains($login,'async-forms.js')&&str_contains($login,'login-return.js'));
+echo "PASS login password is not reflected, identity escaping, remembered choice and local destination\n";

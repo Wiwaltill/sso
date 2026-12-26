@@ -580,6 +580,18 @@ $showProfile = $page === 'profile' && $user;
 $notice = $_SESSION['notice'] ?? null;
 $noticeWarning = !empty($_SESSION['notice_warning']);
 unset($_SESSION['notice'], $_SESSION['notice_warning']);
+if (!$user) {
+    require_once dirname(__DIR__).'/src/saml-view.php';
+    header('Content-Type: text/html; charset=utf-8');
+    echo ProductionPortal\portalLoginPage($styleNonce,$design,$hasLogo,[
+        'csrf'=>$_SESSION['csrf'],
+        'return_to'=>loginReturnTarget($_POST['return_to'] ?? ('index.php'.(!empty($_SERVER['QUERY_STRING'])?'?'.$_SERVER['QUERY_STRING']:''))),
+        'username'=>is_string($_POST['username']??null) && strlen($_POST['username'])<=254?$_POST['username']:'',
+        'remember'=>($_POST['remember']??'')==='1',
+        'error'=>$error,'notice'=>$notice,'warning'=>$noticeWarning
+    ]);
+    exit;
+}
 $cards = [];
 if ($user) {
     foreach ($links as $key => $link) {
@@ -725,23 +737,7 @@ $documentTitle = match (true) { $showUpdates => 'Updates · ', $showSystem => 'S
 <main class="container <?= $user && $page === 'home' ? 'portal-overview' : 'portal-container' ?> py-4">
     <?php if ($error): ?><div data-initial-toast data-type="danger" role="alert" class="alert alert-danger"><?= e($error) ?></div><?php endif ?>
     <?php if ($notice): ?><div data-initial-toast data-type="<?= $noticeWarning ? 'warning' : 'success' ?>" role="status" class="alert <?= $noticeWarning ? 'alert-warning' : 'alert-success' ?>"><?= e($notice) ?></div><?php endif ?>
-    <?php if (!$user): ?>
-        <section class="card shadow-sm mx-auto portal-login">
-            <div class="card-body p-4">
-                <h1 class="h4 mb-3">Anmelden</h1>
-                <script src="login-return.js" defer></script>
-                <form method="post" action="index.php" class="vstack gap-3">
-                    <input type="hidden" name="csrf" value="<?= e($_SESSION['csrf']) ?>">
-                    <input type="hidden" name="return_to" id="login-return" value="<?= e(loginReturnTarget($_POST['return_to'] ?? ('index.php' . (isset($_SERVER['QUERY_STRING']) && $_SERVER['QUERY_STRING'] !== '' ? '?' . $_SERVER['QUERY_STRING'] : '')))) ?>">
-                    <label class="form-label mb-0">Benutzername oder E-Mail-Adresse<input class="form-control" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required></label>
-                    <label class="form-label mb-0">Passwort<input class="form-control" type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
-                    <label class="form-check"><input class="form-check-input" type="checkbox" name="remember" value="1"><span class="form-check-label">Angemeldet bleiben (30 Tage)</span></label>
-                    <button class="btn btn-primary align-self-start" type="submit" name="action" value="login"><i class="bi bi-box-arrow-in-right service-icon me-1" aria-hidden="true"></i>Anmelden</button>
-                </form>
-                <a class="d-inline-block mt-3" href="password.php">Passwort vergessen?</a>
-            </div>
-        </section>
-    <?php elseif ($page==='pairing'&&!empty($user['admin'])): ?>
+    <?php if ($page==='pairing'&&!empty($user['admin'])): ?>
         <?php require dirname(__DIR__).'/src/pairing-view.php'; ?>
     <?php elseif ($showUpdates): ?>
         <?php PortalSuiteUpdater\render($updateState); ?>

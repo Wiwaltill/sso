@@ -73,9 +73,9 @@ function samlContinue(PDO $db,string $issuer,string $handle,array $request,int $
     header("Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'nonce-$nonce'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
     header('Cache-Control: no-store');header('Content-Type: text/html; charset=utf-8');
     require_once __DIR__.'/saml-view.php';
-    echo portalTransferPage('',null,'',$nonce,$design,$hasLogo,$data['service'],[
+    echo portalTransferPage('',null,'',$nonce,$design,$hasLogo,$data['service'],['consent'=>[
         'attributes'=>$data['attributes'],'subject'=>(string)$user,'handle'=>$handle,
         'csrf'=>$_SESSION['csrf'],'changed'=>$changed
-    ]);
+    ]]);
     exit;
 }
