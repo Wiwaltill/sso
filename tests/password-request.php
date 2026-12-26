@@ -6,7 +6,7 @@ $root = sys_get_temp_dir().'/portal-password-test-'.bin2hex(random_bytes(6));
 mkdir($root.'/public',0700,true);
 mkdir($root.'/src/vendor/phpmailer',0700,true);
 mkdir($root.'/src/portal-updater',0700,true);
-foreach (['maintenance.php','footer.php'] as $name) copy(__DIR__.'/../src/portal-updater/'.$name,$root.'/src/portal-updater/'.$name);
+foreach (['maintenance.php','footer.php','brand.php'] as $name) copy(__DIR__.'/../src/portal-updater/'.$name,$root.'/src/portal-updater/'.$name);
 register_shutdown_function(static function () use ($root): void {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST) as $path) {
         $path->isDir() ? rmdir($path->getPathname()) : unlink($path->getPathname());
