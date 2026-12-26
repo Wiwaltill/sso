@@ -15,9 +15,17 @@ Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; 
 
 - Zuerst den tatsächlichen Stand im Produktionsportal, Stromplaner, in der Production Cloud, im vCard CMS, Tourlabel Creator und Rider Generator vergleichen.
 - Darstellung, Beschriftungen und Bedienung der Teamseiten anhand einer gemeinsamen Vorlage vereinheitlichen: Kontenliste, Aktionen, Bearbeiten-Popup, Freigaben und Rollenauswahl.
+- Bereiche auf der Teamseite in dieser Reihenfolge anordnen: **Konten-Karte oben, danach Rollen, zuletzt lokaler Zugang**.
+- Für den Look die Teamseite des Tourlabel Creators als konkrete Referenz verwenden; die einzelnen Kontenzeilen mit weniger vertikalem Abstand und kompakterer Höhe gestalten. Vor der Umsetzung dessen aktuellen Code prüfen.
 - Das Bearbeiten eigener Freigaben und Dienstrollen konsistent ermöglichen; Schutz vor Selbstlöschung, Selbstdeaktivierung und dem Entzug des letzten erforderlichen Administrators erhalten.
 - Asynchrone Aktionen, Meldungen, Bestätigungsdialoge sowie mobile Darstellung und Hell-/Dunkelmodus angleichen.
 - Bestehende Konten, Zuordnungen, Freigaben und fachliche Rollen erhalten. Zentrale SSO-Verwaltung und eigenständigen lokalen Betrieb der Tools berücksichtigen.
+
+### Profilseiten der Portal-Tools vereinheitlichen
+
+- Profilseiten im Produktionsportal und allen angebundenen Tools vergleichen und Darstellung, Beschriftungen und Bedienung vereinheitlichen.
+- Name, Profilbild und Kontoeinstellungen konsistent darstellen; bei gekoppelten Konten die zentrale Profil- und Passwortverwaltung im SSO eindeutig kenntlich machen.
+- Vorhandene Profildaten und den eigenständigen lokalen Betrieb erhalten; mobile Darstellung, Hell-/Dunkelmodus und asynchrone Rückmeldungen berücksichtigen.
 
 ## Umsetzung und Veröffentlichung
 
