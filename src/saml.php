@@ -7,6 +7,8 @@ use PDO;
 use DomainException;
 require_once __DIR__.'/saml-consent.php';
 
+final class SamlLoginExpired extends DomainException {}
+
 function samlAvailable(): bool
 {
     return PHP_VERSION_ID >= 80300 && extension_loaded('openssl') && extension_loaded('dom') && extension_loaded('zlib');
@@ -121,7 +123,7 @@ function samlRequest(PDO $db, string $issuer, array $query): array
 
 function samlLoginData(PDO $db,array $request,int $userId): array
 {
-    if (($request['expires']??0)<=time()) throw new DomainException('Die SAML-Anmeldung ist abgelaufen. Bitte erneut starten.', 400);
+    if (($request['expires']??0)<=time()) throw new SamlLoginExpired('Die SAML-Anmeldung ist abgelaufen. Bitte erneut im Dienst starten.', 400);
     // Recheck the service, active account and personal grant when issuing the assertion.
     $stmt=$db->prepare("SELECT u.*,c.name AS service_name FROM users u JOIN portal_client_users a ON a.user_id=u.id JOIN portal_clients c ON c.id=a.client_id
         WHERE u.id=? AND u.active=1 AND c.id=? AND c.secret_hash=? AND c.callback=? AND COALESCE(c.saml_entity_id,'urn:production-portal:service:' || c.id)=?");

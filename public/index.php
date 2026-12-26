@@ -103,6 +103,7 @@ $apps = [
     'production-cloud' => ['Production Cloud', 'Produktionen, Showfiles und Dokumente öffnen.'],
 ];
 $error = null;
+$serviceFailureExpired = false;
 $links = [];
 $user = null;
 $accounts = [];
@@ -486,7 +487,7 @@ try {
     $samlHandle=$_GET['saml_login']??null;
     $samlRequest=validToken($samlHandle)?($_SESSION['saml_requests'][$samlHandle]??null):null;
     if(isset($_GET['saml_login']) && !$samlRequest)throw new DomainException('Die SAML-Anmeldung ist ungültig oder wurde bereits abgeschlossen.',400);
-    if($samlRequest && ($samlRequest['expires']??0)<=time()){unset($_SESSION['saml_requests'][$samlHandle]);throw new DomainException('Die SAML-Anmeldung ist abgelaufen. Bitte im Dienst erneut starten.',400);}
+    if($samlRequest && ($samlRequest['expires']??0)<=time()){unset($_SESSION['saml_requests'][$samlHandle]);throw new ProductionPortal\SamlLoginExpired('Die SAML-Anmeldung ist abgelaufen. Bitte im Dienst erneut starten.',400);}
     if($user && $samlRequest){
         ProductionPortal\samlContinue($db,httpsUrl($config['portal_url']),$samlHandle,$samlRequest,(int)$user['id'],$design,$hasLogo);
     }
@@ -549,6 +550,7 @@ try {
     }
     http_response_code($exception->getCode() ?: 400);
     $error = $exception->getMessage();
+    $serviceFailureExpired = $exception instanceof ProductionPortal\SamlLoginExpired;
 } catch (Throwable $exception) {
     if (isset($db) && $db->inTransaction()) {
         $db->rollBack();
@@ -558,6 +560,12 @@ try {
     error_log('Production Portal: ' . get_class($exception));
 }
 if ($async && $error !== null) asyncReply(http_response_code() ?: 500, ['message'=>$error]);
+if ($error !== null && ($_POST['action'] ?? '') !== 'login'
+    && (($_GET['saml'] ?? '') === 'sso' || isset($_GET['saml_login']) || isset($_GET['launch']) || ($_POST['action'] ?? '') === 'saml_consent')) {
+    require_once dirname(__DIR__).'/src/saml-view.php';
+    ProductionPortal\samlFailure($error,http_response_code() ?: 500,$design,$hasLogo,$serviceFailureExpired);
+}
+
 $showUpdates = $page === 'updates' && !empty($user['admin']);
 $showSystem = $page === 'system' && !empty($user['admin']);
 $showTeam = $page === 'team' && !empty($user['admin']);
@@ -592,6 +600,8 @@ if ($user && isset($_GET['launch']) && ($_SERVER['REQUEST_METHOD'] ?? '') === 'G
     if ($launchCard === null) {
         http_response_code(403);
         $error = 'Dieser Dienst ist für dein Konto nicht verfügbar.';
+        require_once dirname(__DIR__).'/src/saml-view.php';
+        ProductionPortal\samlFailure($error,403,$design,$hasLogo);
     } else {
         require_once dirname(__DIR__).'/src/saml-view.php';
         header("Content-Security-Policy: default-src 'none'; script-src 'self' 'nonce-$styleNonce'; style-src 'self' 'nonce-$styleNonce'; img-src 'self' data:; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'");

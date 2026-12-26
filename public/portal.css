@@ -381,4 +381,4 @@ body > main { flex: 1 0 auto; }
 .portal-consent-data { table-layout: fixed; }
 .portal-consent-data th, .portal-consent-data td { overflow-wrap: anywhere; vertical-align: top; }
 .portal-consent-data th:first-child { width: 38%; }
-.portal-consent h1:focus { outline: none; }
+.portal-consent h1:focus, .portal-login h1:focus { outline: none; }

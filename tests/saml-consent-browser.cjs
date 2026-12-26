@@ -15,7 +15,17 @@ const net=require('node:net');
   await cp('src',join(root,'src'),{recursive:true});await cp('public',join(root,'public'),{recursive:true});fixture('init');
   const listener=net.createServer();await new Promise(r=>listener.listen(0,'127.0.0.1',r));const port=listener.address().port;await new Promise(r=>listener.close(r));
   const base=`http://127.0.0.1:${port}/index.php`;
-  await writeFile(join(root,'router.php'),`<?php $_SERVER['HTTPS']='on';require __DIR__.'/public/index.php';`);
+  await writeFile(join(root,'router.php'),`<?php
+$_SERVER['HTTPS']='on';
+// Only the disposable test server can expire an already validated pending request.
+if(parse_url($_SERVER['REQUEST_URI'],PHP_URL_PATH)==='/expire-fixture'){
+ require __DIR__.'/src/local.php';session_name('production_portal');session_start(['use_strict_mode'=>1,'cookie_secure'=>1,'cookie_httponly'=>1,'cookie_samesite'=>'Lax']);
+ $handle=$_GET['handle']??null;
+ if(!ProductionPortal\\validToken($handle)||!isset($_SESSION['saml_requests'][$handle])){http_response_code(400);exit;}
+ $_SESSION['saml_requests'][$handle]['expires']=time()-1;
+ header('Location: /index.php?saml_login='.$handle,true,303);exit;
+}
+require __DIR__.'/public/index.php';`);
   server=spawn(process.env.PHP||'php',['-S',`127.0.0.1:${port}`,'-t',join(root,'public'),join(root,'router.php')]);
   server.stdout.on('data',b=>logs.push(b.toString()));server.stderr.on('data',b=>logs.push(b.toString()));
   for(let i=0;i<80;i++){try{await fetch(base);break;}catch{if(i===79)throw Error('Server unavailable');await new Promise(r=>setTimeout(r,100));}}
@@ -82,8 +92,34 @@ const net=require('node:net');
   const nojs=await context({javaScriptEnabled:false,storageState:await ctx.storageState(),viewport:{width:320,height:900}});const manual=await nojs.newPage();await start(manual,'b');await submit(manual,'once');
   await manual.getByRole('button',{name:'Zum Dienst',exact:true}).click({force:true});await done(manual);await nojs.close();
   fixture('roles-off');await start(page);fixture('revoke');const beforeRevoke=received.length;const revokeResponse=page.waitForResponse(r=>r.request().method()==='POST');await submit(page,'remember');assert.equal((await revokeResponse).status(),403);assert.equal(received.length,beforeRevoke);assert.equal(await page.locator('input[name=SAMLResponse]').count(),0);
+  await page.getByRole('heading',{name:'Zugriff verweigert',exact:true}).waitFor();
+  assert.equal(await page.locator('[data-portal-transfer]').count(),0);
+  assert((await page.locator('[role=alert]').innerText()).includes('nicht freigegeben'));
+  await page.getByRole('link',{name:'Zur Übersicht',exact:true}).click();
+  await page.locator('a[href="?page=profile"]').waitFor({state:'attached'});
+  await start(page,'b');const expiring=await prompt(page).locator('[name=saml_handle]').inputValue();
+  const expired=await page.goto(new URL('/expire-fixture?handle='+expiring,base).href);
+  assert.equal(expired.status(),400);
+  assert.equal(await page.getByRole('heading',{name:'Anmeldung abgelaufen',exact:true}).isVisible(),true);
+  assert.equal(await page.locator('input[name=SAMLResponse]').count(),0);
+  assert.equal(await page.locator('script[src*="service-transfer"]').count(),0);
+  assert((expired.headers()['cache-control']||'').includes('no-store'));
+  assert((expired.headers()['content-security-policy']||'').includes("form-action 'none'"));
+  assert((expired.headers()['x-robots-tag']||'').includes('noindex'));
+  assert.equal(await page.locator('header').count(),1,'Failure page duplicated the header');
+  assert.equal(await page.locator('[data-suite-footer]').count(),1,'Failure page lost the shared footer');
+  assert((await page.locator('[data-suite-footer]').innerText()).includes('TiLL Esser'));
+  for(const width of [320,393,768,1440]){await page.setViewportSize({width,height:900});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Failure page overflows');}
+  if(process.env.PORTAL_TEST_ERROR_SCREENSHOT)await page.screenshot({path:process.env.PORTAL_TEST_ERROR_SCREENSHOT,fullPage:true,animations:'disabled'});
+  await page.getByRole('link',{name:'Zur Übersicht',exact:true}).click();
+  const blockedContext=await context({javaScriptEnabled:false,storageState:await ctx.storageState(),viewport:{width:320,height:900}});const blocked=await blockedContext.newPage();
+  assert.equal((await blocked.goto(request())).status(),403);
+  await blocked.getByRole('heading',{name:'Zugriff verweigert',exact:true}).waitFor();
+  assert.equal(await blocked.locator('form').count(),0);
+  await blocked.getByRole('link',{name:'Zur Übersicht',exact:true}).click({force:true});
+  await blocked.locator('a[href="?page=profile"]').waitFor({state:'attached'});await blockedContext.close();
   assert.deepEqual(errors,[]);assert(!logs.join('').includes('Fatal error'));
-  console.log('PASS SAML consent: first login, once/remember/cancel, value and field changes, stale forms, real response, CSRF, user/service isolation, parallel tabs, passive requests, grant revocation, no-JS and mobile layout');
+  console.log('PASS SAML consent: first login, once/remember/cancel, value and field changes, stale forms, real response, CSRF, user/service isolation, parallel tabs, passive requests, grant revocation, branded denied/expired pages, no-JS and mobile layout');
  }catch(e){console.error(logs.join('').slice(-1800));throw e;}
  finally{await browser?.close();server?.kill();await rm(root,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});

@@ -31,3 +31,14 @@ verify(str_contains($launch,'/admin?view=team&amp;sort=name')&&!str_contains($la
 verify(ProductionPortal\loginReturnTarget('index.php?launch=client%3Aexample&url=https%3A%2F%2Fother.example.org')==='index.php?launch=client%3Aexample');
 verify(ProductionPortal\loginReturnTarget('index.php?launch[]=client:example')==='index.php');
 echo "PASS authorized launch presentation, exact target, escaping and safe login return\n";
+
+foreach([[403,false,'Zugriff verweigert'],[400,true,'Anmeldung abgelaufen'],[503,false,'Anmeldung nicht möglich']] as [$status,$expired,$heading]){
+    $failure=ProductionPortal\samlErrorPage('Example <script>bad</script>',$status,'nonce',['company_name'=>'Example','theme'=>'dark'],false,$expired);
+    $doc=new DOMDocument();@$doc->loadHTML($failure);$xpath=new DOMXPath($doc);
+    verify($xpath->evaluate('string(//h1)')===$heading);
+    verify($xpath->query('//a[@data-service-error-home and @href="/portal/index.php"]')->length===1);
+    verify($xpath->query('//form|//input')->length===0);
+    verify(!str_contains($failure,'<script>bad</script>')&&!str_contains($failure,'service-transfer.js')&&!str_contains($failure,'SAMLResponse'));
+    verify(str_contains($failure,'data-bs-theme="dark"')&&str_contains($failure,'data-suite-footer')&&str_contains($failure,'noindex,nofollow'));
+}
+echo "PASS branded failure pages, safe overview navigation, escaping and no SAML transport\n";
