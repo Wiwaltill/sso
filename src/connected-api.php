@@ -182,7 +182,11 @@ function connectedApi(string $root, string $file, mixed $endpoint): never
                     + ['order_key'=>'link:'.$service['id'], 'icon' => $settings['service_icons'][$service['id']] ?? 'globe'];
             }
             $services=sortServiceItems($db,$services);
-            foreach($services as &$service)unset($service['order_key']);unset($service);
+            foreach($services as &$service){
+                $service['launch_url']=withQuery($issuer,['launch'=>$service['order_key']]);
+                unset($service['order_key']);
+            }
+            unset($service);
             $reply(200, ['issuer' => $issuer, 'client_id' => $id, 'services' => $services]);
         }
         if ($endpoint === 'v1/exchange' || $endpoint === 'v1/saml-session') {
