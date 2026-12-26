@@ -31,6 +31,7 @@ Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; 
 
 - Oberhalb der Dienste eine kompakte Profilübersicht mit Profilbild, Name, Benutzername, E-Mail-Adresse, Rolle und direktem Zugang zu den Kontoeinstellungen anzeigen. Identische Angaben nur einmal zeigen.
 - Unterhalb der Dienste die aktiven Portalsitzungen des eigenen Kontos mit Anmeldezeit, Gerätetyp, Browser und Betriebssystem auflisten. Die aktuelle Sitzung als „Diese Sitzung“ kennzeichnen.
+- Für jede Sitzung „Sitzung abmelden“ anbieten. Nur die ausgewählte Sitzung beenden und die zugehörige dauerhafte Anmeldung („Angemeldet bleiben“) widerrufen. Alle übrigen Sitzungen bleiben aktiv.
 - Mit „Alle anderen Sitzungen abmelden“ die aktuelle Sitzung erhalten und auf den anderen Geräten auch die zugehörigen „Angemeldet bleiben“-Zugänge widerrufen.
 - Sitzungen pro Konto erfassen und abgelaufene oder widerrufene Einträge ausblenden. Die Wirkung der Abmeldung auf angebundene Dienste klar angeben.
 
