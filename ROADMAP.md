@@ -37,6 +37,12 @@ Sammlung vorgemerkter Themen. Die folgenden Punkte werden noch nicht umgesetzt; 
 - Mit „Alle anderen Sitzungen abmelden“ die aktuelle Sitzung erhalten und auf den anderen Geräten auch die zugehörigen „Angemeldet bleiben“-Zugänge widerrufen.
 - Sitzungen pro Konto erfassen und abgelaufene oder widerrufene Einträge ausblenden. Die Wirkung der Abmeldung auf angebundene Dienste klar angeben.
 
+### Firmenlogo und App-Logo im Header des SSO und aller angebundenen Tools
+
+- Links das Firmenlogo mit Firmennamen anzeigen. Eine feine senkrechte Linie trennt beide vom jeweiligen App-Logo und App-Namen.
+- Auf kleinen Bildschirmen den ausgeschriebenen Firmennamen ausblenden. Beide Logos, die Trennlinie und der App-Name bleiben sichtbar.
+- Die bisherige Headerhöhe und die zentral festgelegten Farben beibehalten.
+
 ## Umsetzung und Veröffentlichung
 
 Erst nach dem gemeinsamen Umsetzungsauftrag die betroffenen Repositories prüfen und Änderungen durchführen. Releases, Tags und Versionsänderungen benötigen weiterhin eine ausdrückliche Freigabe.
